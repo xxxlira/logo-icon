@@ -15,7 +15,7 @@
  *
  * ---- Cloudflare 控制台需要做的两件事（Settings → Environment variables）----
  *   ADMIN_PASSWORD   管理员密码，至少 8 位；不要在前端代码或仓库里出现
- *   GITHUB_TOKEN     Fine-grained PAT，只授权 xxxlira/logo-icon-museum 一个仓库，
+ *   GITHUB_TOKEN     Fine-grained PAT，只授权 xxxlira/logo-icon 一个仓库，
  *                   权限 Contents: Read & Write；不要用 classic PAT
  * 两个变量都设置后才会启用在线 CMS；没设置时 /api/cms 返回 cms:false，
  * 前端完全回退到原来的只读静态行为，站点不会受任何影响。
@@ -33,7 +33,7 @@
  * 任何异常都返回 JSON 而不是抛出，保证即使未配置也不会让站点报错。
  * ========================================================================== */
 
-const REPO = 'xxxlira/logo-icon-museum';
+const REPO = 'xxxlira/logo-icon';
 const BRANCH = 'main';
 const COOKIE = 'im_cms';
 const MAX_BODY = 20 * 1024 * 1024;
@@ -833,7 +833,7 @@ function friendlyError(e) {
   const s = String((e && e.message) || e);
   if (/GitHub 401/.test(s)) return 'GitHub 令牌无效或已过期（401）：请在 Cloudflare → 项目设置 → 环境变量更新 GITHUB_TOKEN（Fine-grained PAT，Contents: Read & Write），保存后重新部署一次。';
   if (/GitHub 403|GitHub 429/.test(s)) return 'GitHub API 限流或权限不足（403/429）：请等 1 分钟再点「重试发布」，并检查 GITHUB_TOKEN 是否过期。';
-  if (/GitHub 404/.test(s)) return 'GitHub 仓库或文件读取失败（404）：请确认令牌已授权 xxxlira/logo-icon-museum，且 main 分支存在。';
+  if (/GitHub 404/.test(s)) return 'GitHub 仓库或文件读取失败（404）：请确认令牌已授权 xxxlira/logo-icon，且 main 分支存在。';
   if (/GitHub 409|GitHub 422/.test(s)) return 'GitHub 提交冲突（409/422）：可能有另一个发布正在写入，请等 10 秒后点「重试发布」，系统会自动核对，不会重复提交。';
   if (/GitHub 5\d\d/.test(s)) return 'GitHub 服务暂时不可用（5xx）：请稍后点「重试发布」。';
   if (/too many subrequests/i.test(s)) return 'Cloudflare Worker 单次调用子请求超限：已把每批图片降到 20 张，请重新部署后端后点「重试发布」；草稿不会丢失。';

@@ -1547,7 +1547,7 @@ function publishStatusHTML(){
   const extra=r.synced?' · 线上已是最新内容，未产生重复提交'
     :r.already?' · 已核对：上次请求其实发布成功，本次未重复提交':'';
   const commit=r.sha?`提交 <code>${h(String(r.sha).slice(0,8))}</code> · `:'';
-  const link=r.sha?`<a class="btn sm" target="_blank" rel="noopener noreferrer" href="https://github.com/xxxlira/logo-icon-museum/commit/${h(r.sha)}">查看提交 ↗</a>`:'';
+  const link=r.sha?`<a class="btn sm" target="_blank" rel="noopener noreferrer" href="https://github.com/xxxlira/logo-icon/commit/${h(r.sha)}">查看提交 ↗</a>`:'';
   return `<div class="publish-status done"><span><b>已发布到线上</b> · ${h(r.time)}${extra}<br>
     <span class="tiny">${commit}${r.chunks>1?'分 '+r.chunks+' 批上传 '+r.total+' 张图片 · ':''}${r.skippedBuild?'纯文字改动，访客刷新即可看到':'含新图片，约 1–2 分钟后全站生效'}${r.serverMs?' · 服务端写入 '+Math.round(r.serverMs/1000)+' 秒':''}</span></span>
     <span style="flex:1"></span>${link}</div>`;
