@@ -108,6 +108,8 @@ header.nav{position:sticky;top:0;z-index:60;background:#fff;border-bottom:1px so
   .nav.menu-open .nav-search,.nav.menu-open .nav-search:hover,.nav.menu-open .nav-search:focus-within{position:static;width:100%;max-width:none;z-index:auto}
   .nav.menu-open .nav-search-btn{width:100%;height:44px;padding:0 12px 0 16px;border-radius:22px;background:#fafafa;justify-content:flex-start}
   .nav.menu-open .nav-search-btn span{display:block!important}
+  /* 覆盖 900px 断点里的 .nav-right{gap:0}，保证汉堡菜单内三项间距一致 */
+  .nav.menu-open .nav-right{gap:8px}
 }
 /* 第 52 轮 · 当日更新徽标：brand 右侧，最多 2 枚最新 logo + 当日更新数量 */
 .nav-left{display:flex;align-items:center;gap:8px;flex-shrink:0;min-width:0}
