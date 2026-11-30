@@ -80,6 +80,10 @@ header.nav{position:sticky;top:0;z-index:60;background:#fff;border-bottom:1px so
 .nav-link{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 16px;border:1px solid #e6e6e6;border-radius:999px;background:rgba(0,0,0,.05);color:#8a8a8a;font-size:14px;font-weight:500;line-height:1;white-space:nowrap;transition:background .15s,color .15s,border-color .15s}
 .nav-link:hover{background:rgba(0,0,0,.08);color:#262626}
 .nav-link.active{border-color:#262626;background:#262626;color:#fff;font-weight:600}
+.nav-menu{display:contents}
+.nav-primary{display:flex;align-items:center;gap:8px;flex-shrink:0;min-width:0}
+.nav-toggle{display:none;align-items:center;justify-content:center;width:40px;height:40px;margin-left:auto;border:1px solid #e6e6e6;border-radius:50%;background:rgba(0,0,0,.05);color:#8a8a8a;cursor:pointer}
+.nav-toggle:hover{background:rgba(0,0,0,.08);color:#262626}
 .nav-search{position:absolute;left:50%;top:12px;transform:translateX(-50%);width:360px;max-width:calc(100vw - 24px);z-index:61;transition:width .2s ease-out}
 .nav-search:hover,.nav-search:focus-within{width:440px}
 .nav-search-btn{width:100%;height:40px;display:flex;align-items:center;gap:10px;padding:0 12px 0 16px;border:1px solid #e6e6e6;border-radius:22px;background:#fafafa;color:#8a8a8a;font-size:14px;text-align:left}
@@ -92,6 +96,18 @@ header.nav{position:sticky;top:0;z-index:60;background:#fff;border-bottom:1px so
   .nav-search,.nav-search:hover,.nav-search:focus-within{position:static;left:auto;top:auto;transform:none;width:40px;max-width:40px;z-index:auto}
   .nav-search-btn{width:40px;height:40px;padding:0;justify-content:center;border-radius:50%;background:rgba(0,0,0,.05)}
   .nav-search-btn span{display:none!important}
+}
+/* 手机端：只保留 Logo 与汉堡按钮，其余入口收进下拉菜单 */
+@media(max-width:640px){
+  .nav-toggle{display:inline-flex;width:40px;height:40px}
+  .nav-menu{display:none;position:absolute;top:64px;left:0;right:0;flex-direction:column;align-items:stretch;gap:12px;padding:16px;background:#fff;border-bottom:1px solid var(--border);box-shadow:0 14px 34px rgba(0,0,0,.08);z-index:70}
+  .nav.menu-open .nav-menu{display:flex}
+  .nav-primary,.nav-right{flex-direction:column;align-items:stretch;gap:8px;width:100%;margin-left:0}
+  .nav-primary .nav-link,.nav-right .nav-link{width:100%;height:44px;justify-content:center}
+  .nav-upd{width:100%;height:44px;justify-content:flex-start;padding:0 12px}
+  .nav.menu-open .nav-search,.nav.menu-open .nav-search:hover,.nav.menu-open .nav-search:focus-within{position:static;width:100%;max-width:none;z-index:auto}
+  .nav.menu-open .nav-search-btn{width:100%;height:44px;padding:0 12px 0 16px;border-radius:22px;background:#fafafa;justify-content:flex-start}
+  .nav.menu-open .nav-search-btn span{display:block!important}
 }
 /* 第 52 轮 · 当日更新徽标：brand 右侧，最多 2 枚最新 logo + 当日更新数量 */
 .nav-left{display:flex;align-items:center;gap:8px;flex-shrink:0;min-width:0}
@@ -853,6 +869,7 @@ const I18N = (function () {
       const b = document.querySelector('.lang-btn');
       if (b) b.setAttribute('aria-expanded', 'false');
     }
+    if (!(e.target.closest && e.target.closest('.nav'))) closeNavMenu();
   });
 
   return { tr, trBlock, apply, set, lang, name, dir, list, buttonHTML, inAdmin };
@@ -2293,6 +2310,9 @@ function homePath(p){
 function platformURL(pf){
   const p=new URLSearchParams();p.set('platform',pf);return homeURL(p);
 }
+const HOME_FILTER_KEYS=['tab','category','color','style','designer','developer','more'];
+function clearHomeFilters(p){HOME_FILTER_KEYS.forEach(k=>p.delete(k))}
+function homeFilterKey(tab){return ({category:'category',color:'color',style:'style',designer:'designer'})[tab]||null}
 function homeURL(p){
   const q=new URLSearchParams(p);
   q.delete('platform');q.delete('sort');q.delete('tab');q.delete('lang');
@@ -2362,19 +2382,29 @@ function renderNav(){
   $('#nav').innerHTML=`<header class="nav"><div class="nav-inner">
     <div class="nav-left">
       <a class="brand" href="#/" aria-label="首页"><img class="brand-logo" src="${esc(brandLogo())}" alt=""></a>
-      <a class="nav-link ${pf==='app'||(!pf&&route().path==='/')?'active':''}" href="#${platformURL('app')}">APP</a>
-      <a class="nav-link ${pf==='web'?'active':''}" href="#${platformURL('web')}">Web</a>
-      ${updateBadgeHTML()}
     </div>
-    <div class="nav-search">
-      <button class="nav-search-btn" data-act="appsearch" aria-label="搜索 APP 名称">${searchIconSVG()}<span>搜索 APP 名称…</span></button>
+    <div class="nav-menu">
+      <div class="nav-primary">
+        <a class="nav-link ${pf==='app'||(!pf&&route().path==='/')?'active':''}" href="#${platformURL('app')}">APP</a>
+        <a class="nav-link ${pf==='web'?'active':''}" href="#${platformURL('web')}">Web</a>
+        ${updateBadgeHTML()}
+      </div>
+      <div class="nav-search">
+        <button class="nav-search-btn" data-act="appsearch" aria-label="搜索 APP 名称">${searchIconSVG()}<span>搜索 APP 名称…</span></button>
+      </div>
+      <div class="nav-right">
+        ${I18N.buttonHTML()}
+        <a class="nav-link ${route().path.startsWith('/about')?'active':''}" href="#/about">${esc(t('about'))}</a>
+        <a class="nav-link ${route().path.startsWith('/wall')?'active':''}" href="#/wall">${esc(t('wall'))}</a>
+      </div>
     </div>
-    <div class="nav-right">
-      ${I18N.buttonHTML()}
-      <a class="nav-link ${route().path.startsWith('/about')?'active':''}" href="#/about">${esc(t('about'))}</a>
-      <a class="nav-link ${route().path.startsWith('/wall')?'active':''}" href="#/wall">${esc(t('wall'))}</a>
-    </div>
+    <button class="nav-toggle" data-act="navtoggle" aria-label="打开菜单" aria-expanded="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></button>
   </div></header>`;
+}
+function closeNavMenu(){
+  const nav=$('.nav.menu-open');if(!nav)return;
+  nav.classList.remove('menu-open');
+  const b=nav.querySelector('.nav-toggle');if(b)b.setAttribute('aria-expanded','false');
 }
 
 /* ---------- home ---------- */
@@ -4062,6 +4092,7 @@ function render(opts){
   const {path,p}=route();
   if(p.get('lang')&&I18N.lang()!==p.get('lang'))I18N.set(p.get('lang'));
   document.body.className='lang-zh';
+  closeNavMenu();
   closeModal();renderNav();
   if(path==='/')viewHome();
   else if(path.startsWith('/apps/')){
@@ -4095,6 +4126,7 @@ document.addEventListener('click',e=>{
   const a=el.dataset.act,v=el.dataset.v;
   switch(a){
     case 'goback':goBack();break;
+    case 'navtoggle':{const nav=$('.nav');if(nav){const open=nav.classList.toggle('menu-open');el.setAttribute('aria-expanded',open?'true':'false')}break}
     case 'langtoggle':{const m=$('#lang-menu');if(m){m.hidden=!m.hidden;el.setAttribute('aria-expanded',m.hidden?'false':'true')}break}
     case 'langset':{
       const code=el.dataset.v,raw=routeRaw(),to=swapLangInPath(raw,code);
@@ -4120,7 +4152,7 @@ document.addEventListener('click',e=>{
     case 'copyhex':copy(el.dataset.c);break;
     case 'downloadicon':{const ic=currentDetailIcon();downloadIcon(el.dataset.u,el.dataset.n||'图标',ic?.hdUrl);break}
     case 'suggestdesigner':suggestDesignerModal(el.dataset.slug);break;
-    case 'appsearch':appSearchModal();break;
+    case 'appsearch':{closeNavMenu();appSearchModal();break}
     case 'closemodal':closeModal();break;
     case 'downloadlogo':download('icon-museum-logo.svg',logoSVG(),'image/svg+xml');break;
     case 'downloadkit':download('icon-museum-press-kit.txt',pressKit(),'text/plain');break;
@@ -4195,9 +4227,9 @@ document.addEventListener('click',e=>{
     case 'exportjson':download('icon-museum-cms.json',JSON.stringify(DB,null,2),'application/json');break;
     case 'importjson':{const inp=document.createElement('input');inp.type='file';inp.accept='.json,application/json';inp.onchange=()=>{const f=inp.files[0];if(!f)return;const fr=new FileReader();fr.onload=()=>{try{const d=JSON.parse(fr.result);if(!d.apps)throw 0;DB=d;if(!DB.settings)DB.settings={};if(!DB.about)DB.about=clone(ABOUT_DEFAULT);if(!DB.settings.brandLogo)DB.settings.brandLogo=DEFAULT_BRAND_LOGO;if(!DB.security)DB.security=clone(SECURITY_DEFAULT);ensureCategories();ensureStyles();ensureTypes();normalizeDBCategories();save();toast('数据已导入');render()}catch(err){toast('JSON 格式无效')}};fr.readAsText(f)};inp.click();break}
     case 'resetdata':{if(window.confirm('确定将所有本地修改恢复为原始快照吗？')){DB=freshDB();ensureCategories();ensureStyles();ensureTypes();normalizeDBCategories();save();toast('已恢复');render()}break}
-    case 'ftab':{const p=route().p;if(v==='all')p.delete('tab');else p.set('tab',v);p.delete('more');go(homeURL(p));break}
-    case 'fclear':{const p=route().p;p.set('tab',homeTab(p));p.delete('more');go(homeURL(p));break}
-    case 'fpick':{const p=route().p;p.set('tab',el.dataset.t);p.set(el.dataset.k,v);p.delete('more');go(homeURL(p));break}
+    case 'ftab':{const p=route().p;clearHomeFilters(p);if(v!=='all')p.set('tab',v);go(homeURL(p));break}
+    case 'fclear':{const p=route().p;const key=homeFilterKey(homeTab(p));if(key)p.delete(key);p.delete('more');go(homeURL(p));break}
+    case 'fpick':{const p=route().p;clearHomeFilters(p);p.set('tab',el.dataset.t);p.set(el.dataset.k,v);go(homeURL(p));break}
     case 'fmore':{const p=route().p;p.set('more','1');go(homeURL(p));break}
     case 'savecatsettings':{
       const lim=Math.max(0,Math.min(50,parseInt($('#cat-limit').value,10)||0));
