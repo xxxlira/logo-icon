@@ -4,14 +4,14 @@
  *
  * 让纯静态站点拥有「登录后在线编辑并保存」的能力，不额外购买数据库：
  *   - 管理员登录 → HttpOnly 签名 Cookie（HMAC-SHA256，密钥由 ADMIN_PASSWORD 派生）
- *   - 保存     → 把整份馆藏拆成 manifest.json / index.html 内嵌快照 / 图标文件
+ *   - 保存     → 把整份馆藏拆成 manifest.json / site-db.json / 图标文件
  *               → 用 GitHub Git Data API 一次原子提交到 main
  *               → 第 57 轮起每次保存都触发一次 Pages 构建（中间图片批次除外），
  *                 保证线上页面 / 清单 / AI 索引三者永远同版
  *   - 暂存发布 → 前端后台改动只写本机草稿，点「发布到线上」才调用一次保存，
  *               避免每改一处就消耗一次构建额度
- *   - 即时生效 → 前端改从 /api/cms?action=manifest 读 GitHub 上的最新清单，
- *               边缘缓存 15 秒且保存时主动清除，访客刷新即可看到，无需等重建
+ *   - 后台即时生效 → 后台仍从 /api/cms?action=manifest 读 GitHub 上最新清单；
+ *                   访客改为读可缓存的 site-db.json，发布后随 Pages 构建更新
  *
  * ---- Cloudflare 控制台需要做的两件事（Settings → Environment variables）----
  *   ADMIN_PASSWORD   管理员密码，至少 8 位；不要在前端代码或仓库里出现
@@ -24,7 +24,7 @@
  *   - 密码、令牌只在服务端环境变量里，永远不会下发到浏览器
  *   - 写接口校验 Cookie 签名 + 同源 Origin/Referer，Cookie 为 HttpOnly/Secure/SameSite=Strict
  *   - 请求体上限 20 MB；文件名严格白名单 [a-z0-9-] + .webp/.png/.jpg，防路径穿越
- *   - 只写 manifest.json / index.html / icons/* / thumbs/*，不碰仓库其他文件
+ *   - 只写 manifest.json / site-db.json / index.html / icons/* / thumbs/*，不碰仓库其他文件
  *   - 私有字段 activity / suggestions / subscribers 一律不写入公开清单
  *   - security 只有 7 个布尔开关会被白名单过滤后公开，管理员本机状态不外泄
  *   - 不做自动删除旧图片（避免误删）；跑本地 update_site.sh 批量重建时会清理
@@ -602,17 +602,20 @@ function buildManifest(p) {
   return m;
 }
 
-async function buildIndexHTML(p, env) {
+function buildDBSnapshot(p) {
   p = normalizePayload(p);
-  const html = await readRepoFile('index.html', env);
-  if (!SNAP_RE.test(html)) throw new Error('index.html 里找不到 #site-db 快照节点');
-  const snapshot = JSON.stringify({
+  return JSON.stringify({
     generatedAt: p.generatedAt, apps: p.apps, designers: p.designers,
     categories: p.categories, styles: p.styles, types: p.types, about: p.about,
     settings: p.settings, security: p.security, version: 5,
     ...(p.publishId ? { publishId: p.publishId } : {}),
   }).replace(/</g, '\\u003c');
-  return html.replace(SNAP_RE, (all, open, close) => open + snapshot + close);
+}
+async function buildIndexHTML(p, env) {
+  const html = await readRepoFile('index.html', env);
+  if (!SNAP_RE.test(html)) throw new Error('index.html 里找不到 #site-db 快照节点');
+  /* 数据库拆到 site-db.json：HTML 保持轻量，不再内嵌 500KB 快照 */
+  return html.replace(SNAP_RE, (all, open, close) => open + 'null' + close);
 }
 
 /* 清单里仍被引用到的站内图片路径（icons / thumbs / related） */
@@ -803,6 +806,7 @@ async function handlePost(ctx) {
        这里只负责清单、页面与孤儿删除。 */
     const items = (remaining > BATCH_SIZE ? [] : images).concat(removals).concat([
       { path: 'manifest.json', base64: utf8ToB64(JSON.stringify(buildManifest(p))) },
+      { path: 'site-db.json', base64: utf8ToB64(buildDBSnapshot(p)) },
       { path: 'index.html', base64: utf8ToB64(await buildIndexHTML(p, env)) },
       { path: 'icons.json', base64: utf8ToB64(JSON.stringify(buildIconsIndex(p))) },
     ]);
