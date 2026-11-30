@@ -38,10 +38,11 @@ const BRANCH = 'main';
 const COOKIE = 'im_cms';
 const MAX_BODY = 20 * 1024 * 1024;
 /* Cloudflare Workers 免费版每次调用最多 50 个子请求。每写一个图片 blob 就要
-   一次 GitHub API，加上读取清单/页面、ref、commit、tree、patch 共约 8 次固定开销，
-   因此一次调用最多安全写 30 张图片。图片更多时拆成多次调用，中间批次用
-   [CI Skip] 跳过 Pages 构建，最后一批写清单并只触发一次构建。 */
-const BATCH_SIZE = 30;
+   一次 GitHub API；GET 还会因 5xx/超时最多重试一次，加上读取清单/页面、ref、
+   commit、tree、patch 以及最后一批额外写 site-db.json，30 张图会贴近上限并触发
+   "Too many subrequests"。降到 20 后每批约 30 次子请求，留出安全余量。
+   图片更多时拆成多次调用，中间批次用 [CI Skip] 跳过 Pages 构建，最后一批写清单。 */
+const BATCH_SIZE = 20;
 /* 一次「发布到线上」生成唯一 pubId，随每个批次一起提交。
    跨境链路下响应可能在回程丢失，前端重试同一个 pubId：
    - 清单已是本次发布的结果 → 直接返回成功，绝不重复写入、不重复触发构建；
@@ -776,7 +777,7 @@ async function handlePost(ctx) {
     const totalForUI = incremental ? Math.max(remaining + offset, Number(body.total) || 0) : remaining;
 
     /* 图片超出单次调用预算时，只写这一批图片；前端会带着 next 再发一次请求。
-       每个批次是一次独立的 Worker 调用，因此子请求数始终 <= 约 36 次。 */
+       每个批次是一次独立的 Worker 调用，20 张图时子请求数约 30 次。 */
     const needChunk = remaining > BATCH_SIZE && (incremental || offset < remaining);
     if (needChunk) {
       const slice = incremental ? images.slice(0, BATCH_SIZE) : images.slice(offset, offset + BATCH_SIZE);
@@ -835,6 +836,7 @@ function friendlyError(e) {
   if (/GitHub 404/.test(s)) return 'GitHub 仓库或文件读取失败（404）：请确认令牌已授权 xxxlira/logo-icon-museum，且 main 分支存在。';
   if (/GitHub 409|GitHub 422/.test(s)) return 'GitHub 提交冲突（409/422）：可能有另一个发布正在写入，请等 10 秒后点「重试发布」，系统会自动核对，不会重复提交。';
   if (/GitHub 5\d\d/.test(s)) return 'GitHub 服务暂时不可用（5xx）：请稍后点「重试发布」。';
+  if (/too many subrequests/i.test(s)) return 'Cloudflare Worker 单次调用子请求超限：已把每批图片降到 20 张，请重新部署后端后点「重试发布」；草稿不会丢失。';
   if (/fetch failed|failed to fetch|networkerror|network error|load failed|ENOTFOUND|EAI_AGAIN/i.test(s)) return '连接 GitHub 失败（跨境链路抖动）：请直接点「重试发布」，系统会自动核对线上是否其实已写入成功。草稿仍保留在本机。';
   if (/abort|timed out|timeout|连接超时/i.test(s)) return '连接 GitHub 超时：跨境链路抖动，请直接点「重试发布」，系统会自动核对线上是否其实已写入成功。';
   return s;
