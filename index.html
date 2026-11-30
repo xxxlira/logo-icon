@@ -2322,14 +2322,16 @@ function route(){
 }
 function homePath(p){
   const base='/'+urlLang()+(p.get('platform')==='web'?'/web':'/app');
-  if(p.get('sort')==='updated')return base+'/updated';
   const tab=p.get('tab');
-  return tab&&tab!=='all'?base+'/'+encodeURIComponent(tab):base;
+  /* tab 优先：更新页点「配色」应走 /color?sort=updated，不能被 /updated 吃掉 */
+  if(tab&&tab!=='all')return base+'/'+encodeURIComponent(tab);
+  if(p.get('sort')==='updated')return base+'/updated';
+  return base;
 }
 function platformURL(pf){
   const p=new URLSearchParams();p.set('platform',pf);return homeURL(p);
 }
-const HOME_FILTER_KEYS=['tab','category','color','style','designer','developer','more'];
+const HOME_FILTER_KEYS=['tab','category','color','style','designer','developer','more','sort'];
 function clearHomeFilters(p){HOME_FILTER_KEYS.forEach(k=>p.delete(k))}
 function homeFilterKey(tab){return ({category:'category',color:'color',style:'style',designer:'designer'})[tab]||null}
 function homeURL(p){
@@ -4156,7 +4158,7 @@ document.addEventListener('click',e=>{
     }
     case 'updates':{
       if(EXPLORE.on)EXPLORE.set(false);
-      const p=route().p;p.set('sort','updated');
+      const p=route().p;clearHomeFilters(p);p.set('sort','updated');
       go(homeURL(p));
       break}
     case 'explore':{
