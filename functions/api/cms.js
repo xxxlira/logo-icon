@@ -231,6 +231,14 @@ function parseDataURL(v) {
             : (mime.includes('jpeg') || mime.includes('jpg')) ? 'jpg' : 'webp';
   return { ext, b64: m[2].replace(/\s/g, '') };
 }
+/* 前端用 canvas 从 brandLogo 生成的 180×180 PNG，只在最后一批随发布写入 */
+function appleTouchIconItem(v) {
+  const s = String(v || '');
+  if (!/^data:image\/png;base64,/i.test(s)) return null;
+  const d = parseDataURL(s);
+  if (!d || !d.b64 || d.b64.length > 200000) return null;
+  return { path: 'apple-touch-icon.png', base64: d.b64 };
+}
 
 const SEC_DEFAULT = { contextMenu: true, devKeys: true, dragSelect: true,
   consoleBanner: true, devtoolsNotice: true, autoNotice: false, iframeNotice: false };
@@ -245,7 +253,7 @@ function publicPayload(db) {
   const p = Object.assign({}, db, {
     version: 5, generatedAt: new Date().toISOString(),
   });
-  ['activity', 'suggestions', 'subscribers', 'colors'].forEach(k => delete p[k]);
+  ['activity', 'suggestions', 'subscribers', 'colors', 'homeIconPng'].forEach(k => delete p[k]);
   p.security = publicSecurity(db.security);
   if (!Array.isArray(p.apps)) throw new Error('数据格式不正确：缺少 apps');
   if (!Array.isArray(p.designers)) p.designers = [];
@@ -805,7 +813,9 @@ async function handlePost(ctx) {
     /* 图片未超过一批时，图片文件必须在本批一起写入（否则清单里已是相对路径、
        仓库里却没有对应文件，图标会 404）；超过一批时图片由前面的批次写完，
        这里只负责清单、页面与孤儿删除。 */
-    const items = (remaining > BATCH_SIZE ? [] : images).concat(removals).concat([
+    const homeIcon = appleTouchIconItem(body.homeIconPng);
+    const items = (remaining > BATCH_SIZE ? [] : images).concat(removals)
+      .concat(homeIcon ? [homeIcon] : []).concat([
       { path: 'manifest.json', base64: utf8ToB64(JSON.stringify(buildManifest(p))) },
       { path: 'site-db.json', base64: utf8ToB64(buildDBSnapshot(p)) },
       { path: 'index.html', base64: utf8ToB64(await buildIndexHTML(p, env)) },

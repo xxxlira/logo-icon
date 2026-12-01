@@ -611,6 +611,8 @@ html[dir=rtl] .lang-opt.on::after{float:left}
 html[dir=rtl] .hero,html[dir=rtl] .about-doc,html[dir=rtl] .page{text-align:right}
 @media(max-width:600px){.lang-menu{width:174px;right:-8px}}
 </style>
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="APP LOGO 图标收藏馆">
 <link rel="canonical" href="https://logoicon.cn/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="APP LOGO 图标收藏馆">
@@ -1623,6 +1625,24 @@ async function finishPublish(o){
     (o.skippedBuild?'已发布，访客刷新即可看到（本次未触发构建）':'已发布，新图约 1–2 分钟后显示'),3600);
   try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}
 }
+async function buildHomeIconPNG(){
+  /* iOS「添加到主屏幕」只认 png；后台换 Logo 后随发布重新生成 180×180 */
+  const src=String(DB.settings?.brandLogo||DEFAULT_BRAND_LOGO||'');
+  if(!/^data:image\//i.test(src))return '';
+  try{
+    const im=await new Promise((resolve,reject)=>{
+      const x=new Image();x.onload=()=>resolve(x);x.onerror=reject;x.src=src;
+    });
+    const S=180,c=document.createElement('canvas');c.width=S;c.height=S;
+    const g=c.getContext('2d');
+    g.fillStyle='#fff';g.fillRect(0,0,S,S);
+    const w=im.naturalWidth||im.width||S,h=im.naturalHeight||im.height||S,k=Math.max(S/w,S/h);
+    const dw=w*k,dh=h*k,dx=(S-dw)/2,dy=(S-dh)/2;
+    g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+    g.drawImage(im,dx,dy,dw,dh);
+    return c.toDataURL('image/png');
+  }catch(e){return ''}
+}
 async function publishNow(){
   if(!CLOUD.available||CLOUD.publishing)return;
   CLOUD.publishing=true;CLOUD.state='publishing';CLOUD.startedAt=Date.now();
@@ -1633,6 +1653,7 @@ async function publishNow(){
     else{clearInterval(PUBLISH_TIMER);PUBLISH_TIMER=null}
   },1000);
   updateDraftUI();
+  const homeIconPng=await buildHomeIconPNG();
   try{
     /* 第 44 轮：登录态复查改为「尽力而为」，不再做 15s 硬门槛。
        第 45 轮：三道只读核对改为并行 + 20 秒总预算。
@@ -1668,7 +1689,7 @@ async function publishNow(){
     let offset=0,chunks=0,total=0,j=null;
     for(let guard=0;guard<200;guard++){
       CLOUD.stage='提交第 '+(chunks+1)+' 批';
-      const body={action:'save',db:publicDB(),offset,pubId,incremental:true,total};
+      const body={action:'save',db:publicDB(),offset,pubId,incremental:true,total,homeIconPng};
       /* 实测 200KB 要 8 秒、1MB 会 60 秒超时零上传：大包给更长超时并如实显示 */
       const bodyKB=Math.max(1,Math.round(JSON.stringify(body).length/1024));
       const pics=countDataURL(body.db);

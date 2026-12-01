@@ -16,6 +16,9 @@
   Cache-Control: public, max-age=3600, s-maxage=600, stale-while-revalidate=60
 /favicon.svg
   Cache-Control: public, max-age=604800
+/apple-touch-icon.png
+  Cache-Control: public, max-age=3600, s-maxage=86400
+  Content-Type: image/png
 /robots.txt
   Cache-Control: public, max-age=86400
 /sitemap.xml
