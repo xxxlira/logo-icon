@@ -253,7 +253,8 @@ function publicPayload(db) {
   const p = Object.assign({}, db, {
     version: 5, generatedAt: new Date().toISOString(),
   });
-  ['activity', 'suggestions', 'subscribers', 'colors', 'homeIconPng'].forEach(k => delete p[k]);
+  ['activity', 'suggestions', 'subscribers', 'colors', 'homeIconPng', 'deletedApps',
+    'deletedDesigners', 'deletedCategories', 'deletedStyles', 'deletedTypes'].forEach(k => delete p[k]);
   p.security = publicSecurity(db.security);
   if (!Array.isArray(p.apps)) throw new Error('数据格式不正确：缺少 apps');
   if (!Array.isArray(p.designers)) p.designers = [];
@@ -262,51 +263,105 @@ function publicPayload(db) {
   return p;
 }
 
-/* 第 65 轮 C · 增量发布合并 -------------------------------------------------
-   以线上清单为基线，本机草稿只贡献「新增 + 修改」，线上已有而草稿未触及的
-   变体保持不动。这样旧浏览器 / 过期草稿点「发布到线上」不会再把线上刚更新
-   的图标回滚成默认图。
-   - 应用列表仍以草稿为准（批量删除应用照常生效）
-   - 图标按 id 合并：updatedAt（或 date）草稿 >= 线上时用草稿，否则保留线上；
-     草稿独有的 id 是新增，线上独有的 id 是别处刚加的变体，必须留下
-   - 应用级字段：草稿应用比线上新才整体生效，否则只让上面的图标增量生效
+/* 第 66 轮 · 显式删除标记的只增不删合并 -------------------------------------
+   线上清单是唯一底稿，本机草稿默认只新增/更新；只有删除动作写入的显式标记
+   （deletedApps / deletedDesigners / ...）才会移除对应条目。这样旧草稿多设备
+   发布不会让馆藏数量意外回退，同时后台删除仍然可用。
+   - 应用 / 设计师 / 分类 / 风格 / 类型都按 slug 合并，线上独有条目全部保留
+   - 标记带时间戳：条目在删除时间之后又有更新（同 slug 重新新增）则保留
+   - 图标按 id 合并，较新的变体不会被旧草稿覆盖
    - kept = 本次被保护的线上变体数，随响应回传，便于核对
    ------------------------------------------------------------------------ */
-function mergeIncremental(draft, baseline) {
-  const kept0 = { p: draft, kept: 0 };
-  if (!baseline || !Array.isArray(baseline.apps) || !Array.isArray(draft.apps)) return kept0;
-  const ts = o => {
-    const v = Date.parse((o && (o.updatedAt || o.date)) || '');
-    return isNaN(v) ? 0 : v;
-  };
-  const baseBySlug = new Map();
-  for (const a of baseline.apps) {
-    const s = a && a.app && a.app.slug;
-    if (s) baseBySlug.set(s, a);
+const slugKeyOf = x => (x && x.slug ? String(x.slug) : '');
+const appKeyOf = a => (a && a.app && a.app.slug ? String(a.app.slug) : (a && a.id ? String(a.id) : ''));
+function delMapOf(list, minTs) {
+  const m = new Map();
+  for (const d of (Array.isArray(list) ? list : [])) {
+    const slug = d && (d.slug || d.appSlug);
+    if (!slug) continue;
+    const at = d.at ? Date.parse(d.at) : 0;
+    /* 只认本次线上清单生成之后创建的删除标记；旧标记一律忽略，
+       避免没有时间戳的分类/风格/类型被历史标记误删。 */
+    if (!at || isNaN(at) || (minTs && at <= minTs)) continue;
+    m.set(String(slug), at);
   }
+  return m;
+}
+function itemTs(o) {
+  const v = Date.parse((o && (o.updatedAt || o.createdAt || o.date)) || '');
+  return isNaN(v) ? 0 : v;
+}
+function mergeNamedList(base, incoming, keyFn, delList) {
+  const out = Array.isArray(base) ? base.slice() : [];
+  const idx = new Map();
+  out.forEach((x, i) => { const k = keyFn(x); if (k && !idx.has(k)) idx.set(k, i) });
+  for (const x of (Array.isArray(incoming) ? incoming : [])) {
+    const k = keyFn(x);
+    if (!k || !idx.has(k)) { out.push(x); if (k) idx.set(k, out.length - 1); continue }
+    out[idx.get(k)] = x;
+  }
+  const del = delList instanceof Map ? delList : delMapOf(delList);
+  const kept = del.size ? out.filter(x => {
+    const k = keyFn(x);
+    if (!k || !del.has(k)) return true;
+    const at = del.get(k);
+    return !!at && itemTs(x) > at;
+  }) : out;
+  return { list: kept, deleted: [...del.keys()] };
+}
+function mergeIncremental(draft, baseline, deletions) {
+  const emptyDel = { apps: [], designers: [], categories: [], styles: [], types: [] };
+  const del = deletions && !Array.isArray(deletions) ? deletions
+    : { apps: Array.isArray(deletions) ? deletions : [] };
+  const kept0 = { p: draft, kept: 0, deleted: emptyDel, deletedSlugs: [] };
+  if (!baseline || !Array.isArray(baseline.apps) || !Array.isArray(draft.apps)) return kept0;
+  const ts = o => itemTs(o);
+  const baseTs = Date.parse((baseline && baseline.generatedAt) || '') || 0;
+  const apps = baseline.apps.slice();
+  const idx = new Map();
+  apps.forEach((a, i) => { const k = appKeyOf(a); if (k && !idx.has(k)) idx.set(k, i) });
   let kept = 0;
-  const apps = draft.apps.map(d => {
-    const slug = d && d.app && d.app.slug;
-    const b = slug ? baseBySlug.get(slug) : null;
-    if (!b || !Array.isArray(b.icons)) return d;
+  for (const d of draft.apps) {
+    const key = appKeyOf(d);
+    if (!key || !idx.has(key)) { apps.push(d); if (key) idx.set(key, apps.length - 1); continue }
+    const i = idx.get(key), b = apps[i];
+    if (!b || !Array.isArray(b.icons)) { apps[i] = d; continue }
     const baseIcons = b.icons, draftIcons = Array.isArray(d.icons) ? d.icons : [];
     const byId = new Map();
     for (const ic of baseIcons) if (ic && ic.id) byId.set(ic.id, ic);
     const out = [], used = new Set();
     for (const ic of draftIcons) {
       const id = ic && ic.id, old = id ? byId.get(id) : null;
-      if (!old) { out.push(ic); if (id) used.add(id); continue; }
+      if (!old) { out.push(ic); if (id) used.add(id); continue }
       const pick = ts(ic) > ts(old) ? ic : old;
       if (pick === old) kept++;
-      out.push(pick);
-      used.add(id);
+      out.push(pick); used.add(id);
     }
-    /* 线上有、草稿没有的变体：不是被删（图标删除走归档，仍在数组里），
-       而是草稿更旧没同步到，原样保留。 */
     for (const ic of baseIcons) if (ic && ic.id && !used.has(ic.id)) out.push(ic);
-    return ts(d) >= ts(b) ? { ...d, icons: out } : { ...b, icons: out };
-  });
-  return { p: Object.assign({}, draft, { apps }), kept };
+    apps[i] = ts(d) >= ts(b) ? { ...d, icons: out } : { ...b, icons: out };
+  }
+  const delApps = delMapOf(del.apps, baseTs);
+  const deletedSlugs = [...delApps.keys()];
+  const keptApps = delApps.size ? apps.filter(a => {
+    const k = appKeyOf(a);
+    if (!k || !delApps.has(k)) return true;
+    const at = delApps.get(k);
+    return !!at && ts(a) > at;
+  }) : apps;
+  const designers = mergeNamedList(baseline.designers, draft.designers, slugKeyOf, delMapOf(del.designers, baseTs));
+  const categories = mergeNamedList(baseline.categories, draft.categories, slugKeyOf, delMapOf(del.categories, baseTs));
+  const styles = mergeNamedList(baseline.styles, draft.styles, slugKeyOf, delMapOf(del.styles, baseTs));
+  const types = mergeNamedList(baseline.types, draft.types, slugKeyOf, delMapOf(del.types, baseTs));
+  return {
+    p: Object.assign({}, draft, {
+      apps: keptApps, designers: designers.list, categories: categories.list,
+      styles: styles.list, types: types.list,
+    }),
+    kept,
+    deleted: { apps: deletedSlugs, designers: designers.deleted, categories: categories.deleted,
+      styles: styles.deleted, types: types.deleted },
+    deletedSlugs,
+  };
 }
 
 /* 第 59 轮 · 内容短哈希：只采样少量字符做 FNV，避免遍历几十万字符的 base64。
@@ -779,7 +834,10 @@ async function handlePost(ctx) {
     }
     /* 第 65 轮 C：以线上清单为基线做增量合并，草稿只带新增与修改，
        线上较新的变体原样保留，避免旧草稿整包覆盖。 */
-    const merge = mergeIncremental(p, oldM);
+    const merge = mergeIncremental(p, oldM, {
+      apps: body.deletedApps, designers: body.deletedDesigners,
+      categories: body.deletedCategories, styles: body.deletedStyles, types: body.deletedTypes,
+    });
     p = merge.p;
     /* extractImages 同时把 p 里的 dataURL 改写成站内相对路径 */
     const { files: images, mapped, dupes } = extractImages(p);
@@ -835,6 +893,7 @@ async function handlePost(ctx) {
     if (c) { try { await c.delete(cacheKey(url)); } catch (e) { /* ignore */ } }
     return json({ ok: true, sha, files: items.length, generatedAt: p.generatedAt,
       skippedBuild, total: totalForUI, protectedIcons: merge.kept || 0,
+      deletedSlugs: merge.deletedSlugs || [], deleted: merge.deleted || {},
       refs: images.map(f => f.ref).filter(Boolean), mapped, dupes,
       chunks: remaining > BATCH_SIZE ? Math.ceil(remaining / BATCH_SIZE) : 0,
       serverMs: Date.now() - saveT0 });

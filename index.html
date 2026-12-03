@@ -1531,7 +1531,7 @@ async function probeCMS(){
 }
 function publicDB(){
   const p=Object.assign({},DB,{version:5,generatedAt:new Date().toISOString()});
-  ['activity','suggestions','subscribers','colors'].forEach(k=>delete p[k]);
+  ['activity','suggestions','subscribers','colors','deletedApps','deletedDesigners','deletedCategories','deletedStyles','deletedTypes'].forEach(k=>delete p[k]);
   p.security=publicSecurity(DB.security);
   return p;
 }
@@ -1614,6 +1614,16 @@ function clearDraft(){try{localStorage.removeItem(DRAFT_KEY)}catch(e){}dropPubId
 async function finishPublish(o){
   o=o||{};
   if(o.generatedAt)DB.generatedAt=o.generatedAt;
+  /* 显式删除标记发布成功后清掉，避免以后每次发布都重复删同一个 slug */
+  const DEL_KEYS={apps:'deletedApps',designers:'deletedDesigners',categories:'deletedCategories',styles:'deletedStyles',types:'deletedTypes'};
+  const delResult=o.deleted||{};
+  if(o.already||o.synced){for(const key of Object.values(DEL_KEYS))DB[key]=[]}
+  else for(const [kind,key] of Object.entries(DEL_KEYS)){
+    const slugs=delResult[kind]||(kind==='apps'?(o.deletedSlugs||[]):[]);
+    if(!slugs.length)continue;
+    const done=new Set(slugs);
+    DB[key]=(DB[key]||[]).filter(d=>!done.has(d.slug));
+  }
   CLOUD.error='';CLOUD.state='done';
   CLOUD.result={time:new Date().toLocaleTimeString('zh-CN',{hour12:false}),
     sha:o.sha||'',skippedBuild:!!o.skippedBuild,chunks:o.chunks||0,total:o.total||0,
@@ -1691,7 +1701,8 @@ async function publishNow(){
     let offset=0,chunks=0,total=0,j=null;
     for(let guard=0;guard<200;guard++){
       CLOUD.stage='提交第 '+(chunks+1)+' 批';
-      const body={action:'save',db:publicDB(),offset,pubId,incremental:true,total,homeIconPng};
+      const dels={};for(const k of ['Apps','Designers','Categories','Styles','Types'])dels['deleted'+k]=DB['deleted'+k]||[];
+      const body={action:'save',db:publicDB(),offset,pubId,incremental:true,total,homeIconPng,...dels};
       /* 实测 200KB 要 8 秒、1MB 会 60 秒超时零上传：大包给更长超时并如实显示 */
       const bodyKB=Math.max(1,Math.round(JSON.stringify(body).length/1024));
       const pics=countDataURL(body.db);
@@ -3497,12 +3508,21 @@ function confirmDeleteApps(){
     <p class="small muted" style="margin-top:12px">删除先暂存本机，点「发布到线上」后访客才会看到；发布前可用「放弃更改」恢复。</p>
     <div class="foot"><button class="btn" data-act="closemodal">取消</button><button class="btn danger" data-act="appdelconfirm">确认删除 ${picked.length} 项</button></div></div>`);
 }
+function markDeleted(kind,slug,name){
+  const key={apps:'deletedApps',designers:'deletedDesigners',categories:'deletedCategories',
+    styles:'deletedStyles',types:'deletedTypes'}[kind];
+  if(!key||!slug)return;
+  DB[key]=(DB[key]||[]).filter(d=>d.slug!==slug)
+    .concat([{slug,at:nowISO(),name:String(name||slug)}]);
+}
 function deleteSelectedApps(){
   const slugs=new Set(ADMIN.selectedApps);
   if(!slugs.size)return;
   const removed=DB.apps.filter(a=>slugs.has(a.app.slug));
   if(!removed.length){ADMIN.selectedApps.clear();closeModal();viewAdminApps();return}
   const iconCount=removed.reduce((n,a)=>n+a.icons.length,0);
+  /* 显式删除标记：发布时后端只删这些 slug，其它旧草稿条目一律保留 */
+  removed.forEach(a=>markDeleted('apps',a.app.slug,a.app.name));
   DB.apps=DB.apps.filter(a=>!slugs.has(a.app.slug));
   /* 关联的设计师推荐是后台私有数据，一并清掉避免指向已删应用 */
   DB.suggestions=(DB.suggestions||[]).filter(s=>!slugs.has(s.appSlug));
@@ -4324,9 +4344,13 @@ document.addEventListener('click',e=>{
     case 'delcat':{
       const c=DB.categories.find(x=>x.slug===v);if(!c)break;
       if(!window.confirm('确定删除分类「'+(c.zh||c.name)+'」？已上传的图标不会被删除。'))break;
+      markDeleted('categories',v,c.zh||c.name);
       DB.categories=DB.categories.filter(x=>x.slug!==v);
       log('删除分类：'+v);save();toast('已删除分类');render();break}
-    case 'resetcats':{DB.categories=clone(SITE.categories);DB.settings.homeCategoryCount=8;ensureCategories();log('恢复默认分类设置');save();toast('已恢复默认分类');render();break}
+    case 'resetcats':{
+      const keep=new Set((SITE.categories||[]).map(c=>c.slug));
+      DB.categories.filter(c=>!keep.has(c.slug)).forEach(c=>markDeleted('categories',c.slug,c.zh||c.name));
+      DB.categories=clone(SITE.categories);DB.settings.homeCategoryCount=8;ensureCategories();log('恢复默认分类设置');save();toast('已恢复默认分类');render();break}
     case 'catup':case 'catdown':{
       const list=ensureCategories().slice().sort((x,y)=>(x.order||0)-(y.order||0));
       const i=list.findIndex(c=>c.slug===v),j=a==='catup'?i-1:i+1;
@@ -4349,11 +4373,14 @@ document.addEventListener('click',e=>{
     case 'delstyle':{
       const s=DB.styles.find(x=>x.slug===v);if(!s)break;
       if(!window.confirm('确定删除风格「'+(s.zh||s.name)+'」？已使用该风格的图标会变成「未设置风格」，图标本身不会被删除。'))break;
+      markDeleted('styles',v,s.zh||s.name);
       DB.styles=DB.styles.filter(x=>x.slug!==v);
       for(const a of DB.apps)for(const ic of a.icons)if(iconStyles(ic).includes(v))setIconStyles(ic,iconStyles(ic).filter(x=>x!==v));
       log('删除风格：'+v);save();toast('已删除风格');render();break}
     case 'resetstyles':{
       if(!window.confirm('恢复 12 种默认风格？已标注的图标风格不会清除。'))break;
+      const keep=new Set((STYLE_DEFAULT||[]).map(s=>s.slug));
+      DB.styles.filter(s=>!keep.has(s.slug)).forEach(s=>markDeleted('styles',s.slug,s.zh||s.name));
       DB.styles=clone(STYLE_DEFAULT);log('恢复默认风格');save();toast('已恢复默认风格');render();break}
     case 'styleup':case 'styledown':{
       const list=ensureStyles().slice().sort((x,y)=>(x.order||0)-(y.order||0));
@@ -4394,11 +4421,14 @@ document.addEventListener('click',e=>{
       const fallback=defaultTypeSlug()===v
         ? (ensureTypes().find(x=>x.slug!==v)?.slug||'ios') : defaultTypeSlug();
       if(!window.confirm('确定删除类型「'+(t.zh||t.name)+'」？使用该类型的图标会改为「'+typeName(fallback)+'」，图标本身不会被删除。'))break;
+      markDeleted('types',v,t.zh||t.name);
       DB.types=DB.types.filter(x=>x.slug!==v);
       for(const ap of DB.apps)for(const ic of ap.icons)if(ic.platform===v)ic.platform=fallback;
       log('删除类型：'+v);save();toast('已删除类型');render();break}
     case 'resettypes':{
       if(!window.confirm('恢复为 iOS / macOS 两种默认类型？已新增的类型会被移除，图标不会被删除。'))break;
+      const keep=new Set((TYPE_DEFAULT||[]).map(t=>t.slug));
+      DB.types.filter(t=>!keep.has(t.slug)).forEach(t=>markDeleted('types',t.slug,t.zh||t.name));
       DB.types=clone(TYPE_DEFAULT);
       const valid=new Set(DB.types.map(t=>t.slug));
       for(const ap of DB.apps)for(const ic of ap.icons)if(!valid.has(ic.platform))ic.platform='ios';
@@ -4436,6 +4466,7 @@ document.addEventListener('click',e=>{
     case 'deletedesigner':{
       if(!window.confirm('确定删除该设计师？相关图标的署名会一并清除。'))break;
       const d=DB.designers.find(x=>x.slug===v);if(!d)break;
+      markDeleted('designers',v,d.name);
       DB.designers=DB.designers.filter(x=>x.slug!==v);
       for(const a of DB.apps)for(const ic of a.icons)if(ic.designer?.slug===v)ic.designer=null;
       log('删除设计师：'+d.name);save();toast('已删除设计师');render();break}
