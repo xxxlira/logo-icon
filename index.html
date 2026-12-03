@@ -613,6 +613,7 @@ html[dir=rtl] .hero,html[dir=rtl] .about-doc,html[dir=rtl] .page{text-align:righ
 </style>
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="APP LOGO 图标收藏馆">
+<meta name="site-db-version" content="pmxrestore20261203">
 <link rel="canonical" href="https://logoicon.cn/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="APP LOGO 图标收藏馆">
@@ -1278,7 +1279,8 @@ function hasIconDataURL(db){
 async function loadExternalSiteDB(){
   /* 访客首次访问从静态 site-db.json 取默认馆藏；本地草稿优先，云端更新才覆盖 */
   try{
-    const r=await fetch('site-db.json',{cache:'force-cache'});
+    const v=document.querySelector('meta[name="site-db-version"]')?.content||'';
+    const r=await fetch('site-db.json'+(v?'?v='+encodeURIComponent(v):''),{cache:'force-cache'});
     if(!r.ok)return false;
     const m=await r.json();
     if(!m||!Array.isArray(m.apps)||!m.apps.length)return false;

@@ -623,8 +623,12 @@ function buildDBSnapshot(p) {
 async function buildIndexHTML(p, env) {
   const html = await readRepoFile('index.html', env);
   if (!SNAP_RE.test(html)) throw new Error('index.html 里找不到 #site-db 快照节点');
-  /* 数据库拆到 site-db.json：HTML 保持轻量，不再内嵌 500KB 快照 */
-  return html.replace(SNAP_RE, (all, open, close) => open + 'null' + close);
+  /* 数据库拆到 site-db.json：HTML 保持轻量，不再内嵌 500KB 快照。
+     同时更新版本号，让访客请求带新 query，绕开 CDN 上的旧 site-db.json。 */
+  const light = html.replace(SNAP_RE, (all, open, close) => open + 'null' + close);
+  if (!p.publishId) return light;
+  return light.replace(/(<meta name="site-db-version" content=")[^"]*(")/,
+    (all, open, close) => open + p.publishId + close);
 }
 
 /* 清单里仍被引用到的站内图片路径（icons / thumbs / related） */
