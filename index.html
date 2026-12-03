@@ -67,7 +67,10 @@ label.field>span .hint{font-weight:400;color:var(--muted)}
 .tag{display:inline-flex;align-items:center;gap:4px;background:var(--secondary);border-radius:6px;padding:2px 7px;font-size:11px;font-weight:600;color:#666}
 
 /* ---------- header ---------- */
-header.nav{position:sticky;top:0;z-index:60;background:#fff;border-bottom:1px solid #e6e6e6}
+/* sticky 放在 #nav 容器上：header.nav 的父级原本只有 65px 高，
+   sticky 元素会被限制在父盒内，滚动时整块导航会跟着滚走。 */
+#nav{position:sticky;top:0;z-index:60}
+header.nav{position:relative;background:#fff;border-bottom:1px solid #e6e6e6}
 /* 与 logosystem.co 导航尺寸对齐：64px 高 / 40px 胶囊 / 360→440px 搜索框 */
 .nav-inner{position:relative;max-width:none;margin:0;height:64px;padding:0 16px;display:flex;align-items:center;gap:8px}
 .nav-left{display:flex;align-items:center;gap:8px;flex-shrink:0;min-width:0}
@@ -2058,7 +2061,8 @@ function armImgWatch(){
   const schedule=()=>{clearTimeout(armImgWatch._t);armImgWatch._t=setTimeout(()=>{observeImages();checkImages()},1400)};
   try{new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true})}catch(e){}
   window.addEventListener('scroll',schedule,{passive:true});
-  window.addEventListener('resize',schedule);
+  /* 手机地址栏收缩只会改变高度，不应重新观察图片并触发新一轮 reveal 动画 */
+  window.addEventListener('resize',()=>{clearTimeout(armImgWatch._t);armImgWatch._t=setTimeout(checkImages,1400)});
   setInterval(checkImages,3000); /* 兜底：无 DNS 响应等挂起请求 */
   schedule();
 }
@@ -2806,7 +2810,7 @@ function viewPress(){
 }
 function logoSVG(){return `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><rect width="512" height="512" rx="114" fill="#333332"/><text x="256" y="340" font-family="Helvetica,Arial,sans-serif" font-size="300" font-weight="700" fill="#fff" text-anchor="middle">i</text></svg>`}
 function pressKit(){return `${t('heroTitle')} — 媒体资料包\n========================\n\n联系方式：${aboutContent().contact||'—'}\n\n数据概览\n- 图标：${allIconCount()}\n- 应用：${DB.apps.length}\n- 分类：${ensureCategories().filter(c=>c.visible!==false).length}\n- 颜色：${activeColorGroups().length}\n- 设计师：${DB.designers.length}\n- 生成时间：${new Date().toLocaleString('zh-CN')}\n\n关于\n${aboutDoc()}\n`}
-let wallState={x:0,y:0,s:1};
+let wallState={x:0,y:0,s:1},wallH=innerHeight;
 function viewWall(){
   const icons=wallIcons();
   if(!icons.length){$('#view').innerHTML=`<div class="page center"><p>${bi('wallEmpty')}</p><a class="btn sm primary" style="margin-top:14px" href="#/admin">前往管理后台添加图标</a></div>`;return}
@@ -2836,7 +2840,7 @@ function viewWall(){
   function syncCells(){
     const s=wallState.s;
     const c0=Math.floor(-wallState.x/s/STEP)-1,c1=Math.ceil((window.innerWidth-wallState.x)/s/STEP)+1;
-    const r0=Math.floor(-wallState.y/s/STEP)-1,r1=Math.ceil((window.innerHeight-wallState.y)/s/STEP)+1;
+    const r0=Math.floor(-wallState.y/s/STEP)-1,r1=Math.ceil((wallH-wallState.y)/s/STEP)+1;
     const key=c0+','+c1+','+r0+','+r1;
     if(key===visibleKey)return;visibleKey=key;
     const need=new Set();
@@ -2902,7 +2906,13 @@ function viewWall(){
     if(e.ctrlKey||e.metaKey)zoomAt(e.clientX,e.clientY,wallState.s*Math.exp(-e.deltaY*.01));
     else{wallState.x-=e.deltaX;wallState.y-=e.deltaY;vel.x=-e.deltaX*.3;vel.y=-e.deltaY*.3}
   },{passive:false});
-  const onResize=()=>{visibleKey=''};window.addEventListener('resize',onResize);
+  /* 手机地址栏收缩只改变高度，不应重建可见格子；仅宽度变化（转屏/分屏）才重排 */
+  let lastWallW=innerWidth;
+  const onResize=()=>{
+    const w=innerWidth;if(w===lastWallW)return;
+    lastWallW=w;wallH=innerHeight;visibleKey='';
+  };
+  window.addEventListener('resize',onResize);
   window._wall={
     zoom(d){zoomAt(window.innerWidth/2,window.innerHeight/2,wallState.s*d)},
     reset(){wallState=home();vel.x=0;vel.y=0;lastInput=performance.now();visibleKey='';apply();syncCells();$('#zoomlabel').textContent='100%'},
@@ -4593,7 +4603,20 @@ if(FILE_MODE)window.addEventListener('hashchange',()=>{
   try{if(!stateDepth())history.replaceState({d:1,y:0},'')}catch(e){}
   render({scroll:'restore'});
 });else window.addEventListener('popstate',()=>render({scroll:'restore'}));
-let rz;window.addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(route().path==='/'){const g=$('#grid');if(g){g.innerHTML=gridHTML(orderedIcons(route().p),homeTab(route().p));normalizeLinks()}}},180)});
+/* iOS Safari 滚动时地址栏收缩会触发 resize，但宽度不变；
+   只有宽度变化（转屏 / 分屏 / 真响应式断点）才重建首页网格，避免滑动时 DOM 重排抖动。 */
+let rz,lastGridW=document.documentElement.clientWidth||innerWidth;
+window.addEventListener('resize',()=>{
+  const w=document.documentElement.clientWidth||innerWidth;
+  if(w===lastGridW)return;
+  lastGridW=w;
+  clearTimeout(rz);rz=setTimeout(()=>{
+    if(route().path==='/'){
+      const y=window.scrollY||0,g=$('#grid');
+      if(g){g.innerHTML=gridHTML(orderedIcons(route().p),homeTab(route().p));normalizeLinks();window.scrollTo(0,y)}
+    }
+  },180);
+});
 
 /* ---------- boot ---------- */
 (async()=>{
