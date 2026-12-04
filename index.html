@@ -1279,11 +1279,13 @@ function hasIconDataURL(db){
   }catch(e){}
   return false;
 }
+let SITE_DB_LOADING=false;
 async function loadExternalSiteDB(){
   /* 访客首次访问从静态 site-db.json 取默认馆藏；本地草稿优先，云端更新才覆盖。
-     这份文件已 600KB+，跨境链路可能 13s 以上，必须带超时且不能阻塞首屏渲染。 */
-  if(draftInfo())return false;   /* 有未发布草稿时绝不覆盖本机数据 */
-  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),12000);
+     这份文件已 600KB+，Chrome 跨境链路实测 19s 左右，12s 超时会误杀请求。 */
+  SITE_DB_LOADING=true;
+  if(draftInfo()){SITE_DB_LOADING=false;return false}   /* 有未发布草稿时绝不覆盖本机数据 */
+  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),60000);
   try{
     const v=document.querySelector('meta[name="site-db-version"]')?.content||'';
     const r=await fetch('site-db.json'+(v?'?v='+encodeURIComponent(v):''),{cache:'force-cache',signal:ctl.signal});
@@ -1300,7 +1302,7 @@ async function loadExternalSiteDB(){
     if(DB.settings.homeCategoryCount===undefined)DB.settings.homeCategoryCount=8;
     return true;
   }catch(e){return false}
-  finally{clearTimeout(timer)}
+  finally{clearTimeout(timer);SITE_DB_LOADING=false}
 }
 async function loadSiteManifest(force){
   /* 只有导出的站点包带 data-manifest=1，避免普通页面产生无谓的 404 请求 */
@@ -2563,15 +2565,15 @@ function filterNav(p){
 }
 function gridHTML(icons,tab){
   if(!icons.length){
-    const blank=!DB.apps.length,readonly=document.documentElement.dataset.readonly==='1';
+    const blank=!DB.apps.length,readonly=document.documentElement.dataset.readonly==='1',syncing=blank&&SITE_DB_LOADING;
     if(tab==='indie'&&!blank)return `<div class="empty"><div class="icons">${Array.from({length:5},()=>'<span class="empty-tile"></span>').join('')}</div>
       <div style="font-size:17px;font-weight:600">还没有独立开发者产品</div>
       <p class="muted small" style="margin-top:4px">在「应用管理」中勾选应用行的「独立」标记，或在应用编辑页勾选「独立开发者产品」并发布，图标就会出现在这里。</p>
       ${isAdmin()?`<a class="btn sm primary" style="margin-top:16px" href="#/admin/apps">前往应用管理</a>`:''}</div>`;
     return `<div class="empty"><div class="icons">${Array.from({length:5},()=>'<span class="empty-tile"></span>').join('')}</div>
-      <div style="font-size:17px;font-weight:600">${blank?'馆藏还是空的':bi('noIcons')}</div>
-      <p class="muted small" style="margin-top:4px">${blank?(readonly?'馆藏正在整理中，稍后再来。':'前往管理后台新建应用并上传图标，添加后会立即显示在这里。'):bi('noIconsDesc')}</p>
-      ${blank&&readonly?'':`<a class="btn sm primary" style="margin-top:16px" href="${blank?'#/admin':'#/'}">${blank?'前往管理后台添加图标':esc(t('clearAll'))}</a>`}</div>`;
+      <div style="font-size:17px;font-weight:600">${blank?(syncing?'正在同步线上馆藏…':'馆藏还是空的'):bi('noIcons')}</div>
+      <p class="muted small" style="margin-top:4px">${blank?(syncing?'首次打开需要拉取线上数据，请稍候十几秒。':(readonly?'馆藏正在整理中，稍后再来。':'前往管理后台新建应用并上传图标，添加后会立即显示在这里。')):bi('noIconsDesc')}</p>
+      ${blank&&(readonly||syncing)?'':`<a class="btn sm primary" style="margin-top:16px" href="${blank?'#/admin':'#/'}">${blank?'前往管理后台添加图标':esc(t('clearAll'))}</a>`}</div>`;
   }
   const cols=columns(),rows=[];
   for(let i=0;i<icons.length;i+=cols)rows.push(icons.slice(i,i+cols));
@@ -4628,7 +4630,7 @@ window.addEventListener('resize',()=>{
   /* 先用本机/默认快照立刻出画面，再做外链数据加载与 CMS 探测。
      旧版 await loadExternalSiteDB() 会在 600KB site-db 慢请求期间永久白屏。 */
   applySecurity();
-  try{render()}catch(e){}
+  SITE_DB_LOADING=true;try{render()}catch(e){}
   const jobs=[loadExternalSiteDB().then(changed=>{
     if(!changed)return;
     applySecurity();try{render()}catch(e){}
