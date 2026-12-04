@@ -1256,6 +1256,7 @@ function dbFromManifest(m){
   if(!m||!Array.isArray(m.apps)||!m.apps.length)return b;
   b.apps=m.apps;
   b.generatedAt=m.generatedAt||b.generatedAt;   /* 清单生成时间，用于判断是否有新部署 */
+  b.publishId=m.publishId||'';                  /* 发布编号，用于自动同步判断是否变化 */
   b.security=publicSecurity(m.security);          /* 管理员发布的反逆向策略 */
   if(Array.isArray(m.designers))b.designers=m.designers;
   if(Array.isArray(m.styles)&&m.styles.length)b.styles=m.styles;
@@ -1360,7 +1361,9 @@ const LOCAL_QUOTA=5*1024*1024; /* 实测 Chrome/Safari 本地存储上限约 5 M
 const CLOUD={available:false,authed:false,publishing:false,error:'',remoteNewer:false,
   state:'idle',startedAt:0,result:null,progress:'',retry:0,
   /* probe: pending=正在探测 / ok=已连上 / none=此部署没有在线后台 / fail=网络失败 */
-  probe:'pending',probeError:'',gateTimer:0};
+  probe:'pending',probeError:'',gateTimer:0,
+  /* 后台自动同步：onlineCount 是线上真实应用数，用于和本机草稿/缓存对照 */
+  sync:'idle',syncMsg:'',onlineCount:0,onlineGeneratedAt:'',onlinePublishId:''};
 let PUBLISH_TIMER=null;
 /* ---------- 发布链路容错（跨境网络偶发断连） ----------
  * 一次「发布到线上」用同一个 pubId 贯穿全部分批与重试，后端把它写进 manifest.json：
@@ -1553,14 +1556,79 @@ function draftInfo(){
   if(!CLOUD.available||!CLOUD.authed)return null;
   try{const d=JSON.parse(localStorage.getItem(DRAFT_KEY)||'null');return d&&d.at?d:null}catch(e){return null}
 }
+function syncLabel(){
+  if(CLOUD.sync==='syncing')return '正在同步线上…';
+  if(CLOUD.sync==='paused')return esc(CLOUD.syncMsg||'有草稿，已暂停自动同步');
+  if(CLOUD.sync==='fail')return esc(CLOUD.syncMsg||'同步失败');
+  if(CLOUD.sync==='updated')return esc(CLOUD.syncMsg||'已同步线上最新内容');
+  if(CLOUD.sync==='off')return '在线 CMS 未连接';
+  return esc(CLOUD.syncMsg||'自动同步已开启');
+}
+async function syncOnlineDB(opts){
+  opts=opts||{};
+  if(!CLOUD.available||!CLOUD.authed){
+    CLOUD.sync='off';CLOUD.syncMsg='在线 CMS 未连接';updateDraftUI();return false;
+  }
+  CLOUD.sync='syncing';CLOUD.syncMsg='正在读取线上清单…';updateDraftUI();
+  let m=null;
+  try{m=await cmsGet('manifest',30000)}catch(e){}
+  if(!m||!Array.isArray(m.apps)||!m.apps.length){
+    /* CMS 清单失败时退回站点静态 manifest；同样带版本号避免旧缓存 */
+    try{
+      const v=document.querySelector('meta[name="site-db-version"]')?.content||'';
+      const r=await fetch('manifest.json'+(v?'?v='+encodeURIComponent(v):''),{cache:'no-store'});
+      if(r.ok)m=await r.json();
+    }catch(e){}
+  }
+  if(!m||!Array.isArray(m.apps)||!m.apps.length){
+    CLOUD.sync='fail';CLOUD.syncMsg='线上清单读取失败';updateDraftUI();return false;
+  }
+  CLOUD.onlineCount=m.apps.length;
+  CLOUD.onlineGeneratedAt=m.generatedAt||'';
+  CLOUD.onlinePublishId=m.publishId||'';
+  /* 有未发布草稿时只更新线上数量显示，绝不覆盖本机数据 */
+  if(draftInfo()){
+    CLOUD.sync='paused';CLOUD.syncMsg='有未发布草稿，已暂停覆盖';updateDraftUI();return false;
+  }
+  const mt=Date.parse(m.generatedAt||'')||0,lt=Date.parse(DB?.generatedAt||'')||0;
+  const same=(mt&&lt===mt&&DB.apps.length===m.apps.length&&(!m.publishId||DB.publishId===m.publishId));
+  if(same){
+    CLOUD.sync='ok';CLOUD.syncMsg='已同步 · 线上与本机一致';updateDraftUI();return false;
+  }
+  const before=DB.apps.length;
+  DB=dbFromManifest(m);
+  ensureCategories();ensureStyles();ensureTypes();normalizeDBCategories();applySecurity();
+  try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}
+  CLOUD.sync='updated';
+  CLOUD.syncMsg='已同步线上 '+m.apps.length+' 个应用'+(before!==m.apps.length?'（本机原为 '+before+'）':'');
+  updateDraftUI();
+  try{render({scroll:'keep'})}catch(e){}
+  return true;
+}
+function startAutoSync(){
+  if(!isAdminPath())return;
+  syncOnlineDB({silent:true});
+  if(startAutoSync._t)return;
+  startAutoSync._t=setInterval(()=>{
+    if(!document.hidden&&isAdminPath()&&!CLOUD.publishing)syncOnlineDB({silent:true});
+  },60000);
+  document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden&&isAdminPath()&&!CLOUD.publishing)syncOnlineDB({silent:true});
+  });
+}
 function draftSideHTML(d){
   const warn=CLOUD.remoteNewer?'<br><span style="color:#a05a00">● 线上已有新版本，发布将覆盖</span>':'';
+  const count=CLOUD.onlineCount?`线上 <b>${CLOUD.onlineCount}</b> 个 · 本机 <b>${DB.apps.length}</b> 个<br>`:'';
+  const sync=`<div class="tiny muted" style="margin-top:8px">${count}自动同步：${syncLabel()}<br>线上变化时会自动对齐；有草稿时暂停覆盖。</div>
+    <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px">
+      <button class="btn sm" data-act="cmssync" ${CLOUD.sync==='syncing'?'disabled':''}>${CLOUD.sync==='syncing'?'同步中…':'立即同步'}</button>
+      ${d?'<button class="btn sm" data-act="cmsdiscard" '+(CLOUD.publishing?'disabled':'')+'>放弃更改</button>':''}
+    </div>`;
   return `● 在线 CMS 已连接<br>${d
     ? `有 <b>${d.edits}</b> 处未发布更改<br>访客仍看到上次发布版本`
-    : '已与线上同步<br>改动先暂存本机'}${warn}
+    : '已与线上同步<br>改动先暂存本机'}${warn}${sync}
     <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px">
       <button class="btn sm ${d?'primary':''}" data-act="cmspublish" ${d&&!CLOUD.publishing?'':'disabled'}>${CLOUD.publishing?'发布中…':'发布到线上'}</button>
-      ${d?'<button class="btn sm" data-act="cmsdiscard" '+(CLOUD.publishing?'disabled':'')+'>放弃更改</button>':''}
     </div>`;
 }
 function draftBannerHTML(d){
@@ -1610,7 +1678,8 @@ function updateDraftUI(){
   updatePublishUI();
 }
 function markDraft(){
-  if(!CLOUD.available||!CLOUD.authed)return;
+  /* 即使当时 CMS 未连上也要记录草稿标记；等后台连上后才能识别这些本机改动，
+     否则自动同步会把离线期间的编辑当成旧缓存覆盖掉。 */
   dropPubId();                       /* 有新编辑，上一次失败的重试编号作废 */
   const d=draftInfo()||{at:nowISO(),edits:0};
   d.edits++;d.at=nowISO();
@@ -4556,6 +4625,7 @@ document.addEventListener('click',e=>{
           await loadSiteManifest(true);render();
         });
       break}
+    case 'cmssync':{syncOnlineDB();break}
     case 'cmspublish':{publishNow();break}
     case 'cmsdiscard':{
       const d=draftInfo();if(!d)break;
@@ -4636,7 +4706,10 @@ window.addEventListener('resize',()=>{
     applySecurity();try{render()}catch(e){}
   }).catch(()=>{})];
   /* 只有后台才探测在线 CMS；与数据加载并行，避免 30s 探测拖住首屏 */
-  if(isAdminPath())jobs.push(probeCMS().catch(()=>false).then(()=>{try{render()}catch(e){}}));
+  if(isAdminPath())jobs.push(probeCMS().catch(()=>false).then(()=>{
+    try{render()}catch(e){}
+    startAutoSync();
+  }));
   await Promise.allSettled(jobs);
 })();
 </script>
