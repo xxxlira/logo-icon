@@ -75,7 +75,7 @@ header.nav{position:relative;background:#fff;border-bottom:1px solid #e6e6e6}
 .nav-inner{position:relative;max-width:none;margin:0;height:64px;padding:0 16px;display:flex;align-items:center;gap:8px}
 .nav-left{display:flex;align-items:center;gap:8px;flex-shrink:0;min-width:0}
 .brand{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:rgba(0,0,0,.05);flex-shrink:0;transition:background .15s}
-.brand:hover{background:rgba(0,0,0,.08)}
+/* Logo 不再可点击，去掉 hover 反馈 */
 .brand-logo{display:block;width:22px;height:22px;max-width:none;object-fit:contain}
 .logo-preview{border:1px dashed var(--border);border-radius:12px;background:#fafafa;min-height:78px;display:flex;align-items:center;justify-content:center;padding:12px;overflow:hidden}
 .logo-preview img{max-height:56px;max-width:100%;width:auto;height:auto;object-fit:contain}
@@ -163,6 +163,11 @@ header.nav{position:relative;background:#fff;border-bottom:1px solid #e6e6e6}
 .empty .icons{display:flex;justify-content:center;gap:6px;margin-bottom:20px}
 .empty .icons img{width:46px;height:46px;border-radius:22.37%;opacity:.75}
 .empty .empty-tile{display:block;width:46px;height:46px;border-radius:22.37%;background:var(--secondary);border:1px dashed var(--border)}
+/* 首屏同步骨架：与加载完成后的网格同布局，避免新访客先看到一块空白 */
+.skeleton-tile{background:#f7f7f6;pointer-events:none;transform:none!important;box-shadow:none!important}
+.skeleton-tile:before{content:"";position:absolute;inset:0;border-radius:inherit;
+  background-image:radial-gradient(circle,rgba(51,51,50,.16) 1px,transparent 1.2px);
+  background-size:13px 13px;background-position:6px 6px;opacity:.75}
 .blank-note{padding:10px 0;color:var(--muted);font-size:13px}
 
 /* ---------- generic page ---------- */
@@ -617,6 +622,7 @@ html[dir=rtl] .hero,html[dir=rtl] .about-doc,html[dir=rtl] .page{text-align:righ
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="APP LOGO 图标收藏馆">
 <meta name="site-db-version" content="pmx75updj-b8dtm9zy">
+<meta name="brand-logo" content="data:image/webp;base64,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">
 <link rel="canonical" href="https://logoicon.cn/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="APP LOGO 图标收藏馆">
@@ -1038,7 +1044,8 @@ function aboutFieldsFromDoc(src){
     authorTitle:first(hs[2]?.text)||'',author:first(ps[2]?.text)||'',
     contact:first(ps[ps.length-1]?.text)||''};
 }
-function brandLogo(){return DB.settings.brandLogo||DEFAULT_BRAND_LOGO}
+const META_BRAND_LOGO=(document.querySelector('meta[name="brand-logo"]')?.content||'').trim();
+function brandLogo(){return DB.settings.brandLogo||META_BRAND_LOGO||DEFAULT_BRAND_LOGO}
 function t(k){const v=I[k];return v?v.zh:k}
 function bi(k){const v=I[k];return v?esc(v.zh):k}
 /* 内容数据（分类、颜色）中文名映射；slug / 参数仍用英文键 */
@@ -1236,7 +1243,7 @@ function freshDB(){
     b.suggestions=b.suggestions||[];b.about=b.about||clone(ABOUT_DEFAULT);
     b.activity=b.activity||[];b.security=publicSecurity(b.security);
     b.settings=b.settings||{};
-    if(!b.settings.brandLogo)b.settings.brandLogo=DEFAULT_BRAND_LOGO;
+    if(!b.settings.brandLogo)b.settings.brandLogo=META_BRAND_LOGO||DEFAULT_BRAND_LOGO;
     if(b.settings.homeCategoryCount===undefined)b.settings.homeCategoryCount=8;
     b.version=5;return b;
   }
@@ -1245,7 +1252,7 @@ function freshDB(){
     suggestions:[],about:clone(ABOUT_DEFAULT),
     activity:[{at:nowISO(),text:'已创建空白图标库，等待添加内容'}],
     security:publicSecurity(),
-    settings:{lang:'zh',platform:'ios',brandLogo:DEFAULT_BRAND_LOGO,homeCategoryCount:8},version:5
+    settings:{lang:'zh',platform:'ios',brandLogo:META_BRAND_LOGO||DEFAULT_BRAND_LOGO,homeCategoryCount:8},version:5
   };
 }
 
@@ -1348,7 +1355,7 @@ try{DB=JSON.parse(localStorage.getItem(KEY))||freshDB()}catch(e){DB=freshDB()}
 if(!DB.apps||!DB.settings)DB=freshDB();
 DB.settings.lang='zh';if(DB.subscribers)delete DB.subscribers;
 if(!DB.about)DB.about=clone(ABOUT_DEFAULT);
-if(!DB.settings.brandLogo)DB.settings.brandLogo=DEFAULT_BRAND_LOGO;
+if(!DB.settings.brandLogo)DB.settings.brandLogo=META_BRAND_LOGO||DEFAULT_BRAND_LOGO;
 if(!DB.security)DB.security=clone(SECURITY_DEFAULT);
 ensureCategories();ensureStyles();ensureTypes();normalizeDBCategories();
 if(DB.settings.homeCategoryCount===undefined)DB.settings.homeCategoryCount=8;
@@ -2548,7 +2555,7 @@ function renderNav(){
   const p=route().p,pf=p.get('platform');
   $('#nav').innerHTML=`<header class="nav"><div class="nav-inner">
     <div class="nav-left">
-      <a class="brand" href="#/" aria-label="首页"><img class="brand-logo" src="${esc(brandLogo())}" alt=""></a>
+      <span class="brand" aria-label="网站 Logo"><img class="brand-logo" src="${esc(brandLogo())}" alt=""></span>
     </div>
     <div class="nav-menu">
       <div class="nav-primary">
@@ -2575,7 +2582,7 @@ function closeNavMenu(){
 }
 
 /* ---------- home ---------- */
-function heroHTML(){
+function heroHTML(loading){
   const web=route().p.get('platform')==='web';
   /* 统计按真实图标记录数，变体也要计入；browseIcons 每应用只取一枚，不能用于统计 */
   const all=DB.apps.flatMap(a=>(a.icons||[]).filter(i=>!i.archivedAt).map(i=>({a,i})));
@@ -2583,7 +2590,7 @@ function heroHTML(){
   const appCount=new Set(list.map(x=>x.a.app.slug)).size,iconCount=list.length;
   return `<section class="hero">
     <h1>${web?'web logo':'app logo'}</h1>
-    <p class="hero-sub"><span class="line1">收录 <b>${appCount}</b> 个应用 · <b>${iconCount}</b> 枚图标</span><button type="button" class="line2 explore-btn ${EXPLORE.on?'on':''}" data-act="explore" aria-pressed="${EXPLORE.on}">自由探索</button></p>
+    <p class="hero-sub"><span class="line1">${loading?'正在同步线上馆藏…':`收录 <b>${appCount}</b> 个应用 · <b>${iconCount}</b> 枚图标`}</span><button type="button" class="line2 explore-btn ${EXPLORE.on?'on':''}" data-act="explore" aria-pressed="${EXPLORE.on}">自由探索</button></p>
   </section>`;
 }
 /* ---------- home filter: level 1 dimensions + level 2 options ---------- */
@@ -2632,6 +2639,12 @@ function filterNav(p){
   }
   return `<nav class="filter-nav"><div class="f-row main">${row1}</div>${row2}</nav>`;
 }
+function skeletonGridHTML(){
+  const cols=columns(),rows=4;
+  return Array.from({length:rows},()=>`<div class="icon-row" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${
+    Array.from({length:cols},()=>'<span class="tile skeleton-tile" aria-hidden="true"></span>').join('')
+  }</div>`).join('');
+}
 function gridHTML(icons,tab){
   if(!icons.length){
     const blank=!DB.apps.length,readonly=document.documentElement.dataset.readonly==='1',syncing=blank&&SITE_DB_LOADING;
@@ -2651,7 +2664,8 @@ function gridHTML(icons,tab){
 function columns(){const w=window.innerWidth;return w>=1024?8:w>=768?6:w>=640?4:3}
 function viewHome(){
   const p=route().p,icons=orderedIcons(p);
-  $('#view').innerHTML=heroHTML()+filterNav(p)+`<div id="grid" class="wall-grid">${gridHTML(icons,homeTab(p))}</div>`;
+  const loading=!!(SITE_DB_LOADING&&!DB.apps.length);
+  $('#view').innerHTML=heroHTML(loading)+filterNav(p)+`<div id="grid" class="wall-grid">${loading?skeletonGridHTML():gridHTML(icons,homeTab(p))}</div>`;
 }
 /* ---------- app detail ---------- */
 /* 相关图片（设计稿/过程图）：数据挂在 app.relatedImages = [{id,url,w,h}] */
@@ -4406,7 +4420,7 @@ document.addEventListener('click',e=>{
     case 'exportsite':exportSitePackage();break;
     case 'exporthtml':exportDeployHTML();break;
     case 'exportjson':download('icon-museum-cms.json',JSON.stringify(DB,null,2),'application/json');break;
-    case 'importjson':{const inp=document.createElement('input');inp.type='file';inp.accept='.json,application/json';inp.onchange=()=>{const f=inp.files[0];if(!f)return;const fr=new FileReader();fr.onload=()=>{try{const d=JSON.parse(fr.result);if(!d.apps)throw 0;DB=d;if(!DB.settings)DB.settings={};if(!DB.about)DB.about=clone(ABOUT_DEFAULT);if(!DB.settings.brandLogo)DB.settings.brandLogo=DEFAULT_BRAND_LOGO;if(!DB.security)DB.security=clone(SECURITY_DEFAULT);ensureCategories();ensureStyles();ensureTypes();normalizeDBCategories();save();toast('数据已导入');render()}catch(err){toast('JSON 格式无效')}};fr.readAsText(f)};inp.click();break}
+    case 'importjson':{const inp=document.createElement('input');inp.type='file';inp.accept='.json,application/json';inp.onchange=()=>{const f=inp.files[0];if(!f)return;const fr=new FileReader();fr.onload=()=>{try{const d=JSON.parse(fr.result);if(!d.apps)throw 0;DB=d;if(!DB.settings)DB.settings={};if(!DB.about)DB.about=clone(ABOUT_DEFAULT);if(!DB.settings.brandLogo)DB.settings.brandLogo=META_BRAND_LOGO||DEFAULT_BRAND_LOGO;if(!DB.security)DB.security=clone(SECURITY_DEFAULT);ensureCategories();ensureStyles();ensureTypes();normalizeDBCategories();save();toast('数据已导入');render()}catch(err){toast('JSON 格式无效')}};fr.readAsText(f)};inp.click();break}
     case 'resetdata':{if(window.confirm('确定将所有本地修改恢复为原始快照吗？')){DB=freshDB();ensureCategories();ensureStyles();ensureTypes();normalizeDBCategories();save();toast('已恢复');render()}break}
     case 'ftab':{const p=route().p;clearHomeFilters(p);if(v!=='all')p.set('tab',v);go(homeURL(p));break}
     case 'fclear':{const p=route().p;const key=homeFilterKey(homeTab(p));if(key)p.delete(key);p.delete('more');go(homeURL(p));break}
@@ -4690,7 +4704,10 @@ window.addEventListener('resize',()=>{
   clearTimeout(rz);rz=setTimeout(()=>{
     if(route().path==='/'){
       const y=window.scrollY||0,g=$('#grid');
-      if(g){g.innerHTML=gridHTML(orderedIcons(route().p),homeTab(route().p));normalizeLinks();window.scrollTo(0,y)}
+      if(g){
+        g.innerHTML=(SITE_DB_LOADING&&!DB.apps.length)?skeletonGridHTML():gridHTML(orderedIcons(route().p),homeTab(route().p));
+        normalizeLinks();window.scrollTo(0,y);
+      }
     }
   },180);
 });

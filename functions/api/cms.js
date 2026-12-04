@@ -680,9 +680,13 @@ async function buildIndexHTML(p, env) {
   if (!SNAP_RE.test(html)) throw new Error('index.html 里找不到 #site-db 快照节点');
   /* 数据库拆到 site-db.json：HTML 保持轻量，不再内嵌 500KB 快照。
      同时更新版本号，让访客请求带新 query，绕开 CDN 上的旧 site-db.json。 */
-  const light = html.replace(SNAP_RE, (all, open, close) => open + 'null' + close);
-  if (!p.publishId) return light;
-  return light.replace(/(<meta name="site-db-version" content=")[^"]*(")/,
+  let out = html.replace(SNAP_RE, (all, open, close) => open + 'null' + close);
+  /* 把当前已上传的 Logo 原样写回首屏 meta，新访客在 site-db 到达前也用同一张图 */
+  const logo = String((p.settings && p.settings.brandLogo) || '');
+  if (logo) out = out.replace(/(<meta name="brand-logo" content=")[^"]*(")/,
+    (all, open, close) => open + logo.replace(/"/g, '&quot;') + close);
+  if (!p.publishId) return out;
+  return out.replace(/(<meta name="site-db-version" content=")[^"]*(")/,
     (all, open, close) => open + p.publishId + close);
 }
 
