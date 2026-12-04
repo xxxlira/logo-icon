@@ -1,1 +1,25 @@
-{"version":1,"include":["/api/*","/data/*"],"exclude":[]}
+{
+  "version": 1,
+  "include": ["/*"],
+  "exclude": [
+    "/icons/*",
+    "/thumbs/*",
+    "/related/*",
+    "/fonts/*",
+    "/favicon.svg",
+    "/favicon.ico",
+    "/apple-touch-icon.png",
+    "/og.png",
+    "/robots.txt",
+    "/sitemap.xml",
+    "/sitemap-*.xml",
+    "/llms.txt",
+    "/icons.json",
+    "/site-db.json",
+    "/manifest.json",
+    "/openapi.json",
+    "/route-index.json",
+    "/index.html",
+    "/.well-known/*"
+  ]
+}
