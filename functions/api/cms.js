@@ -309,7 +309,7 @@ function mergeNamedList(base, incoming, keyFn, delList) {
   }) : out;
   return { list: kept, deleted: [...del.keys()] };
 }
-function mergeIncremental(draft, baseline, deletions) {
+function mergeIncremental(draft, baseline, deletions, draftSince) {
   const emptyDel = { apps: [], designers: [], categories: [], styles: [], types: [] };
   const del = deletions && !Array.isArray(deletions) ? deletions
     : { apps: Array.isArray(deletions) ? deletions : [] };
@@ -317,6 +317,45 @@ function mergeIncremental(draft, baseline, deletions) {
   if (!baseline || !Array.isArray(baseline.apps) || !Array.isArray(draft.apps)) return kept0;
   const ts = o => itemTs(o);
   const baseTs = Date.parse((baseline && baseline.generatedAt) || '') || 0;
+  /* 旧草稿里常残留「同一张图的 base64 版本」。这些图在草稿开始前就已发布，
+     线上是相对路径；发布时若还当新图上传，会出现「改 20 个应用却传 1000 张图」。
+     只复用草稿开始前（或无可信时间时）的旧 dataURL，草稿期间真正改动的新图照常上传。 */
+  const draftTs = Date.parse(draftSince || '') || 0;
+  const staleCut = draftTs || baseTs;
+  const isSitePath = v => /^(\.\/)?(icons|thumbs|related)\//.test(String(v || ''));
+  const staleField = (curObj, field, oldV, at) => String((curObj || {})[field] || '').startsWith('data:image/') &&
+    isSitePath(oldV) && (!staleCut || ((at === undefined ? ts(curObj) : at) <= staleCut));
+  const reuseAppMedia = (d, b) => {
+    if (!d || !b) return d;
+    const out = Object.assign({}, d);
+    if (Array.isArray(out.icons) && Array.isArray(b.icons)) {
+      const byId = new Map();
+      for (const x of b.icons) if (x && x.id) byId.set(x.id, x);
+      out.icons = out.icons.map(ic => {
+        const old = ic && ic.id ? byId.get(ic.id) : null;
+        if (!old) return ic;
+        let next = ic;
+        for (const f of ['url', 'hdUrl']) if (staleField(ic, f, old[f])) {
+          if (next === ic) next = Object.assign({}, ic);
+          next[f] = old[f];
+        }
+        return next;
+      });
+    }
+    const defTs = Array.isArray(out.icons) && out.icons.length
+      ? Math.min.apply(null, out.icons.map(ts)) : ts(out);
+    if (staleField(out, 'defaultIconUrl', b.defaultIconUrl, defTs)) out.defaultIconUrl = b.defaultIconUrl;
+    const dr = out.app && out.app.relatedImages, br = b.app && b.app.relatedImages;
+    if (Array.isArray(dr) && Array.isArray(br)) {
+      const byId = new Map();
+      for (const x of br) if (x && x.id) byId.set(x.id, x);
+      out.app = Object.assign({}, out.app, { relatedImages: dr.map(r => {
+        const old = r && r.id ? byId.get(r.id) : null;
+        return old && staleField(r, 'url', old.url) ? Object.assign({}, r, { url: old.url }) : r;
+      }) });
+    }
+    return out;
+  };
   const apps = baseline.apps.slice();
   const idx = new Map();
   apps.forEach((a, i) => { const k = appKeyOf(a); if (k && !idx.has(k)) idx.set(k, i) });
@@ -338,7 +377,7 @@ function mergeIncremental(draft, baseline, deletions) {
       out.push(pick); used.add(id);
     }
     for (const ic of baseIcons) if (ic && ic.id && !used.has(ic.id)) out.push(ic);
-    apps[i] = ts(d) >= ts(b) ? { ...d, icons: out } : { ...b, icons: out };
+    apps[i] = reuseAppMedia(ts(d) >= ts(b) ? { ...d, icons: out } : { ...b, icons: out }, b);
   }
   const delApps = delMapOf(del.apps, baseTs);
   const deletedSlugs = [...delApps.keys()];
@@ -841,7 +880,7 @@ async function handlePost(ctx) {
     const merge = mergeIncremental(p, oldM, {
       apps: body.deletedApps, designers: body.deletedDesigners,
       categories: body.deletedCategories, styles: body.deletedStyles, types: body.deletedTypes,
-    });
+    }, body.draftSince || '');
     p = merge.p;
     /* extractImages 同时把 p 里的 dataURL 改写成站内相对路径 */
     const { files: images, mapped, dupes } = extractImages(p);

@@ -1688,7 +1688,8 @@ function markDraft(){
   /* 即使当时 CMS 未连上也要记录草稿标记；等后台连上后才能识别这些本机改动，
      否则自动同步会把离线期间的编辑当成旧缓存覆盖掉。 */
   dropPubId();                       /* 有新编辑，上一次失败的重试编号作废 */
-  const d=draftInfo()||{at:nowISO(),edits:0};
+  const d=draftInfo()||{at:nowISO(),edits:0,since:nowISO()};
+  if(!d.since)d.since=d.at;   /* 草稿开始时间：用于区分草稿前遗留的 base64 与本次真正新图 */
   d.edits++;d.at=nowISO();
   try{localStorage.setItem(DRAFT_KEY,JSON.stringify(d))}catch(e){}
   updateDraftUI();
@@ -1788,7 +1789,8 @@ async function publishNow(){
     for(let guard=0;guard<200;guard++){
       CLOUD.stage='提交第 '+(chunks+1)+' 批';
       const dels={};for(const k of ['Apps','Designers','Categories','Styles','Types'])dels['deleted'+k]=DB['deleted'+k]||[];
-      const body={action:'save',db:publicDB(),offset,pubId,incremental:true,total,homeIconPng,...dels};
+      const body={action:'save',db:publicDB(),offset,pubId,incremental:true,total,homeIconPng,
+        draftSince:(draftInfo()||{}).since||'',...dels};
       /* 实测 200KB 要 8 秒、1MB 会 60 秒超时零上传：大包给更长超时并如实显示 */
       const bodyKB=Math.max(1,Math.round(JSON.stringify(body).length/1024));
       const pics=countDataURL(body.db);
