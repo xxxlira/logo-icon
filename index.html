@@ -1082,16 +1082,16 @@ function ensureCategories(){
 }
 /* ---------- 图标风格（可后台维护的筛选维度） ---------- */
 const STYLE_DEFAULT=[
-  {id:"st-flat",slug:"flat",name:"扁平",zh:"扁平",visible:true,order:0,count:0},
-  {id:"st-gradient",slug:"gradient",name:"玻璃",zh:"玻璃",visible:true,order:1,count:0},
-  {id:"st-line",slug:"line",name:"线性",zh:"线性",visible:true,order:2,count:0},
-  {id:"st-text",slug:"text",name:"文字",zh:"文字",visible:true,order:3,count:0},
-  {id:"id-9ympgvggik52",slug:"3d",name:"3D/黏土",zh:"3D/黏土",visible:true,order:4,count:0},
-  {id:"st-minimal",slug:"minimal",name:"渐变",zh:"渐变",visible:true,order:5,count:0},
-  {id:"st-glass",slug:"glass",name:"拟物",zh:"拟物",visible:true,order:6,count:0},
-  {id:"st-skeuo",slug:"skeuomorphic",name:"拟人",zh:"拟人",visible:true,order:7,count:0},
-  {id:"id-5fula7xxj4gg",slug:"style-mwa1j4ggya0",name:"手绘/插画",zh:"手绘/插画",visible:true,order:8,count:0},
-  {id:"st-pixel",slug:"pixel",name:"像素",zh:"像素",visible:true,order:9,count:0}
+  {id:"st-flat",slug:"flat",name:"Flat",zh:"扁平",visible:true,order:0,count:0},
+  {id:"st-gradient",slug:"gradient",name:"Glass",zh:"玻璃",visible:true,order:1,count:0},
+  {id:"st-line",slug:"line",name:"Line",zh:"线性",visible:true,order:2,count:0},
+  {id:"st-text",slug:"text",name:"Wordmark",zh:"文字",visible:true,order:3,count:0},
+  {id:"id-9ympgvggik52",slug:"3d",name:"3D/Clay",zh:"3D/黏土",visible:true,order:4,count:0},
+  {id:"st-minimal",slug:"minimal",name:"Gradient",zh:"渐变",visible:true,order:5,count:0},
+  {id:"st-glass",slug:"glass",name:"Skeuomorphic",zh:"拟物",visible:true,order:6,count:0},
+  {id:"st-skeuo",slug:"skeuomorphic",name:"Mascot",zh:"拟人",visible:true,order:7,count:0},
+  {id:"id-5fula7xxj4gg",slug:"style-mwa1j4ggya0",name:"Illustration",zh:"手绘/插画",visible:true,order:8,count:0},
+  {id:"st-pixel",slug:"pixel",name:"Pixel",zh:"像素",visible:true,order:9,count:0}
 ];
 function ensureStyles(){
   if(!Array.isArray(DB.styles))DB.styles=clone(STYLE_DEFAULT);
@@ -1333,7 +1333,8 @@ async function loadSiteManifest(force){
     /* 在线 CMS 优先读 GitHub 上的最新清单，这样保存后无需等 Pages 重建即可生效；
        没有后端时回退到随站点一起部署的静态 manifest.json */
     let m=null;
-    if(CLOUD.available){
+    /* 未登录不请求 manifest：该接口要带会话，访客只读 site-db.json */
+    if(CLOUD.available&&CLOUD.authed){
       try{m=await cmsGet('manifest')}catch(e){}
     }
     if(!m||!Array.isArray(m.apps)||!m.apps.length){
@@ -2369,6 +2370,8 @@ const COLOR_ALIAS={silver:'gray',charcoal:'black',slate:'gray',cream:'white',bei
   mauve:'purple',orchid:'purple',coral:'red',salmon:'red',peach:'orange',amber:'orange',rust:'orange',
   maroon:'red',rose:'red',scarlet:'red',burgundy:'red',turquoise:'teal',fuchsia:'pink',blush:'pink',
   apricot:'orange',tangerine:'orange',lemon:'yellow',sea:'teal',gold:'yellow',pale:'light'};
+/* 旧风格 slug。数据里已经并入新 slug，筛选和规范地址仍要认这些历史值。 */
+const STYLE_LEGACY={'three-d':'3d','hand-drawn':'style-mwa1j4ggya0','style-mwob8jy4wq2':'gradient'};
 function applyFilters(list,p){
   /* browseIcons 已保证每应用一枚默认图标；顶部 APP / Web 按平台类型分组 */
   let out=list;
@@ -2380,7 +2383,7 @@ function applyFilters(list,p){
   if(p.get('designer'))out=out.filter(i=>i.designerSlug===p.get('designer'));
   if(p.get('developer'))out=out.filter(i=>i.developerSlug===p.get('developer'));
   if(p.get('color'))out=out.filter(i=>matchesColor(i,p.get('color')));
-  if(p.get('style')){let s=p.get('style');if(s==='three-d')s='3d';out=out.filter(i=>s==='__none__'?!i.styleSlugs.length:i.styleSlugs.includes(s))}
+  if(p.get('style')){let s=STYLE_LEGACY[p.get('style')]||p.get('style');out=out.filter(i=>s==='__none__'?!i.styleSlugs.length:i.styleSlugs.includes(s))}
   return out;
 }
 /* ---------- 第 48 轮 · 自由探索 / 第 53 轮 · 每点一次换一批 ----------
@@ -2521,14 +2524,18 @@ function urlName(name){
     .replace(/[\s|｜:：&＆,，、/／+＋()（）\[\]【】!！'’"“”•·]/g,'-')
     .replace(/-{2,}/g,'-').replace(/^-+|-+$/g,'');
 }
+/* 对外详情地址只用稳定 slug。默认图标不带序号；第 2 枚起才是 /apps/{slug}/{n}。 */
 function appPath(slugOrName,icon){
-  const a=appBySlug(slugOrName)||DB.apps.find(x=>x.app.name===slugOrName);
-  const name=urlName(a?.app?.name||slugOrName||'');
+  const a=appBySlug(slugOrName)
+    ||DB.apps.find(x=>String(x.app.slug).toLowerCase()===String(slugOrName||'').toLowerCase())
+    ||DB.apps.find(x=>x.app.name===slugOrName)
+    ||DB.apps.find(x=>urlName(x.app.name).toLowerCase()===urlName(slugOrName).toLowerCase());
+  const slug=a?.app?.slug||String(slugOrName||'');
   const all=(a?.icons||[]).filter(i=>!i.archivedAt);
   let idx=0;
   if(icon)idx=all.findIndex(i=>i.id===icon)+1;
-  else if(all.length>1){const def=defaultIcon(a);idx=Math.max(1,all.findIndex(i=>i.id===def?.id)+1)}
-  return '/apps/'+encodeURIComponent(name)+(idx>0?'/'+idx:'');
+  if(idx>1)return '/apps/'+encodeURIComponent(slug)+'/'+idx;
+  return '/apps/'+encodeURIComponent(slug);
 }
 function go(to){
   to=to||'/';
@@ -4330,6 +4337,111 @@ function viewAdmin(path){
 }
 
 /* ---------- router ---------- */
+/* 稳定 slug 优先于显示名，这样 /apps/sleep 不会被显示名恰好撞车的另一个应用抢走。 */
+function appFromRouteName(name){
+  const raw=String(name||'');
+  const bySlug=appBySlug(raw)||DB.apps.find(a=>String(a.app.slug).toLowerCase()===raw.toLowerCase());
+  if(bySlug)return bySlug;
+  const key=urlName(raw).toLowerCase();
+  return DB.apps.find(a=>urlName(a.app.name).toLowerCase()===key)||null;
+}
+function canonicalizeAppUrl(a){
+  if(!a||FILE_MODE)return;
+  const {p}=route();
+  const all=(a.icons||[]).filter(i=>!i.archivedAt);
+  let idx=0;
+  const iconParam=p.get('icon');
+  if(iconParam&&/^\d+$/.test(String(iconParam)))idx=+iconParam;
+  else if(iconParam)idx=all.findIndex(i=>i.id===iconParam)+1;
+  if(!(idx>1))idx=0;
+  const parts=(location.pathname||'/').split('/').filter(Boolean);
+  let lang='';
+  if(parts[0]&&parts[0]!=='apps'){
+    const code=parts[0]==='zh'?'zh-CN':parts[0];
+    if(I18N.list().some(L=>L[0]===code))lang=parts[0];
+  }
+  const fx=parts.indexOf('fxdev')>=0;
+  let path=(lang?'/'+lang:'')+'/apps/'+encodeURIComponent(a.app.slug)+(idx>1?'/'+idx:'');
+  if(fx)path+='/fxdev';
+  let cur=location.pathname||'/';
+  if(cur.length>1)cur=cur.replace(/\/+$/,'');
+  let same=false;
+  try{same=decodeURI(cur)===decodeURI(path)}catch(e){same=cur===path}
+  if(same)return;
+  try{history.replaceState(history.state||{d:stateDepth(),y:window.scrollY||0},'',path+(location.search||''))}catch(e){}
+}
+const SITE_TITLE='APP LOGO 图标收藏馆';
+function titled(label){
+  if(!label)return SITE_TITLE;
+  let bit=label;
+  try{bit=I18N.tr(label)||label}catch(e){}
+  return bit+' · '+SITE_TITLE;
+}
+function setHead(title, canonPath){
+  document.title=title;
+  const path=canonPath&&canonPath!=='/'?canonPath:'/';
+  const href='https://logoicon.cn'+path;
+  const link=document.querySelector('link[rel="canonical"]');
+  if(link)link.setAttribute('href', href);
+  const og=document.querySelector('meta[property="og:url"]');
+  if(og)og.setAttribute('content', href);
+}
+function cleanedPathname(){
+  let path=FILE_MODE?((location.hash||'#/').replace(/^#/,'').split('?')[0]||'/'):(location.pathname||'/');
+  try{path=decodeURI(path)}catch(e){}
+  if(!path.startsWith('/'))path='/'+path;
+  const parts=path.split('/').filter(s=>s&&s!=='fxdev');
+  return '/'+parts.join('/')||'/';
+}
+function publicHomeURL(p){
+  const q=new URLSearchParams(p);
+  q.delete('fxdev');
+  if(q.get('style')&&STYLE_LEGACY[q.get('style')])q.set('style', STYLE_LEGACY[q.get('style')]);
+  if(!q.get('tab')||q.get('tab')==='all'){
+    if(q.get('style'))q.set('tab','style');
+    else if(q.get('category'))q.set('tab','category');
+    else if(q.get('color'))q.set('tab','color');
+    else if(q.get('designer'))q.set('tab','designer');
+  }
+  return homeURL(q).split('?')[0].replace(/\/fxdev(?=\/|$)/g,'');
+}
+function syncRouteHead(){
+  const {path,p}=route();
+  let title=SITE_TITLE, canon=cleanedPathname();
+  if(path==='/'||path==='/updated'){
+    if(path==='/updated'||p.get('sort')==='updated')title=titled('更新');
+    else if(p.get('style')){
+      const s=STYLE_LEGACY[p.get('style')]||p.get('style');
+      title=titled(styleName(s)||s);
+    }else if(p.get('category')){
+      const c=ensureCategories().find(x=>x.slug===p.get('category'));
+      title=titled(c?(c.zh||c.name):p.get('category'));
+    }else if(p.get('color')){
+      const g=COLOR_GROUPS.find(x=>x.key===p.get('color'));
+      title=titled(g?g.zh:p.get('color'));
+    }else if(p.get('designer')){
+      const d=(DB.designers||[]).find(x=>x.slug===p.get('designer'));
+      title=(d?d.name:p.get('designer'))+' · '+SITE_TITLE;
+    }else if(p.get('tab')==='indie')title=titled('独立开发者');
+    else if(p.get('platform')==='web')title='Web · '+SITE_TITLE;
+    const bare=cleanedPathname();
+    const pathHasFilter=/\/(category|style|color|designer|indie|updated)(\/|$)/.test(bare);
+    const hasFilter=!!(p.get('category')||p.get('style')||p.get('color')||p.get('designer')||p.get('sort')==='updated'||p.get('tab')==='indie');
+    canon=(hasFilter&&!pathHasFilter)?publicHomeURL(p):bare.replace(/\/style\/([^/]+)/,(all,slug)=>'/style/'+(STYLE_LEGACY[decodeURIComponent(slug)]||decodeURIComponent(slug)));
+  }else if(path.startsWith('/apps/')){
+    const name=decodeURIComponent(path.slice(6)).replace(/\/\d+$/,'');
+    const a=appFromRouteName(name);
+    title=a?(a.app.name+' · '+SITE_TITLE):titled('页面不存在');
+    canon=cleanedPathname();
+  }else if(path==='/about')title=titled('关于');
+  else if(path==='/wall')title=titled('图标墙');
+  else if(path==='/press')title=titled('媒体与资源');
+  else if(path.startsWith('/admin'))title=titled('后台管理');
+  else title=titled('页面不存在');
+  if(canon.length>1)canon=canon.replace(/\/+$/,'');
+  if(!canon.startsWith('/'))canon='/'+canon;
+  setHead(title, canon);
+}
 function render(opts){
   opts=opts||{};
   const mode=opts.scroll||'top';
@@ -4344,7 +4456,8 @@ function render(opts){
   else if(path==='/updated')viewUpdated();
   else if(path.startsWith('/apps/')){
     const name=decodeURIComponent(path.slice(6)).replace(/\/\d+$/,'');
-    const a=DB.apps.find(x=>urlName(x.app.name).toLowerCase()===urlName(name).toLowerCase())||appBySlug(name);
+    const a=appFromRouteName(name);
+    if(a)canonicalizeAppUrl(a);
     viewApp(a?a.app.slug:name);
   }
   else if(path==='/about')viewAbout();
@@ -4352,6 +4465,7 @@ function render(opts){
   else if(path==='/wall')viewWall();
   else if(path.startsWith('/admin'))viewAdmin(path);
   else view404();
+  try{syncRouteHead()}catch(e){}
   normalizeLinks();observeImages();
   /* 第 64 轮：滚动位置按导航意图决定，不再无条件归零。
      top=新导航回顶；restore=返回时还原进入前的滚动位置；keep=同页变体切换原地不动。 */
@@ -4740,6 +4854,7 @@ document.addEventListener('keydown',e=>{
     e.preventDefault();document.querySelector('[data-act="cmslogin"]')?.click();
   }
 });
+document.addEventListener('i18nchange',()=>{try{syncRouteHead()}catch(e){}});
 if(FILE_MODE)window.addEventListener('hashchange',()=>{
   /* 离线母版用 hash 导航，新条目默认无 state；补一个 d 让「返回上一步」同样可用 */
   try{if(!stateDepth())history.replaceState({d:1,y:0},'')}catch(e){}

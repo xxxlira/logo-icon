@@ -23,8 +23,10 @@
  * ---- 安全边界 ----
  *   - 密码、令牌只在服务端环境变量里，永远不会下发到浏览器
  *   - 写接口校验 Cookie 签名 + 同源 Origin/Referer，Cookie 为 HttpOnly/Secure/SameSite=Strict
+ *   - manifest / verify 只对已登录会话开放；访客读静态 site-db.json，不打 GitHub
  *   - 请求体上限 20 MB；文件名严格白名单 [a-z0-9-] + .webp/.png/.jpg，防路径穿越
- *   - 只写 manifest.json / site-db.json / index.html / icons/* / thumbs/*，不碰仓库其他文件
+ *   - 只写 manifest.json / site-db.json / index.html / icons.json / sitemap.xml /
+ *     llms.txt / route-index.json / icons/* / thumbs/* / related/*，不碰仓库其他文件
  *   - 私有字段 activity / suggestions / subscribers 一律不写入公开清单
  *   - security 只有 7 个布尔开关会被白名单过滤后公开，管理员本机状态不外泄
  *   - 不做自动删除旧图片（避免误删）；跑本地 update_site.sh 批量重建时会清理
@@ -32,6 +34,12 @@
  *
  * 任何异常都返回 JSON 而不是抛出，保证即使未配置也不会让站点报错。
  * ========================================================================== */
+
+import { SECURITY_HEADERS } from '../lib/http-headers.js';
+import {
+  STYLE_FIX, STYLE_MERGE, STYLE_ALIASES,
+  buildSitemapFiles, buildLlmsTxt, buildRouteIndex,
+} from '../lib/publish-meta.js';
 
 const REPO = 'xxxlira/logo-icon';
 const BRANCH = 'main';
@@ -62,6 +70,7 @@ function json(obj, status = 200, extra = {}) {
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store',
+      ...SECURITY_HEADERS,
       ...extra,
     },
   });
@@ -568,39 +577,8 @@ function extractImages(p) {
  *   减少颜色筛选的误命中（8 色里常混入无关色相族）。
  * - 每次发布同时写 icons.json，索引 version = publishId。
  * ---------------------------------------------------------------------- */
-const STYLE_FIX = { flat: '扁平', gradient: '玻璃', line: '线性', text: '文字',
-  '3d': '3D/黏土', minimal: '渐变', glass: '拟物', skeuomorphic: '拟人',
-  'style-mwa1j4ggya0': '手绘/插画', pixel: '像素' };
-const STYLE_MERGE = { 'three-d': '3d', 'hand-drawn': 'style-mwa1j4ggya0',
-  'style-mwob8jy4wq2': 'gradient' };
-const STYLE_ALIASES = {
-  "扁平": ["flat"],
-  "玻璃": ["gradient"],
-  "玻璃质感": ["gradient"],
-  "玻璃风格": ["gradient"],
-  "线性": ["line"],
-  "线框": ["line"],
-  "文字": ["text"],
-  "字标": ["text"],
-  "3D/黏土": ["3d"],
-  "3D": ["3d"],
-  "立体": ["3d"],
-  "黏土": ["3d"],
-  "渐变": ["minimal"],
-  "拟物": ["glass"],
-  "拟人": ["skeuomorphic"],
-  "拟人化": ["skeuomorphic"],
-  "卡通角色": ["skeuomorphic"],
-  "手绘/插画": ["style-mwa1j4ggya0"],
-  "手绘": ["style-mwa1j4ggya0"],
-  "插画": ["style-mwa1j4ggya0"],
-  "像素": ["pixel"],
-  "黑白": ["@monochrome"],
-  "单色": ["@monochrome"],
-  "无彩色": ["@monochrome"],
-  "monochrome": ["@monochrome"],
-  "黑白配色": ["@monochrome"]
-};
+/* 风格词表、旧 slug 合并与检索别名在 functions/lib/publish-meta.js，
+   发布 sitemap / llms.txt 时用同一份，避免前后端各写一套。 */
 const PALETTE_CAP = 5;
 
 /* 与前端 colorFamily() 逐字一致 */
@@ -676,7 +654,9 @@ function normalizePayload(p) {
     .filter(s => s && !STYLE_MERGE[s.slug])
     .map(s => {
       const want = STYLE_FIX[s.slug];
-      return (want && (s.name !== want || s.zh !== want)) ? { ...s, name: want, zh: want } : s;
+      if (!want) return s;
+      if (s.name === want.name && s.zh === want.zh) return s;
+      return { ...s, name: want.name, zh: want.zh };
     }) : p.styles;
   const apps = (Array.isArray(p.apps) ? p.apps : []).map(a => {
     if (!a || !Array.isArray(a.icons)) return a;
@@ -845,6 +825,11 @@ async function handleGet(ctx) {
   if (action === 'session') {
     return json({ cms: true, configured: true, authed: await authed(request, env) });
   }
+  /* 清单和发布核对会读 GitHub。未登录直接 401，避免匿名流量打满额度。
+     前台馆藏只读 site-db.json，不走这里。 */
+  if (action === 'manifest' || action === 'verify') {
+    if (!(await authed(request, env))) return json({ error: '需要登录' }, 401);
+  }
   if (action === 'manifest') {
     const { manifest, cached } = await cachedManifest(env, url);
     return json(manifest, 200, { 'X-CMS-Cache': cached ? 'hit' : 'miss' });
@@ -965,13 +950,21 @@ async function handlePost(ctx) {
        仓库里却没有对应文件，图标会 404）；超过一批时图片由前面的批次写完，
        这里只负责清单、页面与孤儿删除。 */
     const homeIcon = appleTouchIconItem(body.homeIconPng);
+    const norm = normalizePayload(p);
+    const iconsIndex = buildIconsIndex(norm);
+    const published = [
+      { path: 'manifest.json', base64: utf8ToB64(JSON.stringify(buildManifest(norm))) },
+      { path: 'site-db.json', base64: utf8ToB64(buildDBSnapshot(norm)) },
+      { path: 'index.html', base64: utf8ToB64(await buildIndexHTML(norm, env)) },
+      { path: 'icons.json', base64: utf8ToB64(JSON.stringify(iconsIndex)) },
+      { path: 'llms.txt', base64: utf8ToB64(buildLlmsTxt(norm, iconsIndex)) },
+      { path: 'route-index.json', base64: utf8ToB64(JSON.stringify(buildRouteIndex(norm))) },
+    ];
+    for (const [path, text] of Object.entries(buildSitemapFiles(norm))) {
+      published.push({ path, base64: utf8ToB64(text) });
+    }
     const items = (remaining > BATCH_SIZE ? [] : images).concat(removals)
-      .concat(homeIcon ? [homeIcon] : []).concat([
-      { path: 'manifest.json', base64: utf8ToB64(JSON.stringify(buildManifest(p))) },
-      { path: 'site-db.json', base64: utf8ToB64(buildDBSnapshot(p)) },
-      { path: 'index.html', base64: utf8ToB64(await buildIndexHTML(p, env)) },
-      { path: 'icons.json', base64: utf8ToB64(JSON.stringify(buildIconsIndex(p))) },
-    ]);
+      .concat(homeIcon ? [homeIcon] : []).concat(published);
     /* 第 57 轮 R02：纯文字保存不再加 [CI Skip]。
        Cloudflare Pages 会 omit that deployment，导致线上 HTML 落后仓库一次编辑；
        用户已确认接受因此增加的构建次数。中间图片批次仍用 [CI Skip]。 */

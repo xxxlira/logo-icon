@@ -13,6 +13,9 @@
  *   /api/search?category=效率工具&limit=20
  * ========================================================================== */
 
+import { SECURITY_HEADERS } from '../lib/http-headers.js';
+import { STYLE_MERGE } from '../lib/publish-meta.js';
+
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
@@ -26,7 +29,7 @@ function reply(obj, status = 200) {
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'public, max-age=300, s-maxage=600',
-      'X-Content-Type-Options': 'nosniff',
+      ...SECURITY_HEADERS,
       ...CORS,
     },
   });
@@ -76,7 +79,8 @@ export async function onRequest(ctx) {
     let list = Array.isArray(idx.icons) ? idx.icons : [];
 
     const q = String(p.get('q') || '').trim();
-    const style = String(p.get('style') || '').trim();
+    const styleRaw = String(p.get('style') || '').trim();
+    const style = STYLE_MERGE[styleRaw] || styleRaw;
     const category = String(p.get('category') || '').trim();
     const mono = String(p.get('monochrome') || '').trim();
     const natural = resolveNatural(q, idx.styleAliases);
