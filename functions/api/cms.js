@@ -231,6 +231,49 @@ function parseDataURL(v) {
             : (mime.includes('jpeg') || mime.includes('jpg')) ? 'jpg' : 'webp';
   return { ext, b64: m[2].replace(/\s/g, '') };
 }
+/* 用 Git blob SHA 精确判断 dataURL 是否已经在仓库里：
+   同样字节在 Git 里必然同样 SHA，避免靠时间戳猜「是不是新图」。 */
+async function gitBlobSha(b64) {
+  const bin = atob(b64), bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const head = new TextEncoder().encode('blob ' + bytes.length + '\0');
+  const all = new Uint8Array(head.length + bytes.length);
+  all.set(head); all.set(bytes, head.length);
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-1', all));
+  return Array.from(digest, x => x.toString(16).padStart(2, '0')).join('');
+}
+/* 发布前调用：把内容已在仓库中的 dataURL 改回对应的站内路径。
+   只有仓库里找不到相同字节的才是真正新图，交给 extractImages 上传。 */
+async function dedupeExistingImages(p, env) {
+  try {
+    const tree = await gh('/repos/' + REPO + '/git/trees/' + BRANCH + '?recursive=1', env);
+    const bySha = new Map();
+    for (const it of (tree && tree.tree) || []) {
+      if (it && it.type === 'blob' && /^(icons|thumbs|related)\//.test(it.path || '') && !bySha.has(it.sha)) {
+        bySha.set(it.sha, it.path);
+      }
+    }
+    if (!bySha.size) return 0;
+    let reused = 0;
+    const tryReuse = async (obj, field) => {
+      const v = obj && obj[field];
+      if (typeof v !== 'string' || !v.startsWith('data:image/')) return;
+      const d = parseDataURL(v);
+      if (!d || !d.b64) return;
+      const path = bySha.get(await gitBlobSha(d.b64));
+      if (!path) return;
+      obj[field] = path; reused++;
+    };
+    for (const a of (p && p.apps) || []) {
+      for (const ic of (a && a.icons) || []) {
+        await tryReuse(ic, 'url'); await tryReuse(ic, 'hdUrl');
+      }
+      await tryReuse(a, 'defaultIconUrl');
+      for (const r of ((a && a.app && a.app.relatedImages) || [])) await tryReuse(r, 'url');
+    }
+    return reused;
+  } catch (e) { return 0 }   /* 去重失败不阻断发布，退回原有增量逻辑 */
+}
 /* 前端用 canvas 从 brandLogo 生成的 180×180 PNG，只在最后一批随发布写入 */
 function appleTouchIconItem(v) {
   const s = String(v || '');
@@ -882,6 +925,9 @@ async function handlePost(ctx) {
       categories: body.deletedCategories, styles: body.deletedStyles, types: body.deletedTypes,
     }, body.draftSince || '');
     p = merge.p;
+    /* 先用 Git blob SHA 去掉「内容已在仓库里」的旧 base64，再做图片提取。
+       这一步对旧草稿尤其重要：时间戳不可靠，字节相同才是硬证据。 */
+    const deduped = await dedupeExistingImages(p, env);
     /* extractImages 同时把 p 里的 dataURL 改写成站内相对路径 */
     const { files: images, mapped, dupes } = extractImages(p);
     const remaining = images.length;
@@ -935,7 +981,7 @@ async function handlePost(ctx) {
     const c = cacheObj();
     if (c) { try { await c.delete(cacheKey(url)); } catch (e) { /* ignore */ } }
     return json({ ok: true, sha, files: items.length, generatedAt: p.generatedAt,
-      skippedBuild, total: totalForUI, protectedIcons: merge.kept || 0,
+      skippedBuild, total: totalForUI, deduped, protectedIcons: merge.kept || 0,
       deletedSlugs: merge.deletedSlugs || [], deleted: merge.deleted || {},
       refs: images.map(f => f.ref).filter(Boolean), mapped, dupes,
       chunks: remaining > BATCH_SIZE ? Math.ceil(remaining / BATCH_SIZE) : 0,
