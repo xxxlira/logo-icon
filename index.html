@@ -168,14 +168,27 @@ header.nav{position:relative;background:#fff;border-bottom:1px solid #e6e6e6}
 .skeleton-tile:before{content:"";position:absolute;inset:0;border-radius:inherit;
   background-image:radial-gradient(circle,rgba(51,51,50,.16) 1px,transparent 1.2px);
   background-size:13px 13px;background-position:6px 6px;opacity:.75}
-/* 独立更新列表：按月份分段，沿用首页图标网格 */
-.updated-list{padding-top:18px}
-.updated-month{margin-bottom:54px}
-.updated-month-head{max-width:1240px;margin:0 auto 18px;padding:0 24px 10px;border-bottom:1px solid var(--border);
+/* 更新列表：按月份分段的纵向条目。名称 14px/600，简介与 .page p 同为 14px */
+.updated-page{max-width:760px;margin:0 auto;padding:18px 24px 90px}
+.updated-month{margin-bottom:36px}
+.updated-month-head{max-width:none;margin:0 0 2px;padding:0 0 10px;border-bottom:1px solid var(--border);
   display:flex;align-items:baseline;justify-content:space-between;gap:12px}
 .updated-month-head h2{font-size:18px;font-weight:650;letter-spacing:.01em}
 .updated-month-head span{font-size:13px;color:#777}
-@media(max-width:640px){.updated-month-head{padding:0 14px 8px}.updated-month-head h2{font-size:16px}}
+.upd-row{display:flex;align-items:flex-start;gap:14px;padding:14px 0;border-bottom:1px solid var(--border);min-width:0;color:inherit}
+.upd-row:hover .upd-name{color:#000}
+.upd-logo{width:52px;height:52px;border-radius:22.37%;overflow:hidden;flex:0 0 auto;background:var(--secondary)}
+.upd-logo img{width:100%;height:100%;object-fit:cover;display:block}
+.upd-copy{min-width:0;flex:1 1 auto}
+.upd-name{display:block;font-size:14px;font-weight:600;line-height:1.4;letter-spacing:-.01em}
+.upd-summary{display:block;margin-top:2px;font-size:14px;font-weight:400;line-height:1.75;color:#666;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:640px){
+  .updated-page{padding:12px 14px 72px}
+  .updated-month-head{padding:0 0 8px}
+  .updated-month-head h2{font-size:16px}
+  .upd-logo{width:44px;height:44px}
+  .upd-row{gap:12px;padding:12px 0}
+}
 .blank-note{padding:10px 0;color:var(--muted);font-size:13px}
 
 /* ---------- generic page ---------- */
@@ -265,6 +278,7 @@ img[data-fb]{background:var(--secondary)}
 .detail .detail-head{flex-direction:column;align-items:center;text-align:center;gap:14px;padding:16px 0 6px}
 .detail .detail-main{width:132px;height:132px}
 .detail .detail-title{font-size:22px;margin:0}
+.detail .detail-summary{font-size:14px;font-weight:400;line-height:1.75;color:#666;margin:8px auto 0;max-width:34em;white-space:pre-wrap;overflow-wrap:anywhere}
 .detail .detail-actions{justify-content:center;margin-top:8px}
 @media(max-width:640px){.detail .detail-main{width:112px;height:112px}}
 
@@ -2703,6 +2717,23 @@ function updMonthLabel(k){
   try{return new Intl.DateTimeFormat(I18N.lang(),{year:'numeric',month:'long',timeZone:'UTC'})
     .format(new Date(Date.UTC(y,m-1,1)))}catch(e){return y+'年'+m+'月'}
 }
+/* 产品简介：挂在 app.summary。空字符串与缺字段都视为没有简介，前台不占位。 */
+function appSummaryText(a){
+  return String(a&&a.app&&a.app.summary||'').replace(/\r\n?/g,'\n').trim();
+}
+/* 简介会写进模板字符串，先做 HTML 转义，再挡住 ` 和 ${ 把模板截断。 */
+function escTpl(s){
+  return esc(s).replace(/\\/g,'\\\\').replace(/`/g,'\\`').replace(/\$\{/g,'\\${');
+}
+function summaryFromInput(el){
+  const raw=String(el&&el.value||'').replace(/\r\n?/g,'\n').trim();
+  if(raw.length>800)return {error:'产品简介请控制在 800 字以内'};
+  return {value:raw};
+}
+function assignSummary(app,value){
+  if(value)app.summary=value;
+  else delete app.summary;
+}
 function viewUpdated(){
   const all=browseIcons().filter(x=>upTime(x.updatedAt)>0)
     .sort((a,b)=>upTime(b.updatedAt)-upTime(a.updatedAt));
@@ -2713,12 +2744,18 @@ function viewUpdated(){
     groups.get(k).push(x);
   }
   const months=[...groups.keys()].sort((a,b)=>b.localeCompare(a));
-  const body=months.map(k=>`<section class="updated-month">
-    <div class="updated-month-head"><h2>${esc(updMonthLabel(k))}</h2><span>${groups.get(k).length} 项</span></div>
-    ${gridHTML(groups.get(k),'all')}</section>`).join('');
+  const body=months.map(k=>{
+    const rows=groups.get(k).map(x=>{
+      const summary=appSummaryText(appBySlug(x.app.slug));
+      return `<a class="upd-row" href="#${appPath(x.app.slug)}"><span class="upd-logo">${imgTag(x.url,'',x.app.name)}</span><span class="upd-copy"><span class="upd-name">${esc(x.app.name)}</span>${summary?`<span class="upd-summary">${escTpl(summary)}</span>`:''}</span></a>`;
+    }).join('');
+    return `<section class="updated-month">
+      <div class="updated-month-head"><h2>${esc(updMonthLabel(k))}</h2><span>${groups.get(k).length} 项</span></div>
+      <div class="upd-rows">${rows}</div></section>`;
+  }).join('');
   $('#view').innerHTML=`<section class="hero"><h1>logoicon 更新列表</h1>
     <p class="hero-sub"><span class="line1">按月查看 logoicon 的更新记录</span></p></section>
-    <div class="wall-grid updated-list">${body||'<div class="empty">暂无更新记录</div>'}</div>`;
+    <div class="updated-page">${body||'<div class="empty">暂无更新记录</div>'}</div>`;
 }
 /* ---------- app detail ---------- */
 /* 相关图片（设计稿/过程图）：数据挂在 app.relatedImages = [{id,url,w,h}] */
@@ -2761,6 +2798,7 @@ function viewApp(slug){
   const related=DB.apps.filter(x=>x.app.slug!==slug&&(x.app.categories||[]).some(c=>(a.app.categories||[]).some(y=>y.slug===c.slug))).slice(0,6);
   const devKey=developerKey(a.app.developer);
   const sameDev=devKey?DB.apps.filter(x=>x.app.slug!==slug&&developerKey(x.app.developer)===devKey).slice(0,12):[];
+  const summary=appSummaryText(a);
   $('#view').innerHTML=`<div class="detail">
     <button type="button" class="back" data-act="goback" style="background:none;border:0;padding:0;cursor:pointer;line-height:inherit;font-family:inherit">← ${esc(t('back'))}</button>
     <div class="detail-head">
@@ -2769,6 +2807,7 @@ function viewApp(slug){
       </div>
       <div class="detail-info">
         <h1 class="detail-title">${esc(a.app.name)}</h1>
+        ${summary?`<p class="detail-summary">${escTpl(summary)}</p>`:''}
         <div class="row wrap detail-actions">
           ${storeUrl?`<a class="btn sm primary" href="${esc(storeUrl)}" target="_blank" rel="noopener">↗ ${esc(t('appStore'))}</a>`:''}
           ${appSite?`<a class="btn sm" href="${esc(appSite)}" target="_blank" rel="noopener">↗ ${esc(t('website'))}</a>`:''}
@@ -3696,6 +3735,7 @@ function newAppModal(){
     <label class="field"><span>开发者</span><input class="input" id="na-dev" placeholder="开发者名称"></label>
     <label class="field"><span>App Store 链接</span><input class="input" id="na-store" placeholder="https://apps.apple.com/..."></label>
     <label class="field"><span>开发者网站</span><input class="input" id="na-web" placeholder="例如 example.com（可省略 https://）"></label>
+    <label class="field"><span>产品简介</span><textarea class="input" id="na-summary" rows="3" placeholder="一两句话，留空则前台不显示"></textarea></label>
     <label class="field"><span>图标文件</span><input class="input" type="file" id="na-file" accept="image/*"></label>
     <label class="field"><span>收录日期</span><input class="input" type="date" id="na-date" value="${new Date().toISOString().slice(0,10)}"></label>
     <label class="field"><span>图标风格 <span class="hint">可多选</span></span></label>${styleCheckboxes([],'na-styles')}
@@ -3710,9 +3750,13 @@ async function saveNewApp(){
   if(appBySlug(slug)){toast('路径标识已存在');return}
   let url=PLACEHOLDER,hd='',pal=['#f0f0f0','#303030'];
   const f=$('#na-file').files[0];if(f){const r=await readImage(f);url=r.dataUrl;hd=r.hdUrl;pal=r.palette}
+  const sum=summaryFromInput($('#na-summary'));
+  if(sum.error){toast(sum.error);return}
   const cats=$$('#na-cats input:checked').map(i=>{const c=ensureCategories().find(x=>x.slug===i.value);return c?{id:c.id,slug:c.slug,name:c.zh||catName(c),icon:c.icon}:null}).filter(Boolean);
   const date=$('#na-date').value||new Date().toISOString().slice(0,10);
-  DB.apps.unshift({app:{name,slug,storeUrl:cleanUrl($('#na-store').value),website:cleanUrl($('#na-web').value),developer:dev?{id:uid(),slug:safeSlug(dev,'developer'),name:dev}:null,categories:cats,indie:!!$('#na-indie')?.checked},
+  const app={name,slug,storeUrl:cleanUrl($('#na-store').value),website:cleanUrl($('#na-web').value),developer:dev?{id:uid(),slug:safeSlug(dev,'developer'),name:dev}:null,categories:cats,indie:!!$('#na-indie')?.checked};
+  assignSummary(app,sum.value);
+  DB.apps.unshift({app,
     icons:[{id:uid(),url,hdUrl:hd,platform:$('#na-type')?.value||defaultTypeSlug(),type:'default',variantName:null,palette:pal,date,isHistorical:false,...styleFields(checkedValues('na-styles')),designer:null}],defaultIconUrl:url,updatedAt:date});
   log('新建应用：'+name);save(DB.apps[0].icons[0]);closeModal();toast('应用已创建');go('/admin/apps/'+slug);
 }
@@ -3732,6 +3776,7 @@ function viewAdminAppEdit(slug){
         <label class="field"><span>开发者</span><input class="input" id="ed-dev" value="${esc(a.app.developer?.name||'')}" placeholder="添加图标前必须先填写开发者"></label>
         <label class="field"><span>App Store 链接</span><input class="input" id="ed-store" value="${esc(a.app.storeUrl||'')}"></label>
         <label class="field"><span>开发者网站</span><input class="input" id="ed-web" placeholder="例如 example.com（可省略 https://）" value="${esc(a.app.website||'')}"></label>
+        <label class="field"><span>产品简介</span><textarea class="input" id="ed-summary" rows="3" placeholder="一两句话，留空则前台不显示">${escTpl(a.app.summary||'')}</textarea></label>
         <label class="field"><span>收录日期 <span class="hint">同时更新主图标日期，前台详情页会同步显示</span></span><input class="input" type="date" id="ed-date" value="${esc(String(a.updatedAt||defaultIcon(a)?.date||'').slice(0,10))}"></label>
         <label class="field"><span>类型 <span class="hint">保存后应用到该应用的全部图标；选项在「类型设置」中维护</span></span><select class="input" id="ed-type">${typeOptions(defaultIcon(a)?.platform||defaultTypeSlug())}</select></label>
         <label class="field"><span>图标风格 <span class="hint">可多选，保存后应用到该应用的全部图标</span></span></label>${styleCheckboxes(iconStyles(defaultIcon(a)),'ed-styles')}
@@ -3907,6 +3952,9 @@ function saveAppDetails(slug){
   const dev=$('#ed-dev').value.trim();
   a.app.developer=dev?{id:a.app.developer?.id||uid(),slug:safeSlug(dev,'developer'),name:dev}:null;
   a.app.storeUrl=cleanUrl($('#ed-store').value);a.app.website=cleanUrl($('#ed-web').value);
+  const sum=summaryFromInput($('#ed-summary'));
+  if(sum.error){toast(sum.error);return}
+  assignSummary(a.app,sum.value);
   a.app.indie=!!$('#ed-indie')?.checked;
   a.app.categories=$$('#ed-cats input:checked').map(i=>{const c=ensureCategories().find(x=>x.slug===i.value);return c?{id:c.id,slug:c.slug,name:c.zh||catName(c),icon:c.icon}:null}).filter(Boolean);
   const ty=$('#ed-type')?.value||'';

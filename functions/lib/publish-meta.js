@@ -215,13 +215,13 @@ export function buildLlmsTxt(db, iconsIndex) {
 > 收录 ${appCount} 个应用、${iconCount} 枚 App 图标的中文设计参考库。每枚图标含 3-5 个代表性配色、风格、分类、设计师、平台与高清图 URL。
 > 数据版本 ${version || '（见 /icons.json 的 version）'}，generatedAt ${generated || '见 /icons.json'}。图片 URL 为绝对 HTTPS 地址。
 
-详情页只有一套地址：\`/apps/{slug}\`。显示名路径会 301 到 slug。完整 URL 列表在 [/sitemap.xml](${ORIGIN}/sitemap.xml)，每条图标的 \`url\` 字段与 sitemap 相同。
+详情页只有一套地址：\`/apps/{slug}\`。显示名路径会 301 到 slug。完整 URL 列表在 [/sitemap.xml](${ORIGIN}/sitemap.xml)，每条图标的 \`url\` 字段与 sitemap 相同。应用可带 \`summary\`（产品简介）；字段为空或不写时，详情页和更新列表都不展示简介。更新列表在 \`/{lang}/app/updated\`，按月纵向排列。
 
 检索规则：自然语言先查 styleAliases；「黑白 / 单色 / monochrome」对应 icons.json 的 monochrome=true（${stats.monochrome} 枚）。\`style\` 参数与路径里的风格值用 slug，不要按 slug 的英文拼写猜测画风。slug 是稳定 ID，中文名和 English 才是这批图标的设计术语。一枚图标可以有多个风格，所以下面的枚数加总会大于 ${iconCount}。
 
 ## 数据文件
 
-- [/icons.json](${ORIGIN}/icons.json): 全量结构化索引，字段含 palette / styles / styleLabels / monochrome / thumb / hd / url
+- [/icons.json](${ORIGIN}/icons.json): 全量结构化索引，字段含 palette / styles / styleLabels / monochrome / thumb / hd / url；有产品简介时带 summary
 - [/openapi.json](${ORIGIN}/openapi.json): REST 检索接口描述
 - [/api/search](${ORIGIN}/api/search?q=%E9%BB%91%E7%99%BD%E9%85%8D%E8%89%B2): 只读检索，支持 q / style / monochrome / category / limit
 - [/sitemap.xml](${ORIGIN}/sitemap.xml): 首页、关于、图标墙、媒体页、更新列表、分类、风格、全部应用详情

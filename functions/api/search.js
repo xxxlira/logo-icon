@@ -60,7 +60,7 @@ function resolveNatural(q, aliases) {
 function textMatch(icon, needle) {
   const n = norm(needle);
   if (!n) return true;
-  const hay = [icon.app, icon.slug, (icon.categories || []).join(' '),
+  const hay = [icon.app, icon.slug, icon.summary, (icon.categories || []).join(' '),
     (icon.styleLabels || []).join(' '), icon.designer, (icon.palette || []).join(' ')]
     .join(' ').toLowerCase();
   return hay.includes(n);

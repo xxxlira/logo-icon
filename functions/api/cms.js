@@ -694,7 +694,8 @@ function buildIconsIndex(p) {
         categories: cats, styles: sl, styleLabels: sl.map(x => labels[x] || x),
         palette: pal, monochrome: f.monochrome, neutral_ratio: f.neutral_ratio,
         dominant: f.dominant, designer: (ic.designer && ic.designer.name) || '',
-        platform: ic.platform || '', date: ic.date || '', updatedAt: ic.updatedAt || a.updatedAt || ''
+        platform: ic.platform || '', date: ic.date || '', updatedAt: ic.updatedAt || a.updatedAt || '',
+        ...(String(app.summary || '').trim() ? { summary: String(app.summary).trim() } : {}),
       });
     }
   }
