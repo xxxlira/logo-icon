@@ -1,11 +1,11 @@
 # APP LOGO 图标收藏馆 / Logo Icon Museum
 
-> 收录 700 个应用、713 枚 App 图标的中文设计参考库。每枚图标含 3-5 个代表性配色、风格、分类、设计师、平台与高清图 URL。
-> 数据版本 pmx9tcida-4z0mn7x3，generatedAt 2026-12-05T02:51:17.587Z。图片 URL 为绝对 HTTPS 地址。
+> 收录 703 个应用、716 枚 App 图标的中文设计参考库。每枚图标含 3-5 个代表性配色、风格、分类、设计师、平台与高清图 URL。
+> 数据版本 pmxa3z3xi-wpgv1vvq，generatedAt 2026-12-05T07:46:22.272Z。图片 URL 为绝对 HTTPS 地址。
 
 详情页只有一套地址：`/apps/{slug}`。显示名路径会 301 到 slug。完整 URL 列表在 [/sitemap.xml](https://logoicon.cn/sitemap.xml)，每条图标的 `url` 字段与 sitemap 相同。应用可带 `summary`（产品简介）；字段为空或不写时，详情页和更新列表都不展示简介。更新列表在 `/{lang}/app/updated`，按月纵向排列。
 
-检索规则：自然语言先查 styleAliases；「黑白 / 单色 / monochrome」对应 icons.json 的 monochrome=true（169 枚）。`style` 参数与路径里的风格值用 slug，不要按 slug 的英文拼写猜测画风。slug 是稳定 ID，中文名和 English 才是这批图标的设计术语。一枚图标可以有多个风格，所以下面的枚数加总会大于 713。
+检索规则：自然语言先查 styleAliases；「黑白 / 单色 / monochrome」对应 icons.json 的 monochrome=true（171 枚）。`style` 参数与路径里的风格值用 slug，不要按 slug 的英文拼写猜测画风。slug 是稳定 ID，中文名和 English 才是这批图标的设计术语。一枚图标可以有多个风格，所以下面的枚数加总会大于 716。
 
 ## 数据文件
 
@@ -16,12 +16,12 @@
 
 ## 风格（slug 不变，名称按馆藏画风）
 
-- [`?style=flat`](https://logoicon.cn/zh/app/style/flat): 扁平 / Flat（344 枚，slug `flat`）
-- [`?style=gradient`](https://logoicon.cn/zh/app/style/gradient): 玻璃 / Glass（157 枚，slug `gradient`）
+- [`?style=flat`](https://logoicon.cn/zh/app/style/flat): 扁平 / Flat（346 枚，slug `flat`）
+- [`?style=gradient`](https://logoicon.cn/zh/app/style/gradient): 玻璃 / Glass（158 枚，slug `gradient`）
 - [`?style=line`](https://logoicon.cn/zh/app/style/line): 线性 / Line（61 枚，slug `line`）
 - [`?style=text`](https://logoicon.cn/zh/app/style/text): 文字 / Wordmark（86 枚，slug `text`）
 - [`?style=3d`](https://logoicon.cn/zh/app/style/3d): 3D/黏土 / 3D/Clay（66 枚，slug `3d`）
-- [`?style=minimal`](https://logoicon.cn/zh/app/style/minimal): 渐变 / Gradient（226 枚，slug `minimal`）
+- [`?style=minimal`](https://logoicon.cn/zh/app/style/minimal): 渐变 / Gradient（227 枚，slug `minimal`）
 - [`?style=glass`](https://logoicon.cn/zh/app/style/glass): 拟物 / Skeuomorphic（36 枚，slug `glass`）
 - [`?style=skeuomorphic`](https://logoicon.cn/zh/app/style/skeuomorphic): 拟人 / Mascot（201 枚，slug `skeuomorphic`）
 - [`?style=style-mwa1j4ggya0`](https://logoicon.cn/zh/app/style/style-mwa1j4ggya0): 手绘/插画 / Illustration（69 枚，slug `style-mwa1j4ggya0`）
@@ -31,7 +31,7 @@
 
 ## 配色
 
-- 黑白 / 单色：monochrome=true（169 枚）
+- 黑白 / 单色：monochrome=true（171 枚）
 - 色系：/zh/app/color/black|gray|white|red|orange|yellow|green|teal|blue|purple|pink
 
 ## 详情页示例
