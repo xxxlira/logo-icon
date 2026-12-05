@@ -23,6 +23,13 @@ test('public html does not ship the admin implementation', () => {
   assert.equal(pub.includes("'#/admin'"), false);
 });
 
+test('admin editor can link to a public app without the public shell', () => {
+  assert.match(admin, /function appPath\(/);
+  assert.equal(admin.includes('const I18N_ROWS'), false);
+  assert.equal(admin.includes('function viewHome'), false);
+  assert.equal(admin.includes('function renderNav'), false);
+});
+
 test('admin entry is chinese-only and does not boot the public shell', () => {
   assert.equal(admin.includes('const I18N_ROWS'), false);
   assert.equal(admin.includes('const I18N ='), false);
