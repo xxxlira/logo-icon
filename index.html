@@ -173,7 +173,7 @@ header.nav{position:relative;background:#fff;border-bottom:1px solid #e6e6e6}
 .updated-month{margin-bottom:36px}
 .updated-month-head{max-width:none;margin:0 0 2px;padding:0 0 10px;border-bottom:1px solid var(--border);
   display:flex;align-items:baseline;justify-content:space-between;gap:12px}
-.updated-month-head h2{font-size:18px;font-weight:650;letter-spacing:.01em}
+.updated-month-head h2{font-size:18px;font-weight:700;letter-spacing:.01em}
 .updated-month-head span{font-size:13px;color:#777}
 .upd-row{display:flex;align-items:center;gap:14px;padding:14px 0;min-width:0;color:inherit}
 .upd-row:hover .upd-name{color:#000}
@@ -373,49 +373,205 @@ img[data-fb]{background:var(--secondary)}
 .wall-hud button{border:0;background:var(--secondary);border-radius:50%;width:26px;height:26px;font-size:15px;line-height:1}
 
 /* ---------- admin ---------- */
-.admin-shell{display:grid;grid-template-columns:212px 1fr;min-height:calc(100vh - 56px)}
-.side{border-right:1px solid var(--border);padding:18px 12px;background:#fcfcfc}
-.side .grp{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.09em;padding:12px 10px 6px}
-.side a{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:9px;font-size:13px;font-weight:600;color:#777;margin-bottom:2px}
-.side a:hover{background:var(--secondary);color:var(--fg)}
-.side a.on{background:var(--fg);color:#fff}
+html.admin-mode #nav{display:none}
+html.admin-mode body{background:#f6f6f5}
+.admin-shell{
+  --adm-muted:#5c5c59;
+  --adm-ink:#3c3c3a;
+  display:grid;
+  grid-template-columns:236px minmax(0,1fr);
+  min-height:100vh;
+  background:#f6f6f5;
+  font-size:15px;
+  line-height:1.6;
+  color:var(--fg);
+}
+.admin-topbar{display:none}
+.admin-scrim{display:none;border:0;padding:0;margin:0;background:rgba(20,20,20,.38);cursor:pointer}
+.admin-menu-btn{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border:1px solid var(--border);border-radius:50%;background:#fff;color:var(--fg);flex:none}
+.admin-topbar-title{flex:1;min-width:0;font-weight:700;font-size:15px;letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.admin-topbar-exit{font-size:13.5px;font-weight:700;color:var(--adm-ink);white-space:nowrap;padding:6px 4px}
+.side{
+  position:sticky;top:0;align-self:start;height:100vh;overflow:auto;
+  display:flex;flex-direction:column;
+  border-right:1px solid var(--border);background:#fafaf9;padding:18px 12px 14px;
+}
+.side-brand{font-size:13.5px;font-weight:700;letter-spacing:-.02em;line-height:1.35;padding:4px 10px 12px;color:var(--fg)}
+.side-nav{display:flex;flex-direction:column}
+.side .grp{font-size:12px;font-weight:700;color:var(--adm-muted);letter-spacing:.04em;padding:14px 10px 8px}
+.side a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:9px;font-size:14.5px;font-weight:600;color:#4a4a48;margin-bottom:4px}
+.side a:hover{background:#fff;color:var(--fg)}
+.side a.on{background:#ececeb;color:var(--fg);font-weight:700}
+.side a .side-label{min-width:0}
+.side a .pill{margin-left:auto;font-size:12px;padding:2px 8px;background:#fff}
+.side a.on .pill{background:var(--fg);color:#fff;border-color:var(--fg)}
+.side-exit{margin-top:8px;padding-top:8px;border-top:1px solid var(--border)}
+.side-foot{margin-top:auto;padding-top:12px;border-top:1px solid var(--border)}
+.side-foot>a{margin-top:6px}
+.draft-side{padding:4px 10px 8px;font-size:12.5px;line-height:1.65;color:var(--adm-muted)}
+.draft-side b{color:var(--fg)}
+.draft-kicker{font-weight:700;color:var(--fg);margin-bottom:2px}
+.draft-warn{color:#8a5a00;margin-top:4px}
+.draft-sync{margin-top:6px}
+.draft-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .adm-ico{width:16px;height:16px;flex:none;display:inline-block;vertical-align:-3px;color:currentColor}
 .adm-ico.sm{width:14px;height:14px;vertical-align:-2px}
 .btn .adm-ico,.side a .adm-ico{margin-right:1px}
-.admin-main{padding:28px 32px 90px;max-width:1160px}
-.admin-main h1{font-size:24px;letter-spacing:-.03em;margin:0 0 4px}
-.admin-main .lead{color:var(--muted);font-size:13px;margin-bottom:22px}
-.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:22px}
-.kpi{border:1px solid var(--border);border-radius:12px;padding:14px 16px;background:#fff}
-.kpi .k{font-size:11px;color:var(--muted);font-weight:600}
-.kpi b{font-size:27px;display:block;margin-top:4px;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
-.panel{border:1px solid var(--border);border-radius:14px;background:#fff;padding:18px;margin-bottom:18px}
-.panel h2{font-size:14px;margin:0 0 12px;display:flex;align-items:center;justify-content:space-between}
-table{width:100%;border-collapse:collapse;font-size:12.5px}
-th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:700;padding:8px 10px;border-bottom:1px solid var(--border)}
-td{padding:9px 10px;border-bottom:1px solid var(--border);vertical-align:middle}
-tr:last-child td{border-bottom:0}
-tr:hover td{background:#fcfcfc}
-td img.thumb{width:34px;height:34px;border-radius:22.37%;object-fit:cover;background:var(--secondary)}
-.two-col{display:grid;grid-template-columns:1fr 1fr;gap:18px}
-.three-col{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-.icon-edit{display:flex;gap:12px;border:1px solid var(--border);border-radius:12px;padding:11px;margin-bottom:10px;align-items:flex-start}
-.icon-edit img{width:62px;height:62px;border-radius:22.37%;object-fit:cover;background:var(--secondary)}
-.icon-edit.archived{opacity:.5}
-.form-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.login-wrap{max-width:360px;margin:9vh auto;padding:24px}
-.log-line{border-bottom:1px solid var(--border);padding:8px 0;font-size:12px;display:flex;justify-content:space-between;gap:10px}
+.admin-main{min-width:0;padding:28px 32px 88px;max-width:1240px}
+.admin-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin:0 0 22px}
+.admin-head-text{min-width:0}
+.admin-head-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end;flex:none}
+.admin-main h1,.admin-head h1{font-size:27px;letter-spacing:-.03em;margin:0 0 6px;line-height:1.3}
+.admin-main .lead{color:var(--adm-muted);font-size:14.5px;margin:0 0 22px;line-height:1.65}
+.admin-head .lead{margin:0}
+.admin-shell .muted,
+.admin-shell .hint,
+.admin-shell .tiny.muted,
+.admin-shell .small.muted,
+.admin-shell .pager-info,
+.admin-shell .blank-note,
+.admin-shell th,
+.admin-shell .sec-toggle .d,
+.admin-shell label.field>span .hint{color:var(--adm-muted)}
+.admin-shell .back{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:700;color:var(--adm-ink);margin:0 0 14px}
+.admin-shell .back:hover{color:var(--fg)}
+.admin-shell .blank-note{font-size:14px;padding:8px 0}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
+.kpi{border:1px solid var(--border);border-radius:13px;padding:16px 18px;background:#fff}
+.kpi .k{font-size:13.5px;color:var(--adm-muted);font-weight:600;white-space:nowrap}
+.kpi b{font-size:30px;display:block;margin-top:6px;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.panel{border:1px solid var(--border);border-radius:15px;background:#fff;padding:20px 22px;margin-bottom:18px;min-width:0}
+.panel h2{font-size:17px;margin:0 0 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;line-height:1.4;flex-wrap:wrap}
+.panel p{font-size:14px;line-height:1.7}
+.two-col{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+.three-col{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.edit-col{min-width:0}
+.form-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.admin-shell label.field{margin-bottom:16px}
+.admin-shell label.field>span{font-size:14px;margin-bottom:8px;line-height:1.45}
+.admin-shell .input{font-size:14.5px;padding:10px 12px;min-height:42px}
+.admin-shell textarea.input{min-height:88px;resize:vertical;line-height:1.65}
+.admin-shell .btn{font-size:14px;padding:9px 15px}
+.admin-shell .btn.sm{font-size:13.5px;padding:7px 12px}
+.admin-shell .tiny{font-size:12.5px}
+.admin-shell .small{font-size:13.5px}
+.admin-shell .divider{margin:18px 0}
+.admin-shell .tag{font-size:12.5px;padding:3px 8px}
+.admin-shell .chip{font-size:13px;padding:5px 10px}
+.admin-shell .status{font-size:12.5px;padding:3px 9px}
+.admin-shell td input[type=checkbox]{width:17px;height:17px;accent-color:var(--fg)}
+.icon-edit{display:flex;gap:14px;align-items:flex-start;border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:10px;background:#fafafa}
+.icon-edit.archived{opacity:.55}
+.icon-edit-preview{flex:none}
+.icon-edit img,.icon-edit-preview img{width:72px;height:72px;border-radius:22.37%;object-fit:cover;background:var(--secondary)}
+.icon-edit-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.icon-edit-tags,.icon-edit-actions,.icon-edit-pal{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.icon-edit-meta{color:var(--adm-muted);font-size:13.5px;line-height:1.5}
+.icon-swatch{width:16px;height:16px;border-radius:4px;border:1px solid rgba(0,0,0,.12);display:inline-block}
+.icon-warn{color:#8d2a24;background:#fdecec;border:1px solid #f0c4c4;border-radius:8px;padding:8px 10px;line-height:1.55;font-size:13.5px}
+.login-wrap{max-width:420px;margin:9vh auto;padding:28px;font-size:15px}
+.login-wrap h1,.login-card h1{font-size:23px;letter-spacing:-.03em}
+.login-wrap label.field>span{font-size:14px;margin-bottom:8px}
+.login-wrap .input,.login-card .input{font-size:15px;padding:11px 13px;min-height:44px}
+.login-wrap .btn,.login-card .btn{font-size:15px;padding:10px 16px}
+.login-wrap .muted,.login-wrap .tiny,.login-wrap .small,.login-card .muted,.login-card .tiny,.login-card .small{color:#5c5c59;font-size:13.5px}
+.log-line{border-bottom:1px solid var(--border);padding:10px 0;font-size:13.5px;display:flex;justify-content:space-between;gap:16px}
 .log-line:last-child{border-bottom:0}
-.status{font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;text-transform:capitalize}
+.admin-shell .log-line{overflow-wrap:anywhere}
+.status{font-size:12px;font-weight:700;padding:2px 7px;border-radius:999px}
 .status.pending{background:#fff4d6;color:#9a6b00}
 .status.accepted{background:#dff5e6;color:#137a3d}
-.status.dismissed{background:#f0f0f0;color:#888}
+.status.dismissed{background:#f0f0f0;color:#666}
 .status.archived{background:#fdeaea;color:#b33}
 .preview-box{width:100px;height:100px;border-radius:22.37%;background:var(--secondary);overflow:hidden;margin-bottom:10px}
 .preview-box img{width:100%;height:100%;object-fit:cover}
-.chip-list{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
-.chip{background:var(--secondary);border:1px solid var(--border);border-radius:6px;padding:3px 8px;font-size:11px;display:flex;align-items:center;gap:5px}
-.chip button{border:0;background:none;color:var(--muted);padding:0;font-size:13px;line-height:1}
+.chip-list{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.chip{background:var(--secondary);border:1px solid var(--border);border-radius:6px;padding:4px 8px;font-size:13px;display:flex;align-items:center;gap:5px}
+.chip button{border:0;background:none;color:var(--adm-muted);padding:0;font-size:14px;line-height:1}
+.table-scroll{overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch}
+.table-scroll.panel{padding:0}
+.admin-shell table{width:100%;border-collapse:collapse;font-size:14px;table-layout:fixed}
+.admin-shell th{text-align:left;font-size:12.5px;letter-spacing:.04em;font-weight:700;padding:12px;border-bottom:1px solid var(--border);white-space:nowrap;text-transform:none}
+.admin-shell td{padding:13px 12px;border-bottom:1px solid var(--border);vertical-align:middle;line-height:1.55;overflow-wrap:anywhere}
+.admin-shell tr:last-child td{border-bottom:0}
+.admin-shell tr:hover td{background:#fcfcfc}
+.admin-shell td img.thumb{width:36px;height:36px;border-radius:22.37%;object-fit:cover;background:var(--secondary)}
+.admin-shell table.cat-table{min-width:820px}
+.admin-shell table.cat-table th:nth-child(1),.admin-shell table.cat-table td:nth-child(1){width:64px}
+.admin-shell table.cat-table th:nth-child(2),.admin-shell table.cat-table td:nth-child(2){width:22%}
+.admin-shell table.cat-table th:nth-child(3),.admin-shell table.cat-table td:nth-child(3){width:18%}
+.admin-shell table.cat-table th:nth-child(4),.admin-shell table.cat-table td:nth-child(4){width:88px}
+.admin-shell table.cat-table th:nth-child(5),.admin-shell table.cat-table td:nth-child(5){width:128px}
+.admin-shell table.cat-table th:nth-child(6),.admin-shell table.cat-table td:nth-child(6){width:168px}
+.admin-shell table.ty-table{min-width:680px}
+.admin-shell table.ty-table th:nth-child(1),.admin-shell table.ty-table td:nth-child(1){width:64px}
+.admin-shell table.ty-table th:nth-child(2),.admin-shell table.ty-table td:nth-child(2){width:28%}
+.admin-shell table.ty-table th:nth-child(3),.admin-shell table.ty-table td:nth-child(3){width:22%}
+.admin-shell table.ty-table th:nth-child(4),.admin-shell table.ty-table td:nth-child(4){width:96px}
+.admin-shell table.ty-table th:nth-child(5),.admin-shell table.ty-table td:nth-child(5){width:168px}
+.admin-shell table.ds-table{min-width:760px}
+.admin-shell table.ds-table th:nth-child(1),.admin-shell table.ds-table td:nth-child(1){width:68px}
+.admin-shell table.ds-table th:nth-child(2),.admin-shell table.ds-table td:nth-child(2){width:18%}
+.admin-shell table.ds-table th:nth-child(3),.admin-shell table.ds-table td:nth-child(3){width:20%}
+.admin-shell table.ds-table th:nth-child(4),.admin-shell table.ds-table td:nth-child(4){width:22%}
+.admin-shell table.ds-table th:nth-child(5),.admin-shell table.ds-table td:nth-child(5){width:96px}
+.admin-shell table.ds-table th:nth-child(6),.admin-shell table.ds-table td:nth-child(6){width:168px}
+.admin-shell table.app-table{min-width:680px}
+.admin-shell table.app-table th,.admin-shell table.app-table td{vertical-align:middle}
+.admin-shell table.app-table th:nth-child(1),.admin-shell table.app-table td:nth-child(1){width:64px}
+.admin-shell table.app-table th:nth-child(3),.admin-shell table.app-table td:nth-child(3){width:24%}
+.admin-shell table.app-table th:nth-child(4),.admin-shell table.app-table td:nth-child(4){width:76px;text-align:center}
+.admin-shell table.app-table th:nth-child(5),.admin-shell table.app-table td:nth-child(5){width:118px}
+.admin-shell table.app-table th:nth-child(6),.admin-shell table.app-table td:nth-child(6){width:148px}
+.admin-shell table.app-table .app-name,.admin-shell table.app-table .app-slug{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.admin-shell table.app-table .app-name{font-weight:700}
+.admin-shell table.app-table .cat-tags{display:flex;flex-wrap:wrap;gap:4px;max-width:100%}
+.admin-shell table.app-table .cat-tags .tag{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.admin-shell table.app-table .app-ops{display:flex;align-items:center;justify-content:flex-end;gap:8px;white-space:nowrap}
+.admin-shell table.app-table .app-check,.admin-shell table.app-table #app-all{width:16px;height:16px;margin:0;accent-color:var(--fg);cursor:pointer}
+.admin-shell table.app-table tr.app-picked td{background:#fff7f7}
+.admin-shell table.sugg-table{min-width:860px}
+.admin-shell table.sugg-table th:nth-child(1),.admin-shell table.sugg-table td:nth-child(1){width:64px}
+.admin-shell table.sugg-table th:nth-child(3),.admin-shell table.sugg-table td:nth-child(3){width:16%}
+.admin-shell table.sugg-table th:nth-child(4),.admin-shell table.sugg-table td:nth-child(4){width:104px}
+.admin-shell table.sugg-table th:nth-child(6),.admin-shell table.sugg-table td:nth-child(6){width:92px}
+.admin-shell table.sugg-table th:nth-child(7),.admin-shell table.sugg-table td:nth-child(7){width:220px}
+.admin-empty{padding:36px 18px;text-align:center}
+.admin-empty b{display:block;font-size:16px;margin-bottom:6px}
+.admin-empty p{margin:0 auto 14px;max-width:36em;color:var(--adm-muted)}
+.ri-toolbar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin-top:12px}
+.ri-toolbar-add,.ri-toolbar-end{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ri-toolbar-end{margin-left:auto}
+.ri-toolbar .input{width:auto;max-width:260px}
+.ri-toolbar .ri-url{max-width:300px;min-width:180px;flex:1}
+.admin-shell .ri-admin .ri-foot .btn{padding:4px 8px;font-size:13px}
+.offline-fold{border:1px dashed var(--border);border-radius:15px;background:#fff;margin-bottom:18px}
+.offline-fold summary{cursor:pointer;padding:16px 18px;list-style:none}
+.offline-fold summary::-webkit-details-marker{display:none}
+.offline-fold summary b{display:block;font-size:16px;margin-bottom:4px}
+.offline-fold summary span{display:block;color:var(--adm-muted);font-size:13.5px;font-weight:400;line-height:1.55}
+.offline-fold[open] summary{border-bottom:1px solid var(--border)}
+.offline-fold .offline-body{padding:16px 18px 4px}
+.offline-fold .panel{box-shadow:none}
+.save-note{margin:0 0 12px}
+@media(max-width:900px){
+  .admin-shell{display:flex;flex-direction:column}
+  .admin-topbar{display:flex;position:sticky;top:0;z-index:80;align-items:center;gap:10px;height:56px;padding:0 12px;background:#fff;border-bottom:1px solid var(--border)}
+  .side{
+    position:fixed;z-index:70;top:0;left:0;bottom:0;width:min(300px,88vw);height:auto;
+    transform:translateX(-105%);transition:transform .2s ease;border-bottom:0;overflow:auto;
+  }
+  .admin-shell.nav-open .side{transform:none;box-shadow:12px 0 40px rgba(0,0,0,.16)}
+  .admin-shell.nav-open .admin-scrim{display:block;position:fixed;inset:0;z-index:65}
+  .side .grp{display:block}
+  .admin-main{padding:18px 14px 72px;max-width:none}
+  .admin-head{flex-direction:column;align-items:stretch}
+  .admin-head-actions{justify-content:flex-start}
+  .kpis{grid-template-columns:repeat(2,1fr)}
+  .two-col,.three-col{grid-template-columns:1fr}
+  .form-row{grid-template-columns:1fr}
+}
+html.admin-mode:has(.admin-shell.nav-open){overflow:hidden}
 
 /* ---------- toast ---------- */
 #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);z-index:200;background:var(--fg);color:#fff;border-radius:10px;padding:10px 16px;font-size:12.5px;opacity:0;pointer-events:none;transition:all .25s ease;box-shadow:0 10px 30px rgba(0,0,0,.2)}
@@ -451,66 +607,8 @@ td img.thumb{width:34px;height:34px;border-radius:22.37%;object-fit:cover;backgr
 .f-pill.more{background:transparent;box-shadow:inset 0 0 0 1px var(--border);color:var(--muted)}
 .f-pill.more:hover{background:var(--secondary);color:var(--fg)}
 .f-dot{width:12px;height:12px;border-radius:50%;display:inline-block;flex-shrink:0;box-shadow:inset 0 0 0 1px rgba(0,0,0,.14)}
-.admin-shell table.cat-table th:nth-child(1),.admin-shell table.cat-table td:nth-child(1){width:72px}
-.admin-shell table.cat-table th:nth-child(2),.admin-shell table.cat-table td:nth-child(2){width:26%}
-.admin-shell table.cat-table th:nth-child(3),.admin-shell table.cat-table td:nth-child(3){width:24%}
-.admin-shell table.cat-table th:nth-child(4),.admin-shell table.cat-table td:nth-child(4){width:120px}
-.admin-shell table.cat-table th:nth-child(5),.admin-shell table.cat-table td:nth-child(5){width:120px}
-.admin-shell table.ds-table th:nth-child(1),.admin-shell table.ds-table td:nth-child(1){width:68px}
-.admin-shell table.ds-table th:nth-child(2),.admin-shell table.ds-table td:nth-child(2){width:20%}
-.admin-shell table.ds-table th:nth-child(3),.admin-shell table.ds-table td:nth-child(3){width:22%}
-.admin-shell table.ds-table th:nth-child(5),.admin-shell table.ds-table td:nth-child(5){width:96px}
-.admin-shell table.ds-table th:nth-child(6),.admin-shell table.ds-table td:nth-child(6){width:150px}
-.admin-shell td input[type=checkbox]{width:17px;height:17px;accent-color:var(--fg)}
-.admin-shell .kpi .k{white-space:nowrap}
 
-.admin-shell{grid-template-columns:212px minmax(0,1fr)}
-.admin-main{min-width:0;overflow-x:hidden}
-.panel,table{min-width:0}
-table{table-layout:fixed}
-td,th{overflow-wrap:anywhere}
-pre,.api-list,.log-line{overflow-wrap:anywhere}
 
-/* ---------- admin typography scale (readable, no cramped wrapping) ---------- */
-.admin-shell{grid-template-columns:236px minmax(0,1fr);font-size:15px;line-height:1.6}
-.side{padding:22px 12px}
-.side .grp{font-size:12px;letter-spacing:.04em;padding:14px 10px 8px;white-space:nowrap}
-.side a{font-size:14.5px;padding:10px 12px;gap:10px;white-space:nowrap;margin-bottom:4px}
-.side a .pill{font-size:12px;padding:2px 8px;white-space:nowrap}
-.side a.on .pill{background:#fff;color:var(--fg);border-color:#fff}
-.admin-main{padding:30px 34px 96px;max-width:1240px}
-.admin-main h1{font-size:27px;margin:0 0 6px;line-height:1.3}
-.admin-main .lead{font-size:14.5px;margin-bottom:24px;line-height:1.65}
-.kpis{gap:16px;margin-bottom:24px}
-.kpi{padding:18px 18px;border-radius:13px}
-.kpi .k{font-size:13.5px}
-.kpi b{font-size:30px;margin-top:6px}
-.panel{padding:22px;margin-bottom:20px;border-radius:15px}
-.panel h2{font-size:17px;margin:0 0 16px;gap:12px;line-height:1.4}
-.panel h2 span{white-space:nowrap}
-.panel p{font-size:14px;line-height:1.75}
-.admin-shell table{font-size:14px}
-.admin-shell th{font-size:12.5px;letter-spacing:.04em;padding:12px;white-space:nowrap}
-.admin-shell td{padding:13px 12px;line-height:1.55}
-.admin-shell label.field{margin-bottom:16px}
-.admin-shell label.field>span{font-size:14px;margin-bottom:8px;line-height:1.45}
-.admin-shell .input{font-size:14.5px;padding:10px 12px;min-height:42px}
-.admin-shell textarea.input{min-height:82px;resize:vertical;line-height:1.65}
-.admin-shell .btn{font-size:14px;padding:9px 15px;white-space:nowrap}
-.admin-shell .btn.sm{font-size:13.5px;padding:7px 12px;white-space:nowrap}
-.admin-shell .tiny{font-size:12.5px}
-.admin-shell .small{font-size:13.5px}
-.admin-shell .hint{font-size:12.5px}
-.admin-shell .log-line{font-size:13.5px;padding:10px 0;gap:16px}
-.admin-shell .chip{font-size:13px;padding:5px 10px}
-.admin-shell .status{font-size:12.5px;padding:3px 9px;white-space:nowrap}
-.admin-shell .seg button{font-size:13.5px;padding:7px 14px;white-space:nowrap}
-.admin-shell .form-row{gap:16px}
-.admin-shell .form-row.form-stack{grid-template-columns:1fr;gap:0}
-.admin-shell .two-col{gap:20px}
-.admin-shell .divider{margin:20px 0}
-.admin-shell .tag{font-size:12px;padding:3px 8px;white-space:nowrap}
-.admin-shell .back{font-size:13.5px}
 /* 关于页：整篇文档渲染 + 后台单编辑器 */
 .about-doc h1{font-size:28px;letter-spacing:-.03em;margin:0 0 14px}
 .about-doc h2{font-size:19px;letter-spacing:-.01em;margin:28px 0 10px}
@@ -530,29 +628,6 @@ pre,.api-list,.log-line{overflow-wrap:anywhere}
 .about-preview h2{font-size:17px;margin:20px 0 8px}
 .about-help{line-height:1.85;margin-top:14px}
 @media(max-width:960px){.about-editor-grid{grid-template-columns:1fr}.about-editor,.about-preview{min-height:360px}}
-.login-wrap{max-width:420px;margin:9vh auto;padding:28px;font-size:15px}
-.login-wrap h1{font-size:23px}
-.login-wrap label.field>span{font-size:14px;margin-bottom:8px}
-.login-wrap .input{font-size:15px;padding:11px 13px;min-height:44px}
-.login-wrap .btn{font-size:15px;padding:10px 16px}
-.login-wrap .small,.login-wrap .tiny{font-size:13px}
-/* 应用列表：多选列 + 名称自适应省略号 + 日期列给足宽度，不与「编辑」重叠 */
-.admin-shell table.app-table{table-layout:fixed;min-width:960px}
-.admin-shell table.app-table th,.admin-shell table.app-table td{vertical-align:middle}
-.admin-shell table.app-table th:nth-child(1),.admin-shell table.app-table td:nth-child(1){width:42px}
-.admin-shell table.app-table th:nth-child(2),.admin-shell table.app-table td:nth-child(2){width:58px}
-.admin-shell table.app-table th:nth-child(4),.admin-shell table.app-table td:nth-child(4){width:13%}
-.admin-shell table.app-table th:nth-child(5),.admin-shell table.app-table td:nth-child(5){width:52px;text-align:center}
-.admin-shell table.app-table th:nth-child(6),.admin-shell table.app-table td:nth-child(6){width:15%}
-.admin-shell table.app-table th:nth-child(7),.admin-shell table.app-table td:nth-child(7){width:60px}
-.admin-shell table.app-table th:nth-child(8),.admin-shell table.app-table td:nth-child(8){width:150px}
-.admin-shell table.app-table th:nth-child(9),.admin-shell table.app-table td:nth-child(9){width:72px}
-.admin-shell table.app-table .app-name,.admin-shell table.app-table .app-slug,.admin-shell table.app-table .app-dev{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.admin-shell table.app-table .cat-tags{display:flex;flex-wrap:wrap;gap:4px;max-width:100%;overflow:hidden}
-.admin-shell table.app-table .cat-tags .tag{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.admin-shell table.app-table input[type=date]{width:100%;min-width:0;box-sizing:border-box;font-size:12.5px;padding:5px 7px;min-height:0;height:32px}
-.admin-shell table.app-table .app-check,.admin-shell table.app-table #app-all,.admin-shell table.app-table input[data-app-indie]{width:16px;height:16px;margin:0;accent-color:var(--fg);cursor:pointer;vertical-align:middle}
-.admin-shell table.app-table tr.app-picked{background:#fff7f7}
 .del-list{max-height:210px;overflow:auto;background:var(--secondary);border-radius:var(--radius);padding:12px 14px;margin-top:12px;font-size:13.5px;line-height:1.9}
 .del-list b{color:var(--danger)}
 .pager{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:14px}
@@ -560,20 +635,10 @@ pre,.api-list,.log-line{overflow-wrap:anywhere}
 .pager select.input{width:auto;min-width:84px;padding:6px 9px;font-size:13px}
 .pager .btn.sm{min-width:34px}
 .pager .pg-on{background:var(--fg);color:#fff;border-color:var(--fg)}
-.admin-shell table.sugg-table th:nth-child(1),.admin-shell table.sugg-table td:nth-child(1){width:64px}
-.admin-shell table.sugg-table th:nth-child(3),.admin-shell table.sugg-table td:nth-child(3){width:15%}
-.admin-shell table.sugg-table th:nth-child(4),.admin-shell table.sugg-table td:nth-child(4){width:104px}
-.admin-shell table.sugg-table th:nth-child(6),.admin-shell table.sugg-table td:nth-child(6){width:92px}
-.admin-shell table.sugg-table th:nth-child(7),.admin-shell table.sugg-table td:nth-child(7){width:232px}
 
 @media(max-width:900px){
   .nav-inner{grid-template-columns:1fr auto;gap:10px;padding:0 14px}
   .nav-right{gap:0}
-  .admin-shell{grid-template-columns:1fr}
-  .side{display:flex;overflow-x:auto;border-right:0;border-bottom:1px solid var(--border);padding:8px}
-  .side .grp{display:none}
-  .side a{white-space:nowrap;margin:0 2px}
-  .admin-main{padding:20px 16px 80px}
   .kpis,.stat-grid{grid-template-columns:repeat(2,1fr)}
   .two-col,.three-col{grid-template-columns:1fr}
   .form-row{grid-template-columns:1fr}
@@ -1653,17 +1718,15 @@ function startAutoSync(){
   });
 }
 function draftSideHTML(d){
-  const warn=CLOUD.remoteNewer?'<br><span style="color:#a05a00">● 线上已有新版本，发布将覆盖</span>':'';
-  const count=CLOUD.onlineCount?`线上 <b>${CLOUD.onlineCount}</b> 个 · 本机 <b>${DB.apps.length}</b> 个<br>`:'';
-  const sync=`<div class="tiny muted" style="margin-top:8px">${count}自动同步：${syncLabel()}<br>线上变化时会自动对齐；有草稿时暂停覆盖。</div>
-    <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px">
+  const warn=CLOUD.remoteNewer?'<div class="draft-warn">线上已有新版本，发布将覆盖</div>':'';
+  const count=CLOUD.onlineCount?`<div>线上 <b>${CLOUD.onlineCount}</b> 个 · 本机 <b>${DB.apps.length}</b> 个</div>`:'';
+  return `<div class="draft-kicker">${d?`有 <b>${d.edits}</b> 处未发布更改`:'已与线上同步'}</div>
+    <div>${d?'访客仍看到上次发布的版本':'改动先暂存本机，发布后访客才看到'}</div>
+    ${warn}${count}
+    <div class="draft-sync">自动同步：${syncLabel()}</div>
+    <div class="draft-actions">
       <button class="btn sm" data-act="cmssync" ${CLOUD.sync==='syncing'?'disabled':''}>${CLOUD.sync==='syncing'?'同步中…':'立即同步'}</button>
       ${d?'<button class="btn sm" data-act="cmsdiscard" '+(CLOUD.publishing?'disabled':'')+'>放弃更改</button>':''}
-    </div>`;
-  return `● 在线 CMS 已连接<br>${d
-    ? `有 <b>${d.edits}</b> 处未发布更改<br>访客仍看到上次发布版本`
-    : '已与线上同步<br>改动先暂存本机'}${warn}${sync}
-    <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px">
       <button class="btn sm ${d?'primary':''}" data-act="cmspublish" ${d&&!CLOUD.publishing?'':'disabled'}>${CLOUD.publishing?'发布中…':'发布到线上'}</button>
     </div>`;
 }
@@ -1704,13 +1767,8 @@ function publishStatusHTML(){
 }
 function updatePublishUI(){const slot=$('#publish-slot');if(slot)slot.innerHTML=publishStatusHTML()}
 function updateDraftUI(){
-  const d=draftInfo();
-  const box=$('#draft-box');if(box)box.innerHTML=draftSideHTML(d);
-  const old=$('#draft-banner'),main=$('.admin-main');
-  if(d){
-    if(old)old.outerHTML=draftBannerHTML(d);
-    else if(main)main.insertAdjacentHTML('afterbegin',draftBannerHTML(d));
-  }else if(old)old.remove();
+  const box=$('#draft-box');if(box)box.innerHTML=draftSideHTML(draftInfo());
+  const old=$('#draft-banner');if(old)old.remove();
   updatePublishUI();
 }
 function markDraft(){
@@ -1876,9 +1934,9 @@ async function publishNow(){
 }
 function viewCloudLogin(){
   const url=FILE_MODE?'#/admin':(location.origin+'/admin');
-  $('#view').innerHTML=`<div class="card" style="max-width:420px;margin:64px auto;padding:28px">
-    <h1 style="margin:0 0 4px;font-size:22px">在线管理</h1>
-    <p class="small muted" style="margin:0 0 20px">登录后可在线编辑馆藏；改动先暂存本机，点「发布到线上」后才对所有访客生效。</p>
+  $('#view').innerHTML=`<div class="card login-card" style="max-width:420px;margin:64px auto;padding:28px">
+    <h1 style="margin:0 0 4px;font-size:22px">APP LOGO 图标收藏馆</h1>
+    <p class="small" style="margin:0 0 20px">在线管理。登录后可编辑馆藏；改动先暂存本机，点「发布到线上」后才对所有访客生效。</p>
     ${CLOUD.error?`<div class="alert" style="margin-bottom:14px">上一次发布未完成：${esc(CLOUD.error)}</div>`:''}
     <label class="field"><span>管理员密码</span><input class="input" id="cms-pass" type="password" autocomplete="current-password" placeholder="在 Cloudflare 环境变量中设置"></label>
     <button class="btn primary" style="width:100%;margin-top:16px" data-act="cmslogin">登录</button>
@@ -2690,11 +2748,11 @@ function gridHTML(icons,tab){
     const blank=!DB.apps.length,readonly=document.documentElement.dataset.readonly==='1',syncing=blank&&SITE_DB_LOADING;
     if(tab==='indie'&&!blank)return `<div class="empty"><div class="icons">${Array.from({length:5},()=>'<span class="empty-tile"></span>').join('')}</div>
       <div style="font-size:17px;font-weight:600">还没有独立开发者产品</div>
-      <p class="muted small" style="margin-top:4px">在「应用管理」中勾选应用行的「独立」标记，或在应用编辑页勾选「独立开发者产品」并发布，图标就会出现在这里。</p>
+      <p class="muted small" style="margin-top:4px">在应用编辑页勾选「独立开发者产品」，发布后图标会出现在这里。</p>
       ${isAdmin()?`<a class="btn sm primary" style="margin-top:16px" href="#/admin/apps">前往应用管理</a>`:''}</div>`;
     return `<div class="empty"><div class="icons">${Array.from({length:5},()=>'<span class="empty-tile"></span>').join('')}</div>
       <div style="font-size:17px;font-weight:600">${blank?(syncing?'正在同步线上馆藏…':'馆藏还是空的'):bi('noIcons')}</div>
-      <p class="muted small" style="margin-top:4px">${blank?(syncing?'首次打开需要拉取线上数据，请稍候十几秒。':(readonly?'馆藏正在整理中，稍后再来。':'前往管理后台新建应用并上传图标，添加后会立即显示在这里。')):bi('noIconsDesc')}</p>
+      <p class="muted small" style="margin-top:4px">${blank?(syncing?'首次打开需要拉取线上数据，请稍候十几秒。':(readonly?'馆藏正在整理中，稍后再来。':'前往管理后台新建应用并上传图标，发布后会显示在这里。')):bi('noIconsDesc')}</p>
       ${blank&&(readonly||syncing)?'':`<a class="btn sm primary" style="margin-top:16px" href="${blank?'#/admin':'#/'}">${blank?'前往管理后台添加图标':esc(t('clearAll'))}</a>`}</div>`;
   }
   const cols=columns(),rows=[];
@@ -3118,33 +3176,54 @@ const ADMIN={importResults:[],importQuery:'',importCountry:'cn',importEntity:'so
 try{const _ps=+localStorage.getItem('iconmuseum_admin_pagesize');if([10,20,50].includes(_ps))ADMIN.appPageSize=_ps}catch(e){}
 const isAdmin=()=>sessionStorage.getItem('iconmuseum_admin')==='1';
 function admIcon(name,cls=''){return `<svg class="adm-ico ${cls}" viewBox="0 0 24 24" aria-hidden="true"><use href="#ki-${esc(name)}"></use></svg>`}
+function adminDateText(v){
+  const m=String(v||'').match(/^(\d{4}-\d{2}-\d{2})/);
+  return m?m[1]:'—';
+}
+function adminHead(title, lead, actions){
+  return `<header class="admin-head"><div class="admin-head-text"><h1>${title}</h1>${lead?`<p class="lead">${lead}</p>`:''}</div>${actions?`<div class="admin-head-actions">${actions}</div>`:''}</header>`;
+}
 function adminShell(active,body){
   const links=[['/admin','数据总览','layout-dashboard'],['/admin/apps','应用管理','app-window'],['/admin/categories','分类管理','grid-3x3'],['/admin/styles','风格管理','palette'],['/admin/types','类型设置','layout-list'],['/admin/designers','设计师管理','users-round'],['/admin/about','关于页面','info'],['/admin/security','安全防护','shield-check'],['/admin/settings','系统设置','settings']];
-  const pending=DB.suggestions.filter(s=>s.status==='pending').length;
+  const titles={'/admin':'数据总览','/admin/apps':'应用管理','/admin/categories':'分类管理','/admin/styles':'风格管理','/admin/types':'类型设置','/admin/designers':'设计师管理','/admin/about':'关于页面','/admin/security':'安全防护','/admin/settings':'系统设置'};
+  const pending=(DB.suggestions||[]).filter(s=>s.status==='pending').length;
+  const title=titles[active]||'后台';
   $('#view').innerHTML=`<div class="admin-shell">
-    <aside class="side"><div class="grp">图标博物馆 · 内容管理</div>${links.map(([h,l,ic])=>`<a href="#${h}" class="${active===h?'on':''}">${admIcon(ic)} ${esc(l)}${(h==='/admin/designers'&&pending)?` <span class="pill" style="margin-left:auto;padding:1px 7px">${pending}</span>`:''}</a>`).join('')}
-      <div class="grp" style="margin-top:18px">前台页面</div><a href="#/">${admIcon('external-link')} 浏览图标库</a><a href="#/wall">${admIcon('images')} 图标墙</a>
-      <div class="grp" style="margin-top:18px">会话</div>
-      ${CLOUD.available&&CLOUD.authed
-        ? `<div id="draft-box" class="tiny muted" style="padding:2px 10px 8px;line-height:1.7">${draftSideHTML(draftInfo())}</div><a href="#" data-act="cmslogout">${admIcon('log-out')} 退出登录</a>`
-        : `<a href="#" data-act="logout">${admIcon('log-out')} 退出登录</a>`}
-    </aside><main class="admin-main"><div id="publish-slot">${publishStatusHTML()}</div>${draftBannerHTML(draftInfo())}${body}</main></div>`;
+    <div class="admin-topbar">
+      <button type="button" class="admin-menu-btn" data-act="admintoggle" aria-label="打开导航" aria-expanded="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></button>
+      <div class="admin-topbar-title">${esc(title)}</div>
+      <a class="admin-topbar-exit" href="#/">打开前台</a>
+    </div>
+    <button type="button" class="admin-scrim" data-act="adminclose" aria-label="关闭导航"></button>
+    <aside class="side">
+      <div class="side-brand">APP LOGO 图标收藏馆</div>
+      <nav class="side-nav" aria-label="后台导航">
+        <div class="grp">内容管理</div>
+        ${links.map(([h,l,ic])=>`<a href="#${h}" class="${active===h?'on':''}">${admIcon(ic)}<span class="side-label">${esc(l)}</span>${(h==='/admin/designers'&&pending)?`<span class="pill">${pending}</span>`:''}</a>`).join('')}
+        <div class="side-exit"><a href="#/">${admIcon('external-link')}<span class="side-label">打开前台</span></a></div>
+      </nav>
+      <div class="side-foot">
+        ${CLOUD.available&&CLOUD.authed
+          ? `<div id="draft-box" class="draft-side">${draftSideHTML(draftInfo())}</div><a href="#" data-act="cmslogout">${admIcon('log-out')}<span class="side-label">退出登录</span></a>`
+          : `<a href="#" data-act="logout">${admIcon('log-out')}<span class="side-label">退出登录</span></a>`}
+      </div>
+    </aside>
+    <main class="admin-main"><div id="publish-slot">${publishStatusHTML()}</div>${body}</main>
+  </div>`;
 }
 function viewLogin(){
-  const hint=adminPass()===DEFAULT_PASS?'<b>museum2026</b>':'<b>已自定义</b>';
   const secs=lockLeft(),locked=secs>0;
   if(!ADMIN.captchaQ)ADMIN.captchaQ={a:2+Math.floor(Math.random()*7),b:1+Math.floor(Math.random()*8)};
   const q=ADMIN.captchaQ,url=location.href.split('#')[0]+'#/admin';
-  $('#view').innerHTML=`<div class="card login-wrap"><h1 style="margin:0 0 4px">图标博物馆 · 管理后台</h1>
-    <p class="small muted" style="margin:0 0 18px">策展后台 · 需要登录</p>
+  $('#view').innerHTML=`<div class="card login-wrap"><h1 style="margin:0 0 4px">APP LOGO 图标收藏馆</h1>
+    <p class="small" style="margin:0 0 18px">离线管理后台 · 需要登录。这里的密码只存在本机浏览器，和线上 Cloudflare 的管理员密码不是同一套。</p>
     ${locked?`<div class="alert">登录尝试次数过多，请在 <b>${secs}</b> 秒后重试。</div>`:''}
     <label class="field"><span>账号</span><input class="input" id="li-user" value="admin" autocomplete="username"></label>
     <label class="field"><span>密码</span><input class="input" id="li-pass" type="password" autocomplete="current-password"></label>
     ${captchaNeeded()?`<label class="field"><span>安全验证 <span class="hint">请计算 ${q.a} + ${q.b} = ?</span></span><input class="input" id="li-captcha" inputmode="numeric" placeholder="输入计算结果"></label>`:''}
     <button class="btn primary" style="width:100%" data-act="login" ${locked?'disabled':''}>登录</button>
-    <p class="tiny muted" style="margin-top:14px;text-align:center">演示账号：<b>admin</b> / ${hint}</p>
     <div class="divider"></div>
-    <div class="tiny muted">管理入口地址（首页不展示入口，请收藏此地址）</div>
+    <div class="tiny">管理入口地址（首页不展示入口，请收藏此地址）</div>
     <div class="row" style="gap:8px;margin-top:8px"><input class="input admin-url grow" id="li-url" readonly value="${esc(url)}"><button class="btn sm" style="white-space:nowrap;flex-shrink:0" data-act="copyadminurl">复制</button></div></div>`;
   if(locked)setTimeout(()=>{if(isAdminPath())render()},1000);
 }
@@ -3155,64 +3234,44 @@ function categoryCheckboxes(selected=[]){
   return ensureCategories().filter(c=>c.visible!==false).slice().sort((a,b)=>(a.order||0)-(b.order||0))
     .map(c=>`<label class="chip" style="cursor:pointer"><input type="checkbox" value="${esc(c.slug)}" ${selected.includes(c.slug)?'checked':''} style="margin:0"> ${esc(c.zh||catName(c))}</label>`).join('');
 }
+function overviewStatusHTML(){
+  if(!(CLOUD.available&&CLOUD.authed)){
+    return `<div class="panel"><h2>发布 / 草稿</h2><p>当前是离线母版。改动保存在本机浏览器，不会自动写到线上。</p></div>`;
+  }
+  const d=draftInfo();
+  const line=d?`有 <b>${d.edits}</b> 处未发布更改。访客仍看到上次发布的版本。`:'本机与上次发布一致。接下来的修改会先存成草稿。';
+  const count=CLOUD.onlineCount?`线上 ${CLOUD.onlineCount} 个应用 · 本机 ${DB.apps.length} 个`:`本机 ${DB.apps.length} 个应用`;
+  const extra=CLOUD.remoteNewer?'线上已有更新的版本，发布会覆盖它。':'';
+  return `<div class="panel"><h2>发布 / 草稿</h2><p>${line}</p><p class="small">${esc(count)}${extra?' · '+esc(extra):''}</p><p class="tiny">发布、放弃更改和立即同步都在导航底部，全站只有这一处。</p></div>`;
+}
 function viewAdminDashboard(){
-  const iconCount=DB.apps.reduce((n,a)=>n+a.icons.length,0);
+  const iconCount=DB.apps.reduce((n,a)=>n+a.icons.filter(i=>!i.archivedAt).length,0);
   const kpis=[['应用',DB.apps.length],['图标',iconCount],['分类',ensureCategories().filter(c=>c.visible!==false).length],['设计师',DB.designers.length]];
   const st=storageStats(),pct=st.pct;
-  adminShell('/admin',`<h1>数据总览</h1><div class="lead">馆藏、导入与内容审核情况一览，所有操作会即时同步到前台。</div>
+  const recent=DB.apps.slice().sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||''))).slice(0,12);
+  const lead=(CLOUD.available&&CLOUD.authed)
+    ?'馆藏数字和草稿状态。改动先留在本机，在导航底部点「发布到线上」之后，访客才会看到。'
+    :'馆藏数字和本机草稿。当前是离线母版，改动保存在这个浏览器里。';
+  adminShell('/admin',`${adminHead('数据总览',lead)}
     <div class="kpis">${kpis.map(([k,v])=>`<div class="kpi"><span class="k">${esc(k)}</span><b>${v}</b></div>`).join('')}</div>
-    <div class="panel"><h2>本地存储 · 高清原图 <span class="tiny muted">下载用 1024px 原图随图标一起保存</span></h2>
+    ${overviewStatusHTML()}
+    <div class="two-col">
+      <div class="panel"><h2>最近入库 <span class="tiny">按更新时间</span></h2>
+        <div style="max-height:280px;overflow:auto">${recent.length?recent.map(a=>`<div class="log-line"><span>${esc(a.app.name)}</span><span class="tiny">${fmtDate(a.updatedAt)}</span></div>`).join(''):'<div class="blank-note">还没有应用。到「应用管理」新建，或从 App Store 导入。</div>'}</div>
+      </div>
+      <div class="panel"><h2>最近操作</h2>
+        ${(DB.activity||[]).slice(0,8).map(x=>`<div class="log-line"><span>${esc(x.text)}</span><span class="tiny">${new Date(x.at).toLocaleString('zh-CN')}</span></div>`).join('')||'<div class="blank-note">还没有操作记录。</div>'}
+      </div>
+    </div>
+    <div class="panel"><h2>本机存储 <span class="tiny">只约束这个浏览器里的临时高清原图</span></h2>
       <div class="quota-bar ${pct>=90?'full':pct>=70?'warn':''}"><i style="width:${pct}%"></i></div>
       <div class="quota-grid">
-        <div><div class="tiny muted">已用 / 上限</div><b>${(st.used/1048576).toFixed(2)} MB / ${(st.quota/1048576).toFixed(0)} MB（${pct}%）</b></div>
-        <div><div class="tiny muted">已有高清原图</div><b>${st.hd} / ${st.total} 枚（${st.total?Math.round(st.hd/st.total*100):0}%）</b>${st.total-st.hd?'<div class="tiny" style="color:#b45309;margin-top:2px">'+(st.total-st.hd)+' 枚仅缩略图</div>':''}</div>
-        <div><div class="tiny muted">本浏览器还能上传</div><b>约 ${st.canAdd} 枚</b><div class="tiny muted" style="margin-top:2px">仅约束后台临时编辑</div></div>
+        <div><div class="tiny">已用 / 上限</div><b>${(st.used/1048576).toFixed(2)} MB / ${(st.quota/1048576).toFixed(0)} MB（${pct}%）</b></div>
+        <div><div class="tiny">已有高清原图</div><b>${st.hd} / ${st.total} 枚（${st.total?Math.round(st.hd/st.total*100):0}%）</b>${st.total-st.hd?'<div class="tiny" style="color:#8a5a00;margin-top:2px">'+(st.total-st.hd)+' 枚仅缩略图</div>':''}</div>
+        <div><div class="tiny">本浏览器还能上传</div><b>约 ${st.canAdd} 枚</b><div class="tiny" style="margin-top:2px">不影响已经发布到线上的图片</div></div>
       </div>
       <div class="row wrap" style="gap:10px;margin-top:12px">${st.hd?`<button class="btn sm" data-act="purgehd">清理全部高清原图（释放 ${(st.hd&&st.avgHd?st.hd*st.avgHd/1048576:0).toFixed(2)} MB）</button>`:''}</div>
-    </div>
-    <div class="two-col">
-      <div class="panel"><h2>从 App Store 导入 <span class="tiny muted">支持 iPhone App / Mac App</span></h2>
-        <div class="row" style="gap:6px">
-          <select class="input" id="import-entity" style="max-width:120px;flex-shrink:0" title="应用平台">${IMPORT_ENTITIES.map(e=>`<option value="${e.code}" ${ADMIN.importEntity===e.code?'selected':''}>${e.label}</option>`).join('')}</select>
-          <select class="input" id="import-country" style="max-width:106px;flex-shrink:0" title="商店地区">${IMPORT_COUNTRIES.map(c=>`<option value="${c.code}" ${ADMIN.importCountry===c.code?'selected':''}>${c.label}</option>`).join('')}</select>
-          <input class="input grow" id="import-q" placeholder="应用名称 / App Store 链接 / App ID" value="${esc(ADMIN.importQuery)}">
-          <button class="btn primary sm" data-act="importsearch">搜索</button>
-        </div>
-        <div id="import-results" style="margin-top:10px">${importResultsHTML()}</div>
-      </div>
-      <div class="panel"><h2>快速上传 <span class="tiny muted">添加图标 / 变体</span></h2>
-        <label class="field"><span>所属应用 <span class="hint">输入应用名称或路径标识</span></span><input class="input" id="qu-app" list="qu-app-list" placeholder="例如：Arc Search" autocomplete="off"><datalist id="qu-app-list">${DB.apps.map(a=>`<option value="${esc(a.app.name)}"></option>`).join('')}</datalist></label>
-        <label class="field"><span>图标文件</span><input class="input" type="file" id="qu-file" accept="image/*"></label>
-        <div class="qu-preview hidden" id="qu-preview"><img id="qu-preview-img" alt="图标预览"><div class="tiny muted">已选择图标，提交后将加入该应用</div></div>
-        <div class="form-row form-stack"><label class="field"><span>变体名称 <span class="hint">选填</span></span><input class="input" id="qu-variant" placeholder="留空表示默认图标"></label>
-        <label class="field"><span>日期</span><input class="input" type="date" id="qu-date" value="${new Date().toISOString().slice(0,10)}"></label></div>
-        <div class="form-row form-stack"><label class="field"><span>类型</span><select class="input" id="qu-platform">${typeOptions(defaultTypeSlug())}</select></label>
-        <label class="field"><span>设计师 <span class="hint">留空表示无</span></span><input class="input" id="qu-designer" list="qu-designer-list" placeholder="输入设计师姓名" autocomplete="off"><datalist id="qu-designer-list">${DB.designers.map(d=>`<option value="${esc(d.name)}"></option>`).join('')}</datalist></label></div>
-        <label class="field"><span>开发者网站 <span class="hint">选填</span></span><input class="input" id="qu-web" placeholder="例如 example.com（可省略 https://）"></label>
-        <label class="field"><span>图标风格 <span class="hint">可多选</span></span></label>${styleCheckboxes([],'qu-styles')}
-        <button class="btn primary sm" data-act="quickupload">添加变体 / 上传图标</button>
-      </div>
-    </div>
-    <div class="two-col">
-      <div class="panel"><h2>新建设计师</h2>
-        <div class="form-row form-stack"><label class="field"><span>姓名</span><input class="input" id="ds-name" placeholder="设计师姓名"></label>
-        <label class="field"><span>社交平台ID <span class="hint">例如小红书1105611935</span></span><input class="input" id="ds-twitter" placeholder="例如：小红书1105611935"></label></div>
-        <label class="field"><span>头像链接</span><input class="input" id="ds-avatar" placeholder="https://"></label>
-        <label class="field"><span>个人网站</span><input class="input" id="ds-website" placeholder="例如 behance.net/name（可省略 https://）"></label>
-        <button class="btn sm" data-act="createdesigner">新建设计师</button>
-      </div>
-      <div class="panel"><h2>最新入库 <span class="tiny muted">按更新时间</span></h2>
-        <div style="max-height:170px;overflow:auto">${DB.apps.length?DB.apps.slice().sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||''))).slice(0,12).map(a=>`<div class="log-line"><span>${esc(a.app.name)}</span><span class="muted tiny">${fmtDate(a.updatedAt)}</span></div>`).join(''):'<div class="blank-note">还没有应用，先新建一个应用并上传图标吧。</div>'}</div>
-      </div>
-    </div>
-    <div class="panel"><h2>最近操作</h2>${DB.activity.slice(0,8).map(x=>`<div class="log-line"><span>${esc(x.text)}</span><span class="muted tiny">${new Date(x.at).toLocaleString('zh-CN')}</span></div>`).join('')}</div>`);
-  $('#qu-file').addEventListener('change',e=>{
-    const f=e.target.files[0]||null;ADMIN.iconFile=f;
-    const box=$('#qu-preview'),img=$('#qu-preview-img');
-    if(ADMIN.iconPreviewURL){URL.revokeObjectURL(ADMIN.iconPreviewURL);ADMIN.iconPreviewURL=null}
-    if(f){ADMIN.iconPreviewURL=URL.createObjectURL(f);img.src=ADMIN.iconPreviewURL;box.classList.remove('hidden')}
-    else{img.removeAttribute('src');box.classList.add('hidden')}
-  });
+    </div>`);
 }
 /* ---------- 从 App Store 导入：Apple 官方 iTunes Search / Lookup API ----------
    实测 itunes.apple.com 返回 access-control-allow-origin: *，artwork 服务器同样开放 CORS，
@@ -3394,7 +3453,7 @@ async function doImport(i){
       defaultIconUrl:enc.url,updatedAt:date});
     log('从 App Store 导入：'+r.name);save();r.exists=true;r.slug=slug;
     toast('已导入 '+r.name+'（含 1024px 高清图标）',3200);
-    viewAdminDashboard();
+    viewAdminApps();
   }catch(e){
     toast('导入中止：'+(e&&e.message?e.message:'未知错误'),4000);
   }finally{
@@ -3492,14 +3551,14 @@ async function quickUpload(){
   a.icons.push(newIcon);
   if(!a.defaultIconUrl)a.defaultIconUrl=r.dataUrl;
   markIconUpdated(a,newIcon);log('为 '+a.app.name+' 上传图标'+(variant?' ('+variant+')':''));save(newIcon);
-  toast('图标已上传 · 配色已自动提取');viewAdminDashboard();
+  toast('图标已上传 · 配色已自动提取');viewAdminApps();
 }
 function createDesigner(){
   const name=$('#ds-name').value.trim();if(!name){toast("请填写设计师姓名");return}
   const slug=safeSlug(name,'designer');
   if(DB.designers.some(d=>d.slug===slug)){toast('该设计师已存在');return}
   DB.designers.unshift({id:uid(),slug,name,avatarUrl:$('#ds-avatar').value.trim(),twitter:$('#ds-twitter').value.trim(),website:cleanUrl($('#ds-website').value),count:0});
-  log('新建设计师：'+name);save();toast('已保存');viewAdminDashboard();
+  log('新建设计师：'+name);save();toast('已保存');viewAdminDesigners();
 }
 
 
@@ -3619,13 +3678,29 @@ function exportDeployHTML(){
   toast('已生成 index.html，上传并绑定域名即可');
 }
 /* ---------- admin: apps list ---------- */
+function captureAppsAside(){
+  if(!$('#import-q')&&!$('#qu-app'))return null;
+  return {
+    iq:$('#import-q')?.value??'',entity:$('#import-entity')?.value||'',country:$('#import-country')?.value||'',
+    quapp:$('#qu-app')?.value??'',quv:$('#qu-variant')?.value??'',qud:$('#qu-date')?.value??'',
+    qup:$('#qu-platform')?.value||'',qudesigner:$('#qu-designer')?.value??'',quweb:$('#qu-web')?.value??'',
+    styles:$('#qu-styles')?checkedValues('qu-styles'):null
+  };
+}
+function restoreAppsAside(k){
+  if(!k)return;
+  const set=(id,v)=>{const el=$('#'+id);if(el&&v!=null)el.value=v};
+  set('import-q',k.iq);set('import-entity',k.entity);set('import-country',k.country);
+  set('qu-app',k.quapp);set('qu-variant',k.quv);if(k.qud)set('qu-date',k.qud);set('qu-platform',k.qup);
+  set('qu-designer',k.qudesigner);set('qu-web',k.quweb);
+  if(k.styles)$$('#qu-styles input').forEach(el=>{el.checked=k.styles.includes(el.value)});
+}
 function viewAdminApps(){
   const q=ADMIN.appQuery.toLowerCase();
   const apps=DB.apps.filter(a=>(!ADMIN.appIndieOnly||!!a.app.indie)&&(!q||a.app.name.toLowerCase().includes(q)||a.app.slug.includes(q)));
-  const size=ADMIN.appPageSize,pages=Math.max(1,Math.ceil(apps.length/size));
+  const size=ADMIN.appPageSize,pages=Math.max(1,Math.ceil(apps.length/size)||1);
   ADMIN.appPage=Math.min(Math.max(1,ADMIN.appPage),pages);
   const page=ADMIN.appPage,from=(page-1)*size,shown=apps.slice(from,from+size);
-  /* 选择只作用于当前页：切页/搜索/改每页条数后自动失效，避免误删看不见的应用 */
   const visible=new Set(shown.map(a=>a.app.slug));
   ADMIN.selectedApps=new Set([...ADMIN.selectedApps].filter(s=>visible.has(s)));
   const selCount=ADMIN.selectedApps.size;
@@ -3635,53 +3710,94 @@ function viewAdminApps(){
       if(i===1||i===pages||Math.abs(i-page)<=1)win.push(i);
       else if(win[win.length-1]!=='…')win.push('…');
     }
-    return win.map(i=>i==='…'?'<span class="tiny muted">…</span>':
+    return win.map(i=>i==='…'?'<span class="tiny">…</span>':
       `<button class="btn sm ${i===page?'pg-on':''}" data-act="apppage" data-v="${i}">${i}</button>`).join('');
   };
   const indieCount=DB.apps.filter(a=>!!a.app.indie).length;
-  adminShell('/admin/apps',`<h1>应用管理</h1><div class="lead">共 ${DB.apps.length} 个应用 · ${DB.apps.reduce((n,a)=>n+a.icons.filter(i=>!i.archivedAt).length,0)} 个图标 · ${indieCount} 个独立开发者产品${q||ADMIN.appIndieOnly?` · 筛选出 ${apps.length} 个`:''}</div>
-    <div class="row spread" style="margin-bottom:14px;gap:10px;flex-wrap:wrap">
-      <div class="row" style="gap:10px;flex-wrap:wrap;align-items:center">
-        <input class="input" style="max-width:320px" id="app-q" placeholder="搜索应用…" value="${esc(ADMIN.appQuery)}">
-        <label class="row" style="gap:6px;align-items:center;white-space:nowrap;font-size:13px;cursor:pointer"><input type="checkbox" id="app-indie" ${ADMIN.appIndieOnly?'checked':''}> 仅看独立开发者 <span class="tiny muted">(${indieCount})</span></label>
-        <span class="tiny muted" id="app-selinfo">${selCount?`已选 ${selCount} 项（仅当前页）`:''}</span>
-      </div>
-      <div class="row" style="gap:8px">
-        <button class="btn sm danger" id="app-del" data-act="appdel" ${selCount?'':'disabled'}>${admIcon('trash')} 删除选中${selCount?' '+selCount+' 项':''}</button>
-        <button class="btn primary sm" data-act="newapp">＋ 新建应用</button>
-      </div>
-    </div>
-    <div class="panel" style="padding:0;overflow:auto"><table class="app-table"><thead><tr>
-      <th><input type="checkbox" id="app-all" title="全选 / 取消本页"></th><th>图标</th><th>应用</th><th>开发者</th><th title="独立开发者产品">独立</th><th>分类</th><th>图标数</th><th>日期</th><th></th></tr></thead><tbody>
-    ${shown.map(a=>`<tr class="${ADMIN.selectedApps.has(a.app.slug)?'app-picked':''}">
-      <td><input type="checkbox" class="app-check" data-slug="${esc(a.app.slug)}" title="选择 ${esc(a.app.name)}" ${ADMIN.selectedApps.has(a.app.slug)?'checked':''}></td>
+  const filtered=!!(ADMIN.appQuery||ADMIN.appIndieOnly);
+  const table=shown.length?`<div class="panel table-scroll"><table class="app-table"><thead><tr>
+      <th>图标</th><th>应用</th><th>分类</th><th>图标数</th><th>更新日期</th><th>操作</th></tr></thead><tbody>
+    ${shown.map(a=>{
+      const active=a.icons.filter(i=>!i.archivedAt).length;
+      const tip=a.icons.length!==active?` title="含已归档，共 ${a.icons.length} 枚"`:'';
+      return `<tr class="${ADMIN.selectedApps.has(a.app.slug)?'app-picked':''}">
       <td>${imgTag(a.defaultIconUrl,'thumb',a.app.name)}</td>
-      <td><a class="app-name" href="#/admin/apps/${esc(a.app.slug)}" title="${esc(a.app.name)}" style="font-weight:600">${esc(a.app.name)}</a><div class="app-slug tiny muted" title="${esc(a.app.slug)}">${esc(a.app.slug)}</div></td>
-      <td><span class="app-dev" title="${esc(a.app.developer?.name||'—')}">${esc(a.app.developer?.name||'—')}</span></td>
-      <td><input type="checkbox" data-app-indie="${esc(a.app.slug)}" title="标记为独立开发者产品" ${a.app.indie?'checked':''}></td>
-      <td><div class="cat-tags">${(a.app.categories||[]).map(c=>`<span class="tag">${esc(catName(c))}</span>`).join('')||'<span class="tiny muted">—</span>'}</div></td>
-      <td>${a.icons.length}</td><td><input class="input" type="date" title="修改应用与主图标的日期" data-act="appdate" data-slug="${esc(a.app.slug)}" value="${esc(String(a.updatedAt||defaultIcon(a)?.date||'').slice(0,10))}"></td>
-      <td><a class="btn sm" href="#/admin/apps/${esc(a.app.slug)}">编辑</a></td></tr>`).join('')}
+      <td><a class="app-name" href="#/admin/apps/${esc(a.app.slug)}" title="${esc(a.app.name)}">${esc(a.app.name)}</a><div class="app-slug tiny" title="${esc(a.app.slug)}">${esc(a.app.slug)}</div></td>
+      <td><div class="cat-tags">${(a.app.categories||[]).map(c=>`<span class="tag">${esc(catName(c))}</span>`).join('')||'<span class="tiny">—</span>'}</div></td>
+      <td${tip}>${active}</td>
+      <td>${esc(adminDateText(a.updatedAt||defaultIcon(a)?.date))}</td>
+      <td><div class="app-ops"><input type="checkbox" class="app-check" data-slug="${esc(a.app.slug)}" title="选择 ${esc(a.app.name)}，用于批量删除" ${ADMIN.selectedApps.has(a.app.slug)?'checked':''}><a class="btn sm" href="#/admin/apps/${esc(a.app.slug)}">编辑</a></div></td></tr>`;
+    }).join('')}
     </tbody></table></div>
-    <div class="pager"><label class="row" style="gap:6px;align-items:center;white-space:nowrap"><span class="tiny muted">每页</span>
-      <select class="input" id="app-size"><option value="10" ${size===10?'selected':''}>10</option><option value="20" ${size===20?'selected':''}>20</option><option value="50" ${size===50?'selected':''}>50</option></select><span class="tiny muted">条</span></label>
+    <div class="pager"><label class="row" style="gap:6px;align-items:center;white-space:nowrap"><span class="tiny">每页</span>
+      <select class="input" id="app-size"><option value="10" ${size===10?'selected':''}>10</option><option value="20" ${size===20?'selected':''}>20</option><option value="50" ${size===50?'selected':''}>50</option></select><span class="tiny">条</span></label>
       <span class="pager-info">共 ${apps.length} 条 · 第 ${page} / ${pages} 页${apps.length?`（显示 ${from+1}–${Math.min(from+size,apps.length)}）`:''}</span>
       <button class="btn sm" data-act="apppage" data-v="prev" ${page<=1?'disabled':''}>上一页</button>
       ${pageBtns()}
       <button class="btn sm" data-act="apppage" data-v="next" ${page>=pages?'disabled':''}>下一页</button>
+    </div>`:(filtered
+      ?`<div class="panel admin-empty"><b>没有符合条件的应用</b><p>换一个关键词，或取消「仅看独立开发者」。</p><button class="btn" data-act="appclear">清除筛选</button></div>`
+      :`<div class="panel admin-empty"><b>还没有应用</b><p>新建一个应用，或从下方的 App Store 导入。</p><button class="btn primary" data-act="newapp">新建应用</button></div>`);
+  adminShell('/admin/apps',`${adminHead('应用管理',`共 ${DB.apps.length} 个应用 · ${DB.apps.reduce((n,a)=>n+a.icons.filter(i=>!i.archivedAt).length,0)} 个图标 · ${indieCount} 个独立开发者产品${filtered?` · 筛选出 ${apps.length} 个`:''}。导入和快速上传在列表下方。`,`<button class="btn primary" data-act="newapp">${admIcon('plus')} 新建应用</button>`)}
+    <div class="row spread app-toolbar" style="margin-bottom:14px;gap:10px;flex-wrap:wrap">
+      <div class="row" style="gap:10px;flex-wrap:wrap;align-items:center">
+        <input class="input" style="max-width:320px" id="app-q" placeholder="搜索应用名称或路径…" value="${esc(ADMIN.appQuery)}">
+        <label class="row" style="gap:6px;align-items:center;white-space:nowrap;font-size:13.5px;cursor:pointer"><input type="checkbox" id="app-indie" ${ADMIN.appIndieOnly?'checked':''}> 仅看独立开发者 <span class="tiny">(${indieCount})</span></label>
+        ${shown.length?`<label class="row" style="gap:6px;align-items:center;white-space:nowrap;font-size:13.5px;cursor:pointer"><input type="checkbox" id="app-all" title="全选 / 取消本页"> 全选本页</label>`:''}
+        <span class="tiny" id="app-selinfo">${selCount?`已选 ${selCount} 项（仅当前页）`:''}</span>
+      </div>
+      <button class="btn sm danger" id="app-del" data-act="appdel" ${selCount?'':'disabled'}>${admIcon('trash')} 删除选中${selCount?' '+selCount+' 项':''}</button>
+    </div>
+    ${table}
+    <div class="two-col" style="margin-top:18px">
+      <div class="panel"><h2>从 App Store 导入 <span class="tiny">iPhone App / Mac App</span></h2>
+        <div class="row" style="gap:6px">
+          <select class="input" id="import-entity" style="max-width:140px;flex-shrink:0" title="应用平台">${IMPORT_ENTITIES.map(e=>`<option value="${e.code}" ${ADMIN.importEntity===e.code?'selected':''}>${e.label}</option>`).join('')}</select>
+          <select class="input" id="import-country" style="max-width:120px;flex-shrink:0" title="商店地区">${IMPORT_COUNTRIES.map(c=>`<option value="${c.code}" ${ADMIN.importCountry===c.code?'selected':''}>${c.label}</option>`).join('')}</select>
+          <input class="input grow" id="import-q" placeholder="应用名称 / App Store 链接 / App ID" value="${esc(ADMIN.importQuery)}">
+          <button class="btn primary sm" data-act="importsearch">搜索</button>
+        </div>
+        <div id="import-results" style="margin-top:10px">${importResultsHTML()}</div>
+      </div>
+      <div class="panel"><h2>快速上传 <span class="tiny">给已有应用加图标，或顺手新建</span></h2>
+        <label class="field"><span>所属应用 <span class="hint">输入应用名称或路径标识</span></span><input class="input" id="qu-app" list="qu-app-list" placeholder="例如：Arc Search" autocomplete="off"><datalist id="qu-app-list">${DB.apps.map(a=>`<option value="${esc(a.app.name)}"></option>`).join('')}</datalist></label>
+        <label class="field"><span>图标文件</span><input class="input" type="file" id="qu-file" accept="image/*"></label>
+        <div class="qu-preview hidden" id="qu-preview"><img id="qu-preview-img" alt="图标预览"><div class="tiny">已选择图标，提交后将加入该应用</div></div>
+        <div class="form-row"><label class="field"><span>变体名称 <span class="hint">选填</span></span><input class="input" id="qu-variant" placeholder="留空表示默认图标"></label>
+        <label class="field"><span>日期</span><input class="input" type="date" id="qu-date" value="${new Date().toISOString().slice(0,10)}"></label></div>
+        <div class="form-row"><label class="field"><span>类型</span><select class="input" id="qu-platform">${typeOptions(defaultTypeSlug())}</select></label>
+        <label class="field"><span>设计师 <span class="hint">留空表示无</span></span><input class="input" id="qu-designer" list="qu-designer-list" placeholder="输入设计师姓名" autocomplete="off"><datalist id="qu-designer-list">${DB.designers.map(d=>`<option value="${esc(d.name)}"></option>`).join('')}</datalist></label></div>
+        <label class="field"><span>开发者网站 <span class="hint">选填</span></span><input class="input" id="qu-web" placeholder="例如 example.com（可省略 https://）"></label>
+        <label class="field"><span>图标风格 <span class="hint">可多选</span></span></label>${styleCheckboxes([],'qu-styles')}
+        <button class="btn primary sm" data-act="quickupload">添加变体 / 上传图标</button>
+      </div>
     </div>`);
-  $('#app-q').addEventListener('input',e=>{ADMIN.appQuery=e.target.value;ADMIN.appPage=1;ADMIN.selectedApps.clear();const pos=e.target.selectionStart;viewAdminApps();const n=$('#app-q');n.focus();n.setSelectionRange(pos,pos)});
-  $('#app-indie').addEventListener('change',e=>{ADMIN.appIndieOnly=e.target.checked;ADMIN.appPage=1;ADMIN.selectedApps.clear();viewAdminApps()});
-  $$('[data-app-indie]').forEach(el=>el.addEventListener('change',()=>{
-    const a=appBySlug(el.dataset.appIndie);if(!a)return;
-    a.app.indie=el.checked;save();
-    log((el.checked?'标记':'取消标记')+'独立开发者产品：'+a.app.name);
-    toast(el.checked?'已加入独立开发者分区':'已移出独立开发者分区');
-    viewAdminApps();
-  }));
+  const qEl=$('#app-q');
+  if(qEl)qEl.addEventListener('input',e=>{
+    const keep=captureAppsAside();
+    ADMIN.appQuery=e.target.value;ADMIN.appPage=1;ADMIN.selectedApps.clear();
+    const pos=e.target.selectionStart;viewAdminApps();restoreAppsAside(keep);
+    const n=$('#app-q');if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(err){}}
+  });
+  const indie=$('#app-indie');
+  if(indie)indie.addEventListener('change',e=>{
+    const keep=captureAppsAside();
+    ADMIN.appIndieOnly=e.target.checked;ADMIN.appPage=1;ADMIN.selectedApps.clear();
+    viewAdminApps();restoreAppsAside(keep);
+  });
+  const qf=$('#qu-file');
+  if(qf){
+    if(ADMIN.iconFile&&ADMIN.iconPreviewURL){const box=$('#qu-preview'),img=$('#qu-preview-img');if(box&&img){img.src=ADMIN.iconPreviewURL;box.classList.remove('hidden')}}
+    qf.addEventListener('change',e=>{
+      const f=e.target.files[0]||null;ADMIN.iconFile=f;
+      const box=$('#qu-preview'),img=$('#qu-preview-img');
+      if(ADMIN.iconPreviewURL){URL.revokeObjectURL(ADMIN.iconPreviewURL);ADMIN.iconPreviewURL=null}
+      if(f&&box&&img){ADMIN.iconPreviewURL=URL.createObjectURL(f);img.src=ADMIN.iconPreviewURL;box.classList.remove('hidden')}
+      else if(img&&box){img.removeAttribute('src');box.classList.add('hidden')}
+    });
+  }
   updateSelectionUI();
 }
-/* 勾选状态：只更新工具栏与全选框，不重绘整张表，保持焦点与滚动位置 */
 function updateSelectionUI(){
   const n=ADMIN.selectedApps.size,btn=$('#app-del'),info=$('#app-selinfo'),all=$('#app-all');
   if(btn){btn.disabled=n===0;btn.innerHTML=`${admIcon('trash')} 删除选中${n?' '+n+' 项':''}`}
@@ -3729,7 +3845,7 @@ function deleteSelectedApps(){
 }
 function newAppModal(){
   openModal(`<div class="modal"><h3>新建应用</h3><p class="small muted">创建应用记录，并附一张默认图标。</p>
-    <label class="field"><span>姓名</span><input class="input" id="na-name" placeholder="应用名称"></label>
+    <label class="field"><span>应用名称</span><input class="input" id="na-name" placeholder="应用名称"></label>
     <label class="field"><span> slug（路径标识）</span><input class="input" id="na-slug" placeholder="留空自动生成"></label>
     <label class="field"><span>开发者</span><input class="input" id="na-dev" placeholder="开发者名称"></label>
     <label class="field"><span>App Store 链接</span><input class="input" id="na-store" placeholder="https://apps.apple.com/..."></label>
@@ -3763,50 +3879,56 @@ async function saveNewApp(){
 /* ---------- admin: app editor ---------- */
 function viewAdminAppEdit(slug){
   const a=appBySlug(slug);
-  if(!a){adminShell('/admin/apps','<h1>未找到该应用</h1><a class="btn sm" href="#/admin/apps">← 返回应用列表</a>');return}
+  if(!a){adminShell('/admin/apps',`${adminHead('未找到该应用','这个路径下没有应用。')}<a class="btn" href="#/admin/apps">返回应用列表</a>`);return}
+  const actions=`<a class="btn" href="#${appPath(slug)}">${admIcon('external-link')} 查看前台</a><button class="btn primary" data-act="saveapp" data-slug="${esc(slug)}">保存修改</button>`;
   adminShell('/admin/apps',`<a class="back" href="#/admin/apps">← 应用列表</a>
-    <div class="spread"><div><h1 style="margin-bottom:2px">${esc(a.app.name)}</h1><div class="lead" style="margin-bottom:0">/apps/${esc(slug)} · ${a.icons.length} 枚图标</div></div>
-      <a class="btn sm" href="#${appPath(slug)}" target="_self">${admIcon('external-link')} 查看前台页面</a></div>
-    <div class="divider"></div>
+    ${adminHead(esc(a.app.name),`/apps/${esc(slug)} · ${a.icons.length} 枚图标。保存后先留在本机，发布后访客才会看到。`,actions)}
     <div class="two-col">
-      <div class="panel"><h2>应用信息 <span class="tiny muted">保存后生效</span></h2>
-        <label class="field"><span>姓名</span><input class="input" id="ed-name" value="${esc(a.app.name)}"></label>
-        <label class="field"><span> slug（路径标识）</span><input class="input" id="ed-slug" value="${esc(a.app.slug)}" disabled></label>
-        <label class="field"><span>开发者</span><input class="input" id="ed-dev" value="${esc(a.app.developer?.name||'')}" placeholder="添加图标前必须先填写开发者"></label>
-        <label class="field"><span>App Store 链接</span><input class="input" id="ed-store" value="${esc(a.app.storeUrl||'')}"></label>
-        <label class="field"><span>开发者网站</span><input class="input" id="ed-web" placeholder="例如 example.com（可省略 https://）" value="${esc(a.app.website||'')}"></label>
-        <label class="field"><span>产品简介</span><textarea class="input" id="ed-summary" rows="3" placeholder="一两句话，留空则前台不显示">${escTpl(a.app.summary||'')}</textarea></label>
-        <label class="field"><span>收录日期 <span class="hint">同时更新主图标日期，前台详情页会同步显示</span></span><input class="input" type="date" id="ed-date" value="${esc(String(a.updatedAt||defaultIcon(a)?.date||'').slice(0,10))}"></label>
-        <label class="field"><span>类型 <span class="hint">保存后应用到该应用的全部图标；选项在「类型设置」中维护</span></span><select class="input" id="ed-type">${typeOptions(defaultIcon(a)?.platform||defaultTypeSlug())}</select></label>
-        <label class="field"><span>图标风格 <span class="hint">可多选，保存后应用到该应用的全部图标</span></span></label>${styleCheckboxes(iconStyles(defaultIcon(a)),'ed-styles')}
-        <label class="field"><span>所属分类 <span class="hint">可多选，保存后前台筛选同步生效</span></span></label><div class="chip-list" id="ed-cats">${categoryCheckboxes((a.app.categories||[]).map(c=>c.slug))}</div>
-        <div class="tiny muted" style="margin-top:6px">当前已选 ${(a.app.categories||[]).length} 项 · 分类仅在应用详情页修改</div>
-        <label class="sec-toggle" style="margin-top:10px"><input type="checkbox" id="ed-indie" ${a.app.indie?'checked':''}><span><b>独立开发者产品</b><div class="d">勾选后，该应用会出现在首页「独立开发者」分区；取消则移出。</div></span></label>
-        <button class="btn primary sm" style="margin-top:14px" data-act="saveapp" data-slug="${esc(slug)}">保存修改</button>
+      <div class="edit-col">
+        <div class="panel"><h2>基本信息</h2>
+          <label class="field"><span>应用名称</span><input class="input" id="ed-name" value="${esc(a.app.name)}"></label>
+          <label class="field"><span>路径标识</span><input class="input" id="ed-slug" value="${esc(a.app.slug)}" disabled></label>
+          <label class="field"><span>开发者</span><input class="input" id="ed-dev" value="${esc(a.app.developer?.name||'')}" placeholder="添加图标前必须先填写开发者"></label>
+          <label class="field"><span>收录日期 <span class="hint">同时更新主图标日期</span></span><input class="input" type="date" id="ed-date" value="${esc(String(a.updatedAt||defaultIcon(a)?.date||'').slice(0,10))}"></label>
+        </div>
+        <div class="panel"><h2>链接与产品简介</h2>
+          <label class="field"><span>App Store 链接</span><input class="input" id="ed-store" value="${esc(a.app.storeUrl||'')}"></label>
+          <label class="field"><span>开发者网站</span><input class="input" id="ed-web" placeholder="例如 example.com（可省略 https://）" value="${esc(a.app.website||'')}"></label>
+          <label class="field"><span>产品简介</span><textarea class="input" id="ed-summary" rows="4" placeholder="一两句话，留空则前台不显示">${escTpl(a.app.summary||'')}</textarea></label>
+        </div>
+        <div class="panel"><h2>分类 / 风格 / 类型 / 独立开发者</h2>
+          <label class="field"><span>类型 <span class="hint">保存后写到该应用的全部图标，发布后访客才看到</span></span><select class="input" id="ed-type">${typeOptions(defaultIcon(a)?.platform||defaultTypeSlug())}</select></label>
+          <label class="field"><span>图标风格 <span class="hint">可多选，同样会写到全部图标</span></span></label>${styleCheckboxes(iconStyles(defaultIcon(a)),'ed-styles')}
+          <label class="field"><span>所属分类 <span class="hint">可多选。发布后前台筛选才会更新</span></span></label><div class="chip-list" id="ed-cats">${categoryCheckboxes((a.app.categories||[]).map(c=>c.slug))}</div>
+          <div class="tiny" style="margin-top:6px">当前已选 ${(a.app.categories||[]).length} 项</div>
+          <label class="sec-toggle" style="margin-top:10px"><input type="checkbox" id="ed-indie" ${a.app.indie?'checked':''}><span><b>独立开发者产品</b><div class="d">勾选后，该应用会出现在首页「独立开发者」分区；取消则移出。列表里不再单独勾这一项。</div></span></label>
+        </div>
       </div>
-      <div class="panel"><h2>图标 <span class="tiny muted">${a.icons.filter(i=>!i.archivedAt).length} 个已启用</span></h2>
-        <div style="max-height:520px;overflow:auto;padding-right:4px">${a.icons.map(i=>iconEditHTML(a,i)).join('')}</div>
+      <div class="panel"><h2>图标 <span class="tiny">${a.icons.filter(i=>!i.archivedAt).length} 个已启用</span></h2>
+        <div style="max-height:720px;overflow:auto;padding-right:4px">${a.icons.map(i=>iconEditHTML(a,i)).join('')||'<div class="blank-note">还没有图标。</div>'}</div>
         <button class="btn sm" style="margin-top:10px" data-act="addicon" data-slug="${esc(slug)}">＋ 添加图标</button>
       </div>
     </div>
-    <div class="panel" style="margin-top:20px"><h2>相关图片 <span class="tiny muted">前台详情页「全部变体」下方展示 · 无图时整块不显示</span></h2>
-      <p class="small muted" style="margin-top:2px">展示设计师发布在网上的设计稿、过程图。支持任意宽高比：固定高度、按原图比例定宽、自动换行。上传图最长边压到 1000px，在线发布后会自动存为独立图片文件。</p>
-      <div class="row wrap" style="gap:8px;margin-top:12px;align-items:center">
-        <input class="input" type="file" id="ri-file" accept="image/*" multiple style="max-width:250px">
-        <input class="input" id="ri-url" placeholder="或填图片地址（https://… 或 related/…）" style="max-width:280px">
-        <button class="btn primary sm" data-act="riadd" data-slug="${esc(slug)}">＋ 添加</button>
+    <div class="panel" style="margin-top:4px"><h2>相关图片 <span class="tiny">前台详情页「全部变体」下方展示 · 无图时整块不显示</span></h2>
+      <p class="small">展示设计师发布在网上的设计稿、过程图。支持任意宽高比。上传图最长边压到 1000px，发布后会存成独立图片文件。</p>
+      <div class="ri-toolbar">
+        <div class="ri-toolbar-add">
+          <input class="input" type="file" id="ri-file" accept="image/*" multiple>
+          <input class="input ri-url" id="ri-url" placeholder="或填图片地址（https://… 或 related/…）">
+          <button class="btn primary sm" data-act="riadd" data-slug="${esc(slug)}">添加</button>
+        </div>
+        <div class="ri-toolbar-end">
+          <button class="btn sm danger" data-act="ridelselected" data-slug="${esc(slug)}">删除选中</button>
+          <button class="btn sm danger" data-act="ridelall" data-slug="${esc(slug)}">清空全部</button>
+        </div>
       </div>
-      <div class="row wrap" style="gap:8px;margin-top:10px;align-items:center">
-        <button class="btn sm danger" data-act="ridelselected" data-slug="${esc(slug)}">删除选中</button>
-        <button class="btn sm danger" data-act="ridelall" data-slug="${esc(slug)}">清空全部</button>
-        <span class="tiny muted">可勾选多张批量删除；删除先暂存本机，点「发布到线上」后访客才看到，发布前可用「放弃更改」恢复。</span>
-      </div>
+      <p class="tiny" style="margin:8px 0 0">删除先暂存本机。发布后访客才看不到这些图；发布前可用导航底部的「放弃更改」恢复。</p>
       <div class="ri-admin" id="ri-list">${relatedImagesAdminHTML(a,slug)}</div>
     </div>`);
 }
 function relatedImagesAdminHTML(a,slug){
   const imgs=relatedImagesOf(a);
-  if(!imgs.length)return '<div class="small muted" style="grid-column:1/-1;padding:10px 0">还没有相关图片，添加后前台详情页会自动出现「相关图片」模块。</div>';
+  if(!imgs.length)return '<div class="admin-empty" style="grid-column:1/-1"><b>还没有相关图片</b><p>添加后，前台详情页会在全部变体下方出现这一块。</p></div>';
   return imgs.map((x,i)=>`<div class="ri-item">
     <div class="ri-thumb-wrap"><img class="ri-thumb" src="${esc(asset(x.url))}" data-fb="${esc(placeholderFor(a.app.name))}" alt="相关图片 ${i+1}" onerror="imgRetry(this)" referrerpolicy="no-referrer">
       <label class="ri-check" title="勾选后可批量删除"><input type="checkbox" value="${esc(x.id||'')}"></label></div>
@@ -3885,28 +4007,25 @@ function moveRelatedImage(slug,id,dir){
   a.app.relatedImages=list;a.updatedAt=nowISO();save();viewAdminAppEdit(slug);
 }
 function iconEditHTML(a,i){
-  /* 第 59 轮：历史版本曾把两枚图标写向同一路径，后台明确提示需重新上传 */
   const dupShared=!!i.url&&a.icons.some(x=>x!==i&&String(x.url||'')===String(i.url||''));
-  const dsel=DB.designers.map(d=>`<option value="${esc(d.slug)}" ${i.designer?.slug===d.slug?'selected':''}>${esc(d.name)}</option>`).join('');
-  const mini='width:auto;padding:3px 6px;font-size:11px';
+  const kind={default:'默认',variant:'变体',historical:'历史版本'}[i.type]||i.type;
   return `<div class="icon-edit ${i.archivedAt?'archived':''}" data-icon="${esc(i.id)}">
-    <div style="position:relative;width:62px;flex-shrink:0">${imgTag(i.url,'',a.app.name)}<button class="btn sm" style="position:absolute;bottom:-4px;left:-4px;padding:1px 5px;font-size:10px" data-act="updateicon" data-slug="${esc(a.app.slug)}" data-icon="${esc(i.id)}">↻</button></div>
-    <div class="grow"><div class="row wrap" style="gap:6px;align-items:center">
-      <span class="tag" title="类型">${esc(typeName(i.platform))}</span><span class="tag" title="版本">${esc({default:'默认',variant:'变体',historical:'历史版本'}[i.type]||i.type)}</span>
-      ${i.variantName?`<span class="tag">${esc(i.variantName)}</span>`:''}
-      ${i.archivedAt?`<span class="status archived">已归档</span>`:''}
-      <input class="input" type="date" style="${mini};width:140px" title="直接修改该图标的日期" data-act="icondate" data-slug="${esc(a.app.slug)}" data-icon="${esc(i.id)}" value="${esc((i.date||'').slice(0,10))}"></div>
-      <div class="row" style="margin-top:6px;gap:6px">${(i.palette||[]).slice(0,6).map(c=>`<i title="${esc(c)}" style="width:14px;height:14px;border-radius:4px;background:${esc(c)};border:1px solid #e5e5e5"></i>`).join('')}</div>
-      <div class="tiny muted" style="margin-top:5px">${esc(i.designer?.name||'设计师：未署名')} · 风格：<button class="link-btn" data-act="iconstyles" data-slug="${esc(a.app.slug)}" data-icon="${esc(i.id)}" title="点击多选风格">${esc(styleLabel(i))} ${admIcon('pencil','sm')}</button></div>
-      <div class="tiny muted" style="margin-top:3px">更新于 ${esc(fmtUpd(i.updatedAt||a.updatedAt))}</div>
-      <div class="row wrap" style="margin-top:7px;gap:6px">
-        <select class="input" style="${mini}" data-act="icondesigner" data-slug="${esc(a.app.slug)}" data-icon="${esc(i.id)}" title="设计师"><option value="">无</option>${dsel}</select>
-        <select class="input" style="${mini}" data-act="icontype" data-slug="${esc(a.app.slug)}" data-icon="${esc(i.id)}" title="类型">${typeOptions(i.platform||defaultTypeSlug())}</select>
-        <button class="btn sm" data-act="iconstyle" data-slug="${esc(a.app.slug)}" data-icon="${esc(i.id)}" title="多选图标风格">设置风格</button>
-        <button class="btn sm" data-act="archiveicon" data-slug="${esc(a.app.slug)}" data-icon="${esc(i.id)}">${i.archivedAt?'恢复':'归档'}</button>
-        <button class="btn sm" data-act="iconupdate" data-slug="${esc(a.app.slug)}" data-icon="${esc(i.id)}">编辑</button>
+    <div class="icon-edit-preview">${imgTag(i.url,'',a.app.name)}</div>
+    <div class="icon-edit-body">
+      <div class="icon-edit-tags">
+        <span class="tag" title="类型">${esc(typeName(i.platform))}</span>
+        <span class="tag" title="版本">${esc(kind)}</span>
+        ${i.variantName?`<span class="tag">${esc(i.variantName)}</span>`:''}
+        ${i.archivedAt?'<span class="status archived">已归档</span>':''}
       </div>
-      ${dupShared?`<div class="tiny" style="margin-top:7px;color:#b3261e;background:#fdecec;border:1px solid #f0c4c4;border-radius:6px;padding:5px 8px;line-height:1.5">${admIcon('triangle-alert','sm')} 与同应用另一枚图标共用同一图片文件（第 59 轮前的旧版本会覆盖第二张图）。点左下角 ${admIcon('rotate-cw','sm')} 重新上传这枚图标，即可生成独立图片。</div>`:''}
+      <div class="icon-edit-meta">${esc(i.designer?.name||'未署名设计师')} · ${esc(styleLabel(i))} · ${esc((i.date||'').slice(0,10)||'未填日期')}</div>
+      <div class="icon-edit-pal">${(i.palette||[]).slice(0,6).map(c=>`<i class="icon-swatch" title="${esc(c)}" style="background:${esc(c)}"></i>`).join('')}</div>
+      <div class="icon-edit-actions">
+        <button class="btn sm" data-act="updateicon" data-slug="${esc(a.app.slug)}" data-icon="${esc(i.id)}">换图</button>
+        <button class="btn sm" data-act="iconupdate" data-slug="${esc(a.app.slug)}" data-icon="${esc(i.id)}">编辑</button>
+        <button class="btn sm" data-act="archiveicon" data-slug="${esc(a.app.slug)}" data-icon="${esc(i.id)}">${i.archivedAt?'恢复':'归档'}</button>
+      </div>
+      ${dupShared?`<div class="icon-warn">${admIcon('triangle-alert','sm')} 与同应用另一枚图标共用同一图片文件。点「换图」重新上传，即可生成独立图片。</div>`:''}
     </div></div>`;
 }
 function setIconStyle(slug,id,v){
@@ -4009,6 +4128,7 @@ function iconUpdate(slug,iconId){
     <div class="form-row"><label class="field"><span>日期</span><input class="input" type="date" id="iu-date" value="${(i.date||'').slice(0,10)}"></label>
     <label class="field"><span>版本</span><select class="input" id="iu-type"><option value="default" ${i.type==='default'?'selected':''}>默认</option><option value="variant" ${i.type==='variant'?'selected':''}>变体</option><option value="historical" ${i.type==='historical'?'selected':''}>历史版本</option></select></label></div>
     <label class="field"><span>类型</span><select class="input" id="iu-platform">${typeOptions(i.platform||defaultTypeSlug())}</select></label>
+    <label class="field"><span>设计师</span><select class="input" id="iu-designer"><option value="">无</option>${DB.designers.map(d=>`<option value="${esc(d.slug)}" ${i.designer?.slug===d.slug?'selected':''}>${esc(d.name)}</option>`).join('')}</select></label>
     <label class="field"><span>图标风格 <span class="hint">可多选</span></span></label>${styleCheckboxes(iconStyles(i),'iu-styles')}
     <div class="foot"><button class="btn" data-act="closemodal">${esc(t('cancel'))}</button><button class="btn primary" data-act="saveiconupdate" data-slug="${esc(slug)}" data-icon="${esc(iconId)}">保存</button></div></div>`);
 }
@@ -4017,6 +4137,9 @@ function saveIconUpdate(slug,id){
   const v=$('#iu-variant').value.trim(),type=$('#iu-type').value;
   if(type==='variant'&&!v){toast('请填写变体名称');return}
   i.variantName=v||null;i.type=type;i.date=$('#iu-date').value||'';i.platform=$('#iu-platform').value;
+  const dslug=$('#iu-designer')?.value||'';
+  const dsg=DB.designers.find(x=>x.slug===dslug);
+  i.designer=dsg?{id:dsg.id,slug:dsg.slug,name:dsg.name,avatarUrl:dsg.avatarUrl,twitter:dsg.twitter,website:dsg.website}:null;
   setIconStyles(i,checkedValues('iu-styles'));
   markIconUpdated(a,i);log('更新 '+a.app.name+' 的图标信息');save();closeModal();toast('已保存');viewAdminAppEdit(slug);
 }
@@ -4038,9 +4161,9 @@ function suggestionsSectionHTML(){
   const all=DB.suggestions,open=all.filter(s=>s.status==='pending');
   const list=ADMIN.suggTab==='open'?open:all;
   const acc=all.filter(s=>s.status==='accepted').length,dis=all.filter(s=>s.status==='dismissed').length;
-  return `<div class="panel"><h2>设计师推荐 <span class="tiny muted">${acc} 条已通过 · ${dis} 条已忽略 · ${open.length} 条待审核</span></h2>
+  return `<div class="panel" id="designer-suggestions"><h2>设计师推荐 <span class="tiny muted">${acc} 条已通过 · ${dis} 条已忽略 · ${open.length} 条待审核</span></h2>
     <div class="seg" style="margin-bottom:12px"><button class="${ADMIN.suggTab==='open'?'on':''}" data-act="suggtab" data-v="open">待审核 · ${open.length}</button><button class="${ADMIN.suggTab==='all'?'on':''}" data-act="suggtab" data-v="all">全部</button></div>
-    ${list.length?`<table class="sugg-table"><thead><tr><th></th><th>应用</th><th>推荐人</th><th>身份</th><th>备注</th><th>状态</th><th></th></tr></thead><tbody>
+    ${list.length?`<div class="table-scroll"><table class="sugg-table"><thead><tr><th></th><th>应用</th><th>推荐人</th><th>身份</th><th>备注</th><th>状态</th><th></th></tr></thead><tbody>
       ${list.map(s=>`<tr><td>${imgTag(s.iconUrl,'thumb',s.appName)}</td>
         <td><a href="#${appPath(s.appSlug)}" style="font-weight:600">${esc(s.appName)}</a></td>
         <td>${esc(s.name)}${s.twitter?`<div class="tiny muted">@${esc(s.twitter)}</div>`:''}</td>
@@ -4048,7 +4171,7 @@ function suggestionsSectionHTML(){
         <td><span class="status ${esc(s.status)}">${SZ[s.status]||s.status}</span></td>
         <td><div class="row" style="gap:4px"><a class="btn sm" href="#${appPath(s.appSlug)}">查看应用</a>
           ${s.status==='pending'?`<button class="btn sm primary" data-act="acceptsuggest" data-id="${esc(s.id)}">通过</button><button class="btn sm" data-act="dismisssuggest" data-id="${esc(s.id)}">忽略</button>`:''}</div></td></tr>`).join('')}
-      </tbody></table>`:`<div style="padding:28px;text-align:center" class="small muted">${ADMIN.suggTab==='open'?'暂无待审核的推荐。':'暂无设计师推荐。'}</div>`}</div>`;
+      </tbody></table></div>`:`<div class="admin-empty"><b>${ADMIN.suggTab==='open'?'暂无待审核的推荐':'暂无设计师推荐'}</b><p>前台详情页提交的设计师推荐会出现在这里。</p></div>`}</div>`;
 }
 function viewAdminSuggestions(){viewAdminDesigners()}
 function acceptSuggestion(id){
@@ -4111,8 +4234,7 @@ async function fillMissingPalettes(){
 /* ---------- admin: site content & settings ---------- */
 function viewAdminAbout(){
   const doc=aboutDoc();
-  adminShell('/admin/about',`<h1>关于页面</h1>
-    <div class="lead">在一个编辑器里写完整篇「关于」文案。系统会自动识别标题、正文、列表与换行，保存后前台立即生效。</div>
+  adminShell('/admin/about',`${adminHead('关于页面','在一个编辑器里写完整篇「关于」文案。系统会识别标题、正文、列表与换行。保存后先写入本机草稿，发布后访客才会看到。','<button class="btn primary" data-act="saveabout">保存修改</button>')}
     <div class="panel"><h2>文档编辑器 <span class="tiny muted" id="about-stat"></span></h2>
       <div class="about-toolbar">
         <button class="btn sm" data-md="h1">H1 大标题</button>
@@ -4129,7 +4251,6 @@ function viewAdminAbout(){
           <div id="about-preview" class="about-preview page about-doc"></div></div>
       </div>
       <div class="row wrap" style="gap:10px;margin-top:14px">
-        <button class="btn primary" data-act="saveabout">保存修改</button>
         <button class="btn" data-act="resetabout">恢复默认文案</button>
         <a class="btn ghost" href="#/about" target="_self">${admIcon('external-link')} 预览关于页面</a>
         <button class="btn ghost" data-act="exportaboutdoc">↓ 导出文档 .md</button>
@@ -4156,48 +4277,56 @@ function viewAdminAbout(){
   }));
   upd();
 }
+function offlineMasterHTML(){
+  const body=`<div class="panel"><h2>导出离线站点</h2>
+      <p class="small">「导出站点包」和「单文件页面」来自离线母版，只下载到这台电脑，不会写回 GitHub，也不会改线上登录密码。线上内容请用导航底部的「发布到线上」。</p>
+      <label class="row" style="gap:8px;margin:2px 0 12px;font-size:13.5px;color:#3c3c3a;cursor:pointer"><input type="checkbox" id="deploy-readonly" checked style="width:16px;height:16px;accent-color:var(--fg)"> 只读发布（推荐）：导出的页面不开放后台</label>
+      <div class="row wrap" style="gap:10px"><button class="btn" data-act="exportsite">导出站点包（大批量）</button><button class="btn" data-act="exporthtml">导出单文件页面</button></div>
+    </div>
+    <div class="panel"><h2>修改本机密码</h2>
+      <p class="small">只修改离线母版本机浏览器里的密码（localStorage）。不会修改 Cloudflare 环境变量 ADMIN_PASSWORD。线上登录仍使用环境变量里的管理员密码。</p>
+      <label class="field"><span>当前密码</span><input class="input" type="password" id="pw-old" autocomplete="current-password"></label>
+      <div class="form-row">
+        <label class="field"><span>新密码 <span class="hint">至少 6 位</span></span><input class="input" type="password" id="pw-new" autocomplete="new-password"></label>
+        <label class="field"><span>确认新密码</span><input class="input" type="password" id="pw-confirm" autocomplete="new-password"></label>
+      </div>
+      <div class="row wrap" style="gap:10px"><button class="btn" data-act="changepass">保存新密码</button><button class="btn" data-act="resetpass">恢复默认密码</button></div>
+    </div>`;
+  if(CLOUD.available){
+    return `<details class="offline-fold"><summary><b>离线母版功能</b><span>修改本机密码、导出单文件站点包。和 Cloudflare 登录密码不是同一套，默认先收起来。</span></summary><div class="offline-body">${body}</div></details>`;
+  }
+  return body;
+}
 function viewAdminSettings(){
   const logo=esc(brandLogo());
   const iconsAll=DB.apps.reduce((n,a)=>n.concat(a.icons),[]);
   const withPal=iconsAll.filter(i=>i.palette&&i.palette.length).length;
   const missingPal=iconsAll.length-withPal;
-  const hdHave=iconsAll.filter(i=>i.hdUrl).length,hdMiss=iconsAll.length-hdHave;
-  adminShell('/admin/settings',`<h1>系统设置</h1><div class="lead">品牌、密码设置与数据迁移。</div>
-    <div class="two-col">
-      <div class="panel"><h2>数据管理 <span class="tiny muted">部署相关</span></h2>
-        <label class="row" style="gap:8px;margin:2px 0 12px;font-size:13px;color:#555;cursor:pointer"><input type="checkbox" id="deploy-readonly" checked style="width:16px;height:16px;accent-color:var(--fg)"> 只读发布（推荐）：导出的页面不开放后台，避免公开站点被他人登录管理</label>
-        <div class="row wrap" style="gap:10px"><button class="btn primary" data-act="exportsite">↓ 导出站点包（大批量）</button><button class="btn" data-act="exporthtml">↓ 单文件页面</button><button class="btn" data-act="exportjson">导出 JSON</button><button class="btn" data-act="importjson">导入 JSON</button><button class="btn danger" data-act="resetdata">恢复原始</button></div>
-        <div class="divider"></div><div class="tiny muted">应用 ${DB.apps.length} · 图标 ${allIconCount()} · 设计师 ${DB.designers.length} · 推荐 ${DB.suggestions.length}</div></div>
+  adminShell('/admin/settings',`${adminHead('系统设置','网站 Logo 和配色会写进本机草稿，发布后访客才看到。修改密码和导出单文件站点包是离线母版能力。')}
+    <div class="panel"><h2>数据备份</h2>
+      <p class="small">导入、导出 JSON 和「恢复原始」只作用于本机草稿。访客要等发布后才会看到变化。</p>
+      <div class="row wrap" style="gap:10px"><button class="btn" data-act="exportjson">导出 JSON</button><button class="btn" data-act="importjson">导入 JSON</button><button class="btn danger" data-act="resetdata">恢复原始</button></div>
+      <div class="divider"></div><div class="tiny">应用 ${DB.apps.length} · 图标 ${allIconCount()} · 设计师 ${DB.designers.length} · 推荐 ${DB.suggestions.length}</div>
     </div>
     <div class="two-col">
       <div class="panel"><h2>网站 Logo</h2>
-        <p class="small muted">上传后将替换左上角品牌图。图片以固定高度、宽度自适应显示，建议使用透明背景的横向 PNG / SVG。</p>
+        <p class="small">上传后替换前台左上角品牌图。建议使用透明背景的横向 PNG / SVG。发布后访客才会看到。</p>
         <div class="logo-preview"><img src="${logo}" alt="当前 Logo 预览"></div>
         <label class="field" style="margin-top:14px"><span>选择图片</span><input class="input" type="file" id="st-logo" accept="image/*"></label>
         <div class="row wrap" style="gap:10px"><button class="btn primary" data-act="uploadlogo">上传并应用</button><button class="btn" data-act="resetlogo">恢复默认</button></div>
       </div>
-      <div class="panel"><h2>修改密码</h2>
-        <p class="small muted">密码保存在本机浏览器，修改后立即生效，下次登录需使用新密码。</p>
-        <label class="field"><span>当前密码</span><input class="input" type="password" id="pw-old" autocomplete="current-password"></label>
-        <div class="form-row">
-          <label class="field"><span>新密码 <span class="hint">至少 6 位</span></span><input class="input" type="password" id="pw-new" autocomplete="new-password"></label>
-          <label class="field"><span>确认新密码</span><input class="input" type="password" id="pw-confirm" autocomplete="new-password"></label>
+      <div class="panel"><h2>配色数据 <span class="tiny">自动提取</span></h2>
+        <p class="small">后台上传的新图标会自动提取最多 8 个主色。个别原始图标没有配色时，可以在这里补齐。补齐结果先留在本机。</p>
+        <div class="kpis" style="grid-template-columns:repeat(3,1fr)">
+          <div class="kpi"><span class="k">图标总数</span><b>${iconsAll.length}</b></div>
+          <div class="kpi"><span class="k">已有配色</span><b>${withPal}</b></div>
+          <div class="kpi"><span class="k">缺失配色</span><b>${missingPal}</b></div>
         </div>
-        <div class="row wrap" style="gap:10px"><button class="btn primary" data-act="changepass">保存新密码</button><button class="btn" data-act="resetpass">恢复默认密码</button></div>
+        <button class="btn primary" data-act="fillpalettes" ${missingPal?'':'disabled'}>一键补齐缺失配色</button>
       </div>
     </div>
-    <div class="panel"><h2>配色数据 <span class="tiny muted">自动提取</span></h2>
-      <p class="small muted">配色来自原站快照的 palette 字段；在后台上传的新图标会由 canvas 色彩量化算法自动提取最多 8 个主色。个别原始图标没有配色，可一键补齐。</p>
-      <div class="kpis" style="grid-template-columns:repeat(3,1fr)">
-        <div class="kpi"><span class="k">图标总数</span><b>${iconsAll.length}</b></div>
-        <div class="kpi"><span class="k">已有配色</span><b>${withPal}</b></div>
-        <div class="kpi"><span class="k">缺失配色</span><b>${missingPal}</b></div>
-      </div>
-      <button class="btn primary" data-act="fillpalettes" ${missingPal?'':'disabled'}>一键补齐缺失配色</button>
-      <span class="tiny muted" style="margin-left:10px">补齐后详情页配色与按颜色筛选会同步生效</span>
-    </div>`);
+    ${offlineMasterHTML()}`);
 }
-/* ---------- admin: security ---------- */
 const SEC_ITEMS=[
   ['contextMenu','禁用右键菜单','阻止通过右键查看图片、页面菜单与元素信息'],
   ['devKeys','屏蔽开发者快捷键','拦截 F12、Ctrl+Shift+I/J/C、Ctrl+U、Ctrl+S、Cmd+Opt+I'],
@@ -4210,11 +4339,11 @@ const SEC_ITEMS=[
 function viewAdminSecurity(){
   const S=DB.security||{},g=guard(),secs=lockLeft();
   const toggles=SEC_ITEMS.map(([k,label,desc])=>`<label class="sec-toggle"><input type="checkbox" data-sec="${k}" ${S[k]?'checked':''}><span><b>${esc(label)}</b><div class="d">${esc(desc)}</div></span></label>`).join('');
-  adminShell('/admin/security',`<h1>安全防护</h1><div class="lead">内容保护、管理员登录防护与站点数据封装状态。</div>
+  adminShell('/admin/security',`${adminHead('安全防护','内容保护与登录防护。开关先在本机生效，发布后才对所有访客生效。','<button class="btn primary" data-act="savesecurity">保存策略</button>')}
     <div class="two-col">
       <div class="panel"><h2>反逆向策略 <span class="tiny muted">保存后本机立即生效</span></h2>
         ${toggles}
-        <div class="row wrap" style="gap:10px;margin-top:16px"><button class="btn primary" data-act="savesecurity">保存策略</button><button class="btn" data-act="resetsecurity">恢复默认</button></div>
+        <div class="row wrap" style="gap:10px;margin-top:16px"><button class="btn" data-act="resetsecurity">恢复默认</button></div>
         <p class="tiny muted" style="margin-top:12px">改动先暂存在本机，点侧栏「发布到线上」后才会写入公开清单，对所有访客生效；不发布则刷新后会被线上版本覆盖。</p>
       </div>
       <div class="panel"><h2>管理员登录保护</h2>
@@ -4237,53 +4366,53 @@ function viewAdminCategories(){
   const rows=cats.map(c=>`<tr>
     <td><input type="checkbox" data-cat-visible="${esc(c.slug)}" ${c.visible!==false?'checked':''}></td>
     <td><input class="input" data-cat-name="${esc(c.slug)}" value="${esc(c.zh||catName(c))}"></td>
-    <td class="tiny muted mono">${esc(c.slug)}</td>
-    <td class="tiny muted" style="font-variant-numeric:tabular-nums">${categoryCount(c.slug)}</td>
+    <td class="tiny mono">${esc(c.slug)}</td>
+    <td class="tiny" style="font-variant-numeric:tabular-nums">${categoryCount(c.slug)}</td>
     <td><input class="input" type="number" min="0" placeholder="自动" data-cat-count="${esc(c.slug)}" value="${esc(c.count||0)}"></td>
     <td><div class="row" style="gap:4px"><button class="btn sm" data-act="catup" data-v="${esc(c.slug)}">${admIcon('a-arrow-up','sm')}</button><button class="btn sm" data-act="catdown" data-v="${esc(c.slug)}">${admIcon('a-arrow-down','sm')}</button><button class="btn sm danger" data-act="delcat" data-v="${esc(c.slug)}" title="删除分类">×</button></div></td>
   </tr>`).join('');
-  adminShell('/admin/categories',`<h1>分类管理</h1><div class="lead">设置首页「分类」二级筛选项的名称、显示数量、启用状态与排序；数量默认自动统计，保存后前台即时生效。</div>
+  const actions=`<button class="btn" data-act="resetcats">恢复默认</button><button class="btn primary" data-act="savecatsettings">保存全部设置</button>`;
+  adminShell('/admin/categories',`${adminHead('分类管理','设置首页「分类」筛选项的名称、显示数量、启用和排序。保存后写入本机草稿，发布后访客才会看到。',actions)}
     <div class="panel"><h2>新增分类</h2>
-      <p class="small muted">除了预置的 21 个可编辑分类，也可以新增自己的分类；删除分类不会删除已上传的图标。</p>
+      <p class="small">除了预置分类，也可以新增自己的分类；删除分类不会删除已上传的图标。</p>
       <div class="row wrap" style="gap:10px"><input class="input" id="nc-name" placeholder="分类名称" style="max-width:220px"><input class="input" id="nc-count" type="number" min="0" placeholder="自动" title="留空按实际图标数自动统计" style="max-width:120px"><button class="btn primary" data-act="addcat">＋ 新增分类</button></div>
     </div>
     <div class="panel"><h2>筛选项展示数量</h2>
-      <p class="small muted">设为 0 表示展示全部选项；其余数值只展示排序靠前的 N 项，其余收进「＋ 更多」。作用于分类、风格与设计师；配色已固定为 ${COLOR_GROUPS.length} 个基础色系，始终少于 20 项，不受此设置影响。</p>
-      <div class="row wrap" style="gap:10px"><input class="input" type="number" min="0" max="50" id="cat-limit" style="max-width:150px" value="${lim}"><button class="btn primary" data-act="savecatsettings">保存全部设置</button><button class="btn" data-act="resetcats">恢复默认</button></div>
+      <p class="small">设为 0 表示展示全部选项；其余数值只展示排序靠前的 N 项，其余收进「＋ 更多」。作用于分类、风格与设计师；配色已固定为 ${COLOR_GROUPS.length} 个基础色系，不受此设置影响。</p>
+      <input class="input" type="number" min="0" max="50" id="cat-limit" style="max-width:150px" value="${lim}">
+      <p class="tiny save-note">改完数量后，和表格里的名称、启用、显示数量一起，点页头「保存全部设置」。</p>
     </div>
-    <p class="small muted" style="margin:0 0 10px">「实际图标」按当前馆藏实时自动统计；「显示数量」留空或填 0 表示使用实际数量，填写正数则手动覆盖前台徽标数字。</p>
-    <div class="panel" style="padding:0"><table class="cat-table"><thead><tr><th>启用</th><th>名称</th><th>路径标识</th><th>实际图标</th><th>显示数量（选填）</th><th>排序</th></tr></thead><tbody>${rows}</tbody></table></div>`);
+    <p class="small save-note">「实际图标」按当前馆藏实时统计；「显示数量」留空或填 0 表示使用实际数量，填写正数则手动覆盖前台徽标数字。访客要等发布后才看得到。</p>
+    <div class="panel table-scroll"><table class="cat-table"><thead><tr><th>启用</th><th>名称</th><th>路径标识</th><th>实际图标</th><th>显示数量</th><th>排序</th></tr></thead><tbody>${rows}</tbody></table></div>`);
 }
-/* ---------- admin: icon styles ---------- */
 function viewAdminStyles(){
   const styles=ensureStyles().slice().sort((a,b)=>(a.order||0)-(b.order||0));
   const none=noStyleCount();
   const rows=styles.map(s=>`<tr>
     <td><input type="checkbox" data-st-visible="${esc(s.slug)}" ${s.visible!==false?'checked':''}></td>
     <td><input class="input" data-st-name="${esc(s.slug)}" value="${esc(s.zh||s.name)}"></td>
-    <td class="tiny muted mono">${esc(s.slug)}</td>
-    <td class="tiny muted" style="font-variant-numeric:tabular-nums">${styleCount(s.slug)}</td>
+    <td class="tiny mono">${esc(s.slug)}</td>
+    <td class="tiny" style="font-variant-numeric:tabular-nums">${styleCount(s.slug)}</td>
     <td><input class="input" type="number" min="0" placeholder="自动" data-st-count="${esc(s.slug)}" value="${esc(s.count||0)}"></td>
     <td><div class="row" style="gap:4px"><button class="btn sm" data-act="styleup" data-v="${esc(s.slug)}">${admIcon('a-arrow-up','sm')}</button><button class="btn sm" data-act="styledown" data-v="${esc(s.slug)}">${admIcon('a-arrow-down','sm')}</button><button class="btn sm danger" data-act="delstyle" data-v="${esc(s.slug)}" title="删除风格">×</button></div></td>
   </tr>`).join('');
-  adminShell('/admin/styles',`<h1>风格管理</h1><div class="lead">设置首页「风格」二级筛选项、图标风格标注与批量指派；保存后前台即时生效。当前共 ${styles.length} 种风格。</div>
+  const actions=`<button class="btn" data-act="resetstyles">恢复默认风格</button><button class="btn primary" data-act="savestylesettings">保存全部设置</button>`;
+  adminShell('/admin/styles',`${adminHead('风格管理',`设置首页「风格」筛选项，并维护图标风格。当前共 ${styles.length} 种。保存后写入本机草稿，发布后访客才会看到。`,actions)}
     <div class="panel"><h2>新增风格</h2>
-      <p class="small muted">可以新增自己的风格分类；删除风格不会删除图标，只会把这些图标变成「未设置风格」。</p>
+      <p class="small">可以新增自己的风格；删除风格不会删除图标，只会把这些图标变成「未设置风格」。</p>
       <div class="row wrap" style="gap:10px"><input class="input" id="ns-name" placeholder="风格名称，例如：新拟态" style="max-width:220px"><input class="input" id="ns-count" type="number" min="0" placeholder="自动" title="留空按实际图标数自动统计" style="max-width:120px"><button class="btn primary" data-act="addstyle">＋ 新增风格</button></div>
     </div>
-    <div class="panel"><h2>批量指派风格 <span class="tiny muted">当前 ${none} 枚图标未设置</span></h2>
-      <p class="small muted">按应用名称关键字批量设置，关键字留空表示处理全部应用。可一次勾选多个风格；也可以在单个应用的编辑页里逐枚设置。不勾选任何风格即批量清除标注。</p>
+    <div class="panel"><h2>批量指派风格 <span class="tiny">当前 ${none} 枚图标未设置</span></h2>
+      <p class="small">按应用名称关键字批量设置，关键字留空表示处理全部应用。不勾选任何风格即批量清除标注。这一步会立刻写入本机草稿，不用再点「保存全部设置」。</p>
       <div class="row wrap" style="gap:10px;align-items:center">
         <input class="input" id="bs-q" placeholder="应用名称关键字（留空＝全部）" style="max-width:240px">
-        <label class="row" style="gap:6px;font-size:13px;white-space:nowrap"><input type="checkbox" id="bs-none-only" checked> 仅处理未标注的图标</label>
+        <label class="row" style="gap:6px;font-size:13.5px;white-space:nowrap"><input type="checkbox" id="bs-none-only" checked> 仅处理未标注的图标</label>
         <button class="btn primary" data-act="batchstyle">批量设置</button>
       </div>
       <div style="margin-top:10px">${styleCheckboxes([],'bs-styles')}</div>
-      <div class="tiny muted" style="margin-top:6px">勾选一个或多个风格；一个都不勾表示清除这些图标的全部风格。</div>
     </div>
-    <p class="small muted" style="margin:0 0 10px">「实际图标」按当前馆藏实时统计；「显示数量」留空或填 0 使用实际数量，填正数则手动覆盖前台徽标数字。</p>
-    <div class="panel" style="padding:0"><table class="cat-table"><thead><tr><th>启用</th><th>名称</th><th>路径标识</th><th>实际图标</th><th>显示数量（选填）</th><th>排序</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <div class="row wrap" style="gap:10px;margin-top:14px"><button class="btn primary" data-act="savestylesettings">保存全部设置</button><button class="btn" data-act="resetstyles">恢复默认风格</button></div>`);
+    <p class="small save-note">表格里的名称、启用和显示数量，点页头「保存全部设置」后写入本机草稿。</p>
+    <div class="panel table-scroll"><table class="cat-table"><thead><tr><th>启用</th><th>名称</th><th>路径标识</th><th>实际图标</th><th>显示数量</th><th>排序</th></tr></thead><tbody>${rows}</tbody></table></div>`);
 }
 function viewAdminTypes(){
   const types=ensureTypes().slice().sort((a,b)=>(a.order||0)-(b.order||0));
@@ -4291,47 +4420,51 @@ function viewAdminTypes(){
   const rows=types.map(t=>`<tr>
     <td><input type="checkbox" data-ty-visible="${esc(t.slug)}" ${t.visible!==false?'checked':''}></td>
     <td><input class="input" data-ty-name="${esc(t.slug)}" value="${esc(t.zh||t.name)}"></td>
-    <td class="tiny muted mono">${esc(t.slug)}</td>
-    <td class="tiny muted" style="font-variant-numeric:tabular-nums">${typeCount(t.slug)}</td>
+    <td class="tiny mono">${esc(t.slug)}</td>
+    <td class="tiny" style="font-variant-numeric:tabular-nums">${typeCount(t.slug)}</td>
     <td><div class="row" style="gap:4px"><button class="btn sm" data-act="typeup" data-v="${esc(t.slug)}">${admIcon('a-arrow-up','sm')}</button><button class="btn sm" data-act="typedown" data-v="${esc(t.slug)}">${admIcon('a-arrow-down','sm')}</button><button class="btn sm danger" data-act="deltype" data-v="${esc(t.slug)}" title="删除类型">×</button></div></td>
   </tr>`).join('');
-  adminShell('/admin/types',`<h1>类型设置</h1><div class="lead">维护图标的「类型」下拉选项（如 iOS / macOS / Android / Web），并统一作用于新建应用、快速上传、添加图标、应用编辑页与前台详情页。当前共 ${types.length} 种类型。</div>
+  const actions=`<button class="btn" data-act="resettypes">恢复默认类型</button><button class="btn primary" data-act="savetypesettings">保存全部设置</button>`;
+  adminShell('/admin/types',`${adminHead('类型设置',`维护图标的类型（如 iOS / macOS / Android / Web），用于新建、上传和应用编辑。当前共 ${types.length} 种。保存后写入本机草稿，发布后访客才会看到。`,actions)}
     <div class="panel"><h2>新增类型</h2>
-      <p class="small muted">类型值写在图标数据里，新增后即可在所有「类型」下拉中选择；停用只在下拉里隐藏，不会改动已有图标。删除类型会把使用它的图标改回第一个启用的类型。</p>
+      <p class="small">新增后即可在所有「类型」下拉中选择；停用只在下拉里隐藏，不会改动已有图标。删除类型会把使用它的图标改回第一个启用的类型。</p>
       <div class="row wrap" style="gap:10px"><input class="input" id="nt-name" placeholder="类型名称，例如：iPadOS" style="max-width:240px"><button class="btn primary" data-act="addtype">＋ 新增类型</button></div>
     </div>
-    <div class="panel"><h2>批量指派类型 <span class="tiny muted">当前 ${none} 枚图标使用了未登记的类型</span></h2>
-      <p class="small muted">按应用名称关键字批量设置该应用全部图标的类型，关键字留空表示处理全部应用；也可以在单个应用的编辑页里逐枚修改。</p>
+    <div class="panel"><h2>批量指派类型 <span class="tiny">当前 ${none} 枚图标使用了未登记的类型</span></h2>
+      <p class="small">按应用名称关键字批量设置该应用全部图标的类型。这一步会立刻写入本机草稿。</p>
       <div class="row wrap" style="gap:10px;align-items:center">
         <input class="input" id="bt-q" placeholder="应用名称关键字（留空＝全部）" style="max-width:240px">
         <select class="input" id="bt-type" style="max-width:190px">${typeOptions(defaultTypeSlug())}</select>
         <button class="btn primary" data-act="batchtype">批量设置</button>
       </div>
     </div>
-    <div class="panel" style="padding:0"><table class="cat-table"><thead><tr><th>启用</th><th>名称</th><th>路径标识</th><th>实际图标</th><th>排序</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <div class="row wrap" style="gap:10px;margin-top:14px"><button class="btn primary" data-act="savetypesettings">保存全部设置</button><button class="btn" data-act="resettypes">恢复默认类型</button></div>`);
+    <p class="small save-note">表格里的名称和启用状态，点页头「保存全部设置」后写入本机草稿。</p>
+    <div class="panel table-scroll"><table class="ty-table"><thead><tr><th>启用</th><th>名称</th><th>路径标识</th><th>实际图标</th><th>排序</th></tr></thead><tbody>${rows}</tbody></table></div>`);
 }
 function viewAdminDesigners(){
+  const pending=(DB.suggestions||[]).filter(s=>s.status==='pending').length;
   const rows=DB.designers.map(d=>{
     const used=designerCount(d.slug);
     return `<tr>
-      <td>${d.avatarUrl?imgTag(d.avatarUrl,'thumb',d.name,true):'<span class="muted">—</span>'}</td>
+      <td>${d.avatarUrl?imgTag(d.avatarUrl,'thumb',d.name,true):'<span class="tiny">—</span>'}</td>
       <td><input class="input" data-ds-name="${esc(d.slug)}" value="${esc(d.name)}"></td>
       <td><input class="input" data-ds-social="${esc(d.slug)}" value="${esc(d.twitter||'')}"></td>
       <td><input class="input" data-ds-site="${esc(d.slug)}" placeholder="域名或完整网址" value="${esc(d.website||'')}"></td>
-      <td class="tiny muted">${used} 枚图标</td>
+      <td class="tiny">${used} 枚图标</td>
       <td><div class="row" style="gap:4px"><button class="btn sm" data-act="savedesigner" data-v="${esc(d.slug)}">保存</button><button class="btn sm danger" data-act="deletedesigner" data-v="${esc(d.slug)}">删除</button></div></td>
     </tr>`;
   }).join('');
-  adminShell('/admin/designers',`<h1>设计师管理</h1><div class="lead">共 ${DB.designers.length} 位设计师 · 可直接编辑资料；删除时会同步清除相关图标的署名。</div>
+  adminShell('/admin/designers',`${adminHead('设计师管理',`共 ${DB.designers.length} 位。只在这一页新建，避免和总览各写一套字段。保存后先留在本机。`,`<button class="btn" data-act="jumpsugg">设计师推荐${pending?' · '+pending:''}</button>`)}
+    ${suggestionsSectionHTML()}
     <div class="panel"><h2>新增设计师</h2>
       <div class="form-row"><label class="field"><span>姓名</span><input class="input" id="nd-name" placeholder="设计师姓名"></label>
-        <label class="field"><span>社交平台ID</span><input class="input" id="nd-social" placeholder="例如：小红书1105611935"></label></div>
-      <button class="btn primary" data-act="adddesigner">新增设计师</button></div>
-    <div class="panel" style="padding:0"><table class="ds-table"><thead><tr><th>头像</th><th>姓名</th><th>社交平台ID</th><th>个人网站</th><th>关联</th><th>操作</th></tr></thead><tbody>${rows}</tbody></table></div>
-    ${suggestionsSectionHTML()}`);
+        <label class="field"><span>社交平台 ID</span><input class="input" id="nd-social" placeholder="例如：小红书1105611935"></label></div>
+      <div class="form-row"><label class="field"><span>头像链接</span><input class="input" id="nd-avatar" placeholder="https://"></label>
+        <label class="field"><span>个人网站</span><input class="input" id="nd-website" placeholder="例如 behance.net/name（可省略 https://）"></label></div>
+      <button class="btn primary" data-act="adddesigner">新增设计师</button>
+    </div>
+    ${rows?`<div class="panel table-scroll"><table class="ds-table"><thead><tr><th>头像</th><th>姓名</th><th>社交平台 ID</th><th>个人网站</th><th>关联</th><th>操作</th></tr></thead><tbody>${rows}</tbody></table></div>`:`<div class="panel admin-empty"><b>还没有设计师</b><p>用上面的表单新增。头像和网站可以现在填，也可以之后在列表里改。</p></div>`}`);
 }
-/* 只读发布且在线 CMS 探测尚未完成时，给明确状态，绝不渲染 404 */
 function viewAdminGate(){
   const st=CLOUD.probe,pending=st==='pending',fail=st==='fail';
   const url=FILE_MODE?'#/admin':(location.origin+'/admin');
@@ -4341,7 +4474,8 @@ function viewAdminGate(){
     : fail
       ? '没能连上站内管理接口。这通常是网络波动或跨境链路超时，不影响网站本身，重试即可。'
       : '当前是纯静态只读版本，没有部署在线管理接口 /api/cms。请从已启用在线 CMS 的正式域名打开。';
-  $('#view').innerHTML=`<div class="card" style="max-width:470px;margin:64px auto;padding:28px">
+  $('#view').innerHTML=`<div class="card login-card" style="max-width:470px;margin:64px auto;padding:28px">
+    <div class="tiny" style="margin-bottom:8px">APP LOGO 图标收藏馆</div>
     <h1 style="margin:0 0 4px;font-size:22px">${title}</h1>
     <p class="small muted" style="margin:0 0 18px">${desc}</p>
     ${pending?`<div class="gate-spin" aria-hidden="true"></div>
@@ -4489,6 +4623,12 @@ function syncRouteHead(){
   if(!canon.startsWith('/'))canon='/'+canon;
   setHead(title, canon);
 }
+function adminSessionOpen(){
+  if(!isAdminPath())return false;
+  if(document.documentElement.dataset.readonly==='1'&&!CLOUD.available)return false;
+  if(CLOUD.available)return !!CLOUD.authed;
+  try{return sessionValid()}catch(e){return false}
+}
 function render(opts){
   opts=opts||{};
   const mode=opts.scroll||'top';
@@ -4498,7 +4638,14 @@ function render(opts){
   if(p.get('lang')&&I18N.lang()!==p.get('lang'))I18N.set(p.get('lang'));
   document.body.className='lang-zh';
   closeNavMenu();
-  closeModal();renderNav();
+  closeModal();
+  if(adminSessionOpen()){
+    document.documentElement.classList.add('admin-mode');
+    const nav=$('#nav');if(nav)nav.innerHTML='';
+  }else{
+    document.documentElement.classList.remove('admin-mode');
+    renderNav();
+  }
   if(path==='/')viewHome();
   else if(path==='/updated')viewUpdated();
   else if(path.startsWith('/apps/')){
@@ -4535,6 +4682,25 @@ document.addEventListener('click',e=>{
   switch(a){
     case 'goback':goBack();break;
     case 'navtoggle':{const nav=$('.nav');if(nav){const open=nav.classList.toggle('menu-open');el.setAttribute('aria-expanded',open?'true':'false')}break}
+    case 'admintoggle':{
+      const shell=el.closest('.admin-shell');if(!shell)break;
+      const open=shell.classList.toggle('nav-open');
+      const b=shell.querySelector('.admin-menu-btn');
+      if(b)b.setAttribute('aria-expanded',open?'true':'false');
+      break}
+    case 'adminclose':{
+      document.querySelectorAll('.admin-shell.nav-open').forEach(shell=>{
+        shell.classList.remove('nav-open');
+        const b=shell.querySelector('.admin-menu-btn');
+        if(b)b.setAttribute('aria-expanded','false');
+      });
+      break}
+    case 'appclear':{
+      ADMIN.appQuery='';ADMIN.appIndieOnly=false;ADMIN.appPage=1;ADMIN.selectedApps.clear();viewAdminApps();break}
+    case 'jumpsugg':{
+      const n=document.getElementById('designer-suggestions');
+      if(n)n.scrollIntoView({behavior:'smooth',block:'start'});
+      break}
     case 'langtoggle':{const m=$('#lang-menu');if(m){m.hidden=!m.hidden;el.setAttribute('aria-expanded',m.hidden?'false':'true')}break}
     case 'langset':{
       const code=el.dataset.v,raw=routeRaw(),to=swapLangInPath(raw,code);
@@ -4615,9 +4781,9 @@ document.addEventListener('click',e=>{
     case 'rimove':moveRelatedImage(el.dataset.slug,el.dataset.id,+el.dataset.v);break;
     case 'riview':{const ap=appBySlug(el.dataset.slug),im=relatedImagesOf(ap).find(x=>x.id===el.dataset.id);
       if(im)openRelatedLightbox(im.url,ap.app.name);break}
-    case 'apppage':{const v=el.dataset.v;ADMIN.selectedApps.clear();
+    case 'apppage':{const v=el.dataset.v;const keep=captureAppsAside();ADMIN.selectedApps.clear();
       if(v==='prev')ADMIN.appPage--;else if(v==='next')ADMIN.appPage++;else ADMIN.appPage=+v||1;
-      viewAdminApps();window.scrollTo({top:0,behavior:'smooth'});break}
+      viewAdminApps();restoreAppsAside(keep);window.scrollTo({top:0,behavior:'smooth'});break}
     case 'appdel':confirmDeleteApps();break;
     case 'appdelconfirm':deleteSelectedApps();break;
     case 'addicon':addIconModal(el.dataset.slug);break;
@@ -4767,7 +4933,7 @@ document.addEventListener('click',e=>{
       const name=$('#nd-name').value.trim();if(!name){toast('请填写设计师姓名');break}
       const slug=safeSlug(name,'designer');
       if(DB.designers.some(d=>d.slug===slug)){toast('该设计师已存在');break}
-      DB.designers.unshift({id:uid(),slug,name,avatarUrl:'',twitter:$('#nd-social').value.trim(),website:'',count:0});
+      DB.designers.unshift({id:uid(),slug,name,avatarUrl:($('#nd-avatar')?.value||'').trim(),twitter:$('#nd-social').value.trim(),website:cleanUrl($('#nd-website')?.value||''),count:0});
       log('新增设计师：'+name);save();toast('已新增设计师');render();break}
     case 'savedesigner':{
       const d=DB.designers.find(x=>x.slug===v);if(!d)break;
@@ -4871,9 +5037,10 @@ document.addEventListener('change',e=>{
   else if(el.matches('[data-act="appdate"]'))setAppDate(el.dataset.slug,el.value);
   else if(el.id==='import-country'){ADMIN.importCountry=el.value;if(ADMIN.importQuery&&!ADMIN.importBusy)doImportSearch()}
   else if(el.id==='app-size'){
+    const keep=captureAppsAside();
     ADMIN.appPageSize=+el.value||10;ADMIN.appPage=1;ADMIN.selectedApps.clear();
     try{localStorage.setItem('iconmuseum_admin_pagesize',String(ADMIN.appPageSize))}catch(e){}
-    viewAdminApps();
+    viewAdminApps();restoreAppsAside(keep);
   }
   else if(el.matches('input.app-check')){
     if(el.checked)ADMIN.selectedApps.add(el.dataset.slug);else ADMIN.selectedApps.delete(el.dataset.slug);
@@ -4895,7 +5062,7 @@ document.addEventListener('keydown',e=>{
       ||(e.metaKey&&e.altKey&&['i','j','c'].includes(k));
     if(blocked){e.preventDefault();toast('该操作已被站点安全策略禁用');return}
   }
-  if(e.key==='Escape')closeModal();
+  if(e.key==='Escape'){closeModal();document.querySelectorAll('.admin-shell.nav-open').forEach(s=>s.classList.remove('nav-open'))}
   if(e.key==='Enter'&&e.target&&e.target.id==='import-q'){e.preventDefault();doImportSearch()}
   if(e.key==='Enter'&&e.target&&e.target.id==='cms-pass'){
     e.preventDefault();document.querySelector('[data-act="cmslogin"]')?.click();
