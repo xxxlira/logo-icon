@@ -1,5 +1,6 @@
 /* 判断一个路径该返回 200、301 还是 404。
-   与 index.html 的 route() 对齐：语言前缀、/app|/web 筛选、/apps/{slug}、后台。
+   与前台 route() 对齐：语言前缀、/app|/web 筛选、/apps/{slug}。
+   /admin 返回 shell:'admin'，由路由改送 admin.html。
    未知路径 404；显示名详情和旧风格 slug 301 到稳定地址。 */
 
 import { LANGS } from './publish-meta.js';
@@ -89,7 +90,7 @@ export function matchRoute(pathname, rawIndex) {
   if (STATIC_PAGES.has(head)) {
     return parts.length === 1 ? { status: 200 } : { status: 404 };
   }
-  if (head === 'admin') return { status: 200 };
+  if (head === 'admin') return { status: 200, shell: 'admin' };
   if (head === 'apps') return matchApp(parts, lang, fxdev, idx, pathname);
   if (head === 'app' || head === 'web') return matchFilter(parts, lang, fxdev, idx, pathname);
   return { status: 404 };

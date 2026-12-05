@@ -14,12 +14,8 @@
     "/sitemap.xml",
     "/sitemap-*.xml",
     "/llms.txt",
-    "/icons.json",
-    "/site-db.json",
-    "/manifest.json",
-    "/openapi.json",
-    "/route-index.json",
     "/index.html",
+    "/admin.html",
     "/.well-known/*"
   ]
 }
