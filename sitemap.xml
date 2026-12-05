@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://logoicon.cn/</loc><lastmod>2026-12-04</lastmod></url>
-  <url><loc>https://logoicon.cn/about</loc><lastmod>2026-12-04</lastmod></url>
-  <url><loc>https://logoicon.cn/wall</loc><lastmod>2026-12-04</lastmod></url>
-  <url><loc>https://logoicon.cn/press</loc><lastmod>2026-12-04</lastmod></url>
-  <url><loc>https://logoicon.cn/zh/app/updated</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://logoicon.cn/</loc><lastmod>2026-12-05</lastmod></url>
+  <url><loc>https://logoicon.cn/about</loc><lastmod>2026-12-05</lastmod></url>
+  <url><loc>https://logoicon.cn/wall</loc><lastmod>2026-12-05</lastmod></url>
+  <url><loc>https://logoicon.cn/press</loc><lastmod>2026-12-05</lastmod></url>
+  <url><loc>https://logoicon.cn/zh/app/updated</loc><lastmod>2026-12-05</lastmod></url>
   <url><loc>https://logoicon.cn/zh/app/category/lifestyle</loc><lastmod>2026-12-04</lastmod></url>
-  <url><loc>https://logoicon.cn/zh/app/category/utilities</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://logoicon.cn/zh/app/category/utilities</loc><lastmod>2026-12-05</lastmod></url>
   <url><loc>https://logoicon.cn/zh/app/category/music</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://logoicon.cn/zh/app/category/social-networking</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://logoicon.cn/zh/app/category/uncategorized</loc><lastmod>2026-12-04</lastmod></url>
@@ -37,7 +37,7 @@
   <url><loc>https://logoicon.cn/zh/app/style/text</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://logoicon.cn/zh/app/style/3d</loc><lastmod>2026-12-02</lastmod></url>
   <url><loc>https://logoicon.cn/zh/app/style/minimal</loc><lastmod>2026-12-04</lastmod></url>
-  <url><loc>https://logoicon.cn/zh/app/style/glass</loc><lastmod>2026-12-03</lastmod></url>
+  <url><loc>https://logoicon.cn/zh/app/style/glass</loc><lastmod>2026-12-05</lastmod></url>
   <url><loc>https://logoicon.cn/zh/app/style/skeuomorphic</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://logoicon.cn/zh/app/style/style-mwa1j4ggya0</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://logoicon.cn/zh/app/style/pixel</loc><lastmod>2026-12-02</lastmod></url>
@@ -737,4 +737,5 @@
   <url><loc>https://logoicon.cn/apps/gooh</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://logoicon.cn/apps/nysa-for-bluesky-mastodon</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://logoicon.cn/apps/kree8</loc><lastmod>2026-12-04</lastmod></url>
+  <url><loc>https://logoicon.cn/apps/dock-standby-clock-planets</loc><lastmod>2026-12-05</lastmod></url>
 </urlset>
