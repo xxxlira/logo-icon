@@ -1963,6 +1963,18 @@ function urlName(name){
     .replace(/-{2,}/g,'-').replace(/^-+|-+$/g,'');
 }
 /* 对外详情地址只用稳定 slug。默认图标不带序号；第 2 枚起才是 /apps/{slug}/{n}。 */
+function appPath(slugOrName,icon){
+  const a=appBySlug(slugOrName)
+    ||DB.apps.find(x=>String(x.app.slug).toLowerCase()===String(slugOrName||'').toLowerCase())
+    ||DB.apps.find(x=>x.app.name===slugOrName)
+    ||DB.apps.find(x=>urlName(x.app.name).toLowerCase()===urlName(slugOrName).toLowerCase());
+  const slug=a?.app?.slug||String(slugOrName||'');
+  const all=(a?.icons||[]).filter(i=>!i.archivedAt);
+  let idx=0;
+  if(icon)idx=all.findIndex(i=>i.id===icon)+1;
+  if(idx>1)return '/apps/'+encodeURIComponent(slug)+'/'+idx;
+  return '/apps/'+encodeURIComponent(slug);
+}
 function go(to){
   to=to||'/';
   if(FILE_MODE){if(location.hash==='#'+to)render();else location.hash='#'+to;return}
