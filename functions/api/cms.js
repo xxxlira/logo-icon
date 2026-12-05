@@ -25,7 +25,7 @@
  *   - 写接口校验 Cookie 签名 + 同源 Origin/Referer，Cookie 为 HttpOnly/Secure/SameSite=Strict
  *   - manifest / verify 只对已登录会话开放；访客读静态 site-db.json，不打 GitHub
  *   - 请求体上限 20 MB；文件名严格白名单 [a-z0-9-] + .webp/.png/.jpg，防路径穿越
- *   - 只写 manifest.json / site-db.json / index.html / icons.json / sitemap.xml /
+ *   - 只写 manifest.json / site-db.json / index.html / admin.html / icons.json / sitemap.xml /
  *     llms.txt / route-index.json / icons/* / thumbs/* / related/*，不碰仓库其他文件
  *   - 私有字段 activity / suggestions / subscribers 一律不写入公开清单
  *   - security 只有 7 个布尔开关会被白名单过滤后公开，管理员本机状态不外泄
@@ -738,19 +738,38 @@ function buildDBSnapshot(p) {
     ...(p.publishId ? { publishId: p.publishId } : {}),
   }).replace(/</g, '\\u003c');
 }
-async function buildIndexHTML(p, env) {
-  const html = await readRepoFile('index.html', env);
-  if (!SNAP_RE.test(html)) throw new Error('index.html 里找不到 #site-db 快照节点');
-  /* 数据库拆到 site-db.json：HTML 保持轻量，不再内嵌 500KB 快照。
-     同时更新版本号，让访客请求带新 query，绕开 CDN 上的旧 site-db.json。 */
+function patchShellHTML(html, p) {
+  if (!SNAP_RE.test(html)) return null;
+  /* 数据库在 site-db.json。版本号让访客请求带新 query，绕开边缘上的旧目录。 */
   let out = html.replace(SNAP_RE, (all, open, close) => open + 'null' + close);
-  /* 把当前已上传的 Logo 原样写回首屏 meta，新访客在 site-db 到达前也用同一张图 */
   const logo = String((p.settings && p.settings.brandLogo) || '');
-  if (logo) out = out.replace(/(<meta name="brand-logo" content=")[^"]*(")/,
-    (all, open, close) => open + logo.replace(/"/g, '&quot;') + close);
-  if (!p.publishId) return out;
+  if (logo && out.includes('name="brand-logo"')) {
+    out = out.replace(/(<meta name="brand-logo" content=")[^"]*(")/,
+      (all, open, close) => open + logo.replace(/"/g, '&quot;') + close);
+  }
+  if (!p.publishId || !out.includes('name="site-db-version"')) return out;
   return out.replace(/(<meta name="site-db-version" content=")[^"]*(")/,
     (all, open, close) => open + p.publishId + close);
+}
+
+/* 前台和后台是两份入口。发布时两边的版本号和 Logo 一起改，避免后台回退读到旧目录。 */
+async function buildShellFiles(p, env) {
+  const files = [];
+  for (const path of ['index.html', 'admin.html']) {
+    let html;
+    try { html = await readRepoFile(path, env); }
+    catch (e) {
+      if (path === 'index.html') throw new Error('读取 index.html 失败');
+      continue;
+    }
+    const patched = patchShellHTML(html, p);
+    if (!patched) {
+      if (path === 'index.html') throw new Error('index.html 里找不到 #site-db 快照节点');
+      continue;
+    }
+    files.push({ path, base64: utf8ToB64(patched) });
+  }
+  return files;
 }
 
 /* 清单里仍被引用到的站内图片路径（icons / thumbs / related） */
@@ -956,7 +975,7 @@ async function handlePost(ctx) {
     const published = [
       { path: 'manifest.json', base64: utf8ToB64(JSON.stringify(buildManifest(norm))) },
       { path: 'site-db.json', base64: utf8ToB64(buildDBSnapshot(norm)) },
-      { path: 'index.html', base64: utf8ToB64(await buildIndexHTML(norm, env)) },
+      ...(await buildShellFiles(norm, env)),
       { path: 'icons.json', base64: utf8ToB64(JSON.stringify(iconsIndex)) },
       { path: 'llms.txt', base64: utf8ToB64(buildLlmsTxt(norm, iconsIndex)) },
       { path: 'route-index.json', base64: utf8ToB64(JSON.stringify(buildRouteIndex(norm))) },

@@ -15,6 +15,8 @@
   Cache-Control: public, max-age=0, s-maxage=300, stale-while-revalidate=3600
 /index.html
   Cache-Control: public, max-age=0, s-maxage=300, stale-while-revalidate=3600
+/admin.html
+  Cache-Control: public, max-age=0, s-maxage=300, stale-while-revalidate=3600
 /thumbs/*
   Cache-Control: public, max-age=3600, s-maxage=120, stale-while-revalidate=30, no-transform
 /icons/*
@@ -45,26 +47,34 @@
   Content-Type: text/markdown; charset=utf-8
   Cache-Control: public, max-age=3600, s-maxage=600
   X-Content-Type-Options: nosniff
+# 目录 JSON 由 functions/[[path]].js 进入 Cache API。扩展名不在默认可缓存列表里，
+# 只靠下面的 s-maxage 时 cf-cache-status 仍是 DYNAMIC。CDN-Cache-Control 留给边缘，
+# 浏览器继续看 Cache-Control。
 /icons.json
   Content-Type: application/json; charset=utf-8
-  Cache-Control: public, max-age=3600, s-maxage=600
+  Cache-Control: public, max-age=3600, s-maxage=600, stale-while-revalidate=86400
+  CDN-Cache-Control: public, s-maxage=600, stale-while-revalidate=86400
   Access-Control-Allow-Origin: *
   X-Content-Type-Options: nosniff
 /site-db.json
   Content-Type: application/json; charset=utf-8
   Cache-Control: public, max-age=60, s-maxage=600, stale-while-revalidate=86400
+  CDN-Cache-Control: public, s-maxage=600, stale-while-revalidate=86400
   Access-Control-Allow-Origin: *
   X-Content-Type-Options: nosniff
 /openapi.json
   Content-Type: application/json; charset=utf-8
   Cache-Control: public, max-age=3600, s-maxage=600
+  CDN-Cache-Control: public, s-maxage=600
   Access-Control-Allow-Origin: *
   X-Content-Type-Options: nosniff
 /route-index.json
   Content-Type: application/json; charset=utf-8
   Cache-Control: public, max-age=300, s-maxage=600
+  CDN-Cache-Control: public, s-maxage=600
   X-Content-Type-Options: nosniff
 /manifest.json
   Content-Type: application/json; charset=utf-8
-  Cache-Control: public, max-age=60, s-maxage=600
+  Cache-Control: public, max-age=60, s-maxage=600, stale-while-revalidate=86400
+  CDN-Cache-Control: public, s-maxage=600, stale-while-revalidate=86400
   X-Content-Type-Options: nosniff

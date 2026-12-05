@@ -45,6 +45,10 @@ test('unknown paths are 404 and real sections stay 200', () => {
   for (const path of ['/', '/about', '/wall', '/press', '/en', '/zh', '/zh/app/updated', '/app/category/social-networking', '/zh/app/style/flat', '/app/color/blue', '/admin', '/admin/apps/luma']) {
     assert.equal(matchRoute(path, index).status, 200, path);
   }
+  assert.equal(matchRoute('/admin', index).shell, 'admin');
+  assert.equal(matchRoute('/admin/apps/luma', index).shell, 'admin');
+  assert.equal(matchRoute('/zh/admin', index).shell, 'admin');
+  assert.equal(matchRoute('/', index).shell, undefined);
   for (const path of ['/this-page-should-not-exist-xyz-999', '/updates', '/apps/no-such-app', '/apps', '/about/extra', '/app/category/not-a-real-category', '/app/style/not-a-style', '/../secret']) {
     assert.equal(matchRoute(path, index).status, 404, path);
   }
