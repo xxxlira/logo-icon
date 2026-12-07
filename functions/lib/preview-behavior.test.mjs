@@ -88,8 +88,9 @@ test('updates nav selection does not treat /app/updated as APP', () => {
   assert.match(pub, /updateBadgeHTML\(onUpd\)/);
   assert.match(pub, /appNavActive\(pf,r\.path,p\.get\('sort'\)\)/);
   assert.doesNotMatch(pub, /if\(!list\.length\)return ''/);
-  assert.match(pub, /nav-upd\$\{nav\.count==null\?' plain'/);
-  assert.match(pub, /\.nav-upd\.active/);
+  assert.match(pub, /class="nav-link\$\{active\?' active':''\}" data-act="updates"/);
+  assert.doesNotMatch(pub, /nav-upd-logos/);
+  assert.doesNotMatch(pub, /\.nav-upd\{/);
   assert.match(pub, /\.nav-link\.active\{border-color:#262626/);
   const rowStart = pub.indexOf('["更新记录",');
   const rowEnd = pub.indexOf(']];', rowStart);
