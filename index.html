@@ -335,10 +335,13 @@ img[data-fb]{background:var(--secondary)}
 .lb-overlay .lb-close:hover{background:rgba(255,255,255,.24)}
 .lb-overlay .lb-stage{width:auto;height:auto;max-width:none;max-height:none;aspect-ratio:auto;background:transparent;border-radius:0;overflow:visible;display:flex;align-items:center;justify-content:center}
 .lb-overlay .lb-stage .lb-img{max-width:min(86vw,1100px);max-height:76vh;width:auto;height:auto;object-fit:contain;border-radius:0}
+/* 高清图解码前没有固有尺寸，img 会塌成 0×0，Static grain 点阵无处可画。
+   加载中占住与完成后相同的最大边，沿用现有点阵加载态。 */
+.lb-overlay .lb-stage .lb-img.imgfx{width:min(86vw,76vh,1100px);height:min(86vw,76vh,1100px)}
 .lb-download{display:inline-flex;align-items:center;gap:7px;border:1px solid rgba(255,255,255,.22);border-radius:999px;background:rgba(255,255,255,.16);backdrop-filter:blur(8px);color:#fff;font-size:13px;font-weight:600;padding:9px 16px;cursor:pointer;transition:background .15s,transform .15s}
 .lb-download:hover{background:rgba(255,255,255,.26);transform:translateY(-1px)}
 .lb-download:active{transform:translateY(0)}
-@media(max-width:640px){.lb-overlay .lightbox{padding:16px}.lb-overlay .lb-stage .lb-img{max-width:92vw;max-height:66vh}}
+@media(max-width:640px){.lb-overlay .lightbox{padding:16px}.lb-overlay .lb-stage .lb-img{max-width:92vw;max-height:66vh}.lb-overlay .lb-stage .lb-img.imgfx{width:min(92vw,66vh);height:min(92vw,66vh)}}
 
 
 /* ---------- wall of icons (original spec: 88px tile / 132px cell / 44px gap) ---------- */
@@ -2606,6 +2609,8 @@ document.addEventListener('click',e=>{
     case 'zoomin':window._wall?.zoom(1.2);break;
     case 'zoomout':window._wall?.zoom(.83);break;
     case 'wallreset':window._wall?.reset();break;
+    case 'riview':{const ap=appBySlug(el.dataset.slug),im=relatedImagesOf(ap).find(x=>x.id===el.dataset.id);
+      if(im)openRelatedLightbox(im.url,ap.app.name);break}
     /* admin */
     case 'ftab':{const p=route().p;clearHomeFilters(p);if(v!=='all')p.set('tab',v);go(homeURL(p));break}
     case 'fclear':{const p=route().p;const key=homeFilterKey(homeTab(p));if(key)p.delete(key);p.delete('more');go(homeURL(p));break}

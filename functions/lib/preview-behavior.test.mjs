@@ -139,3 +139,22 @@ test('admin app list sorts by update time in both directions', () => {
   assert.match(admin, /更新时间 · 从下到上/);
   assert.match(admin, /id="app-sort"/);
 });
+
+test('detail HD logo reserves a box so the grain loading state can paint', () => {
+  assert.match(pub, /\.lb-overlay \.lb-stage \.lb-img\.imgfx\{width:min\(86vw,76vh,1100px\);height:min\(86vw,76vh,1100px\)\}/);
+  assert.match(pub, /\.lb-overlay \.lb-stage \.lb-img\.imgfx\{width:min\(92vw,66vh\);height:min\(92vw,66vh\)\}/);
+  assert.match(pub, /imgTag\(hd\|\|url,'lb-img',name,true\)/);
+  assert.match(pub, /observeImages\(\); \/\* 弹窗里的高清图也纳入 Static grain 观察 \*\//);
+});
+
+test('clicking a related image opens the public lightbox', () => {
+  const start = pub.indexOf("const el=e.target.closest('[data-act]')");
+  assert.ok(start > 0);
+  const end = pub.indexOf('document.addEventListener(\'keydown\'', start);
+  const click = pub.slice(start, end);
+  assert.match(click, /case 'riview':\{const ap=appBySlug\(el\.dataset\.slug\),im=relatedImagesOf\(ap\)\.find\(x=>x\.id===el\.dataset\.id\);\s*if\(im\)openRelatedLightbox\(im\.url,ap\.app\.name\);break\}/);
+  assert.match(pub, /data-act="riview"/);
+  assert.match(pub, /function openRelatedLightbox\(url,name\)/);
+  assert.match(admin, /case 'riview':/);
+  assert.match(admin, /openRelatedLightbox\(im\.url,ap\.app\.name\)/);
+});
