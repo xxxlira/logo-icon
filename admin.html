@@ -2035,7 +2035,7 @@ function openRelatedLightbox(url,name){
   </div>`);
   $('#overlay').classList.add('lb-overlay');
 }
-const ADMIN={importResults:[],importQuery:'',importCountry:'cn',importEntity:'software',importBusy:false,importError:'',iconFile:null,newAppFile:null,suggTab:'open',appQuery:'',appIndieOnly:false,appPage:1,appPageSize:10,selectedApps:new Set(),captchaQ:null,iconPreviewURL:null};
+const ADMIN={importResults:[],importQuery:'',importCountry:'cn',importEntity:'software',importBusy:false,importError:'',iconFile:null,newAppFile:null,suggTab:'open',appQuery:'',appIndieOnly:false,appSort:'',appPage:1,appPageSize:10,selectedApps:new Set(),captchaQ:null,iconPreviewURL:null};
 try{const _ps=+localStorage.getItem('iconmuseum_admin_pagesize');if([10,20,50].includes(_ps))ADMIN.appPageSize=_ps}catch(e){}
 const isAdmin=()=>sessionStorage.getItem('iconmuseum_admin')==='1';
 function admIcon(name,cls=''){return `<svg class="adm-ico ${cls}" viewBox="0 0 24 24" aria-hidden="true"><use href="#ki-${esc(name)}"></use></svg>`}
@@ -2139,7 +2139,12 @@ function viewAdminDashboard(){
 /* ---------- 从 App Store 导入：Apple 官方 iTunes Search / Lookup API ----------
    实测 itunes.apple.com 返回 access-control-allow-origin: *，artwork 服务器同样开放 CORS，
    因此纯前端即可完成「检索 → 下载 1024 图 → 转 WebP → 落库」，无需后端或令牌。 */
-const IMPORT_COUNTRIES=[{code:'cn',label:'中国区'},{code:'us',label:'美国区'}];
+/* Apple iTunes Search 的 country 即店面代码。英国是 gb，uk 会 400。 */
+const IMPORT_COUNTRIES=[{code:'cn',label:'中国区'},{code:'us',label:'美国区'},{code:'jp',label:'日本区'},{code:'kr',label:'韩国区'},{code:'gb',label:'英国区'}];
+function importCountryLabel(code){
+  const hit=IMPORT_COUNTRIES.find(c=>c.code===code);
+  return hit?hit.label:String(code||'');
+}
 const IMPORT_ENTITIES=[{code:'software',label:'iPhone App'},{code:'macSoftware',label:'Mac App'}];
 function importPlatformLabel(entity){return entity==='macSoftware'?'Mac App':'iPhone App'}
 function importPlatformSlug(entity){return entity==='macSoftware' && DB.types?.some(t=>t.slug==='macos')?'macos':defaultTypeSlug()}
@@ -2204,7 +2209,7 @@ function importResultsHTML(){
   return ADMIN.importResults.map((r,i)=>`<div class="row" style="padding:7px 0;gap:9px;border-bottom:1px solid var(--border)">
     ${imgTag(r.artwork||PLACEHOLDER,'',r.name).replace('<img','<img style="width:44px;height:44px;border-radius:22.37%;object-fit:cover;flex-shrink:0"')}
     <div class="grow" style="min-width:0"><div style="font-weight:600;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.name)}</div>
-      <div class="tiny muted" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.developer)} · ${esc(r.genreZh)} · ${esc(importPlatformLabel(r.entity))} · ${esc(r.country==='cn'?'中国区':'美国区')}</div></div>
+      <div class="tiny muted" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.developer)} · ${esc(r.genreZh)} · ${esc(importPlatformLabel(r.entity))} · ${esc(importCountryLabel(r.country))}</div></div>
     ${r.storeUrl?`<a class="btn sm" href="${esc(r.storeUrl)}" target="_blank" rel="noopener noreferrer" title="在 App Store 查看">${admIcon('external-link')}</a>`:''}
     <button class="btn sm ${r.exists?'':'primary'}" data-act="doimport" data-i="${i}" ${r.exists||r.busy?'disabled':''}>${r.exists?'已在馆藏':r.busy?'导入中…':'导入'}</button></div>`).join('');
 }
@@ -2237,8 +2242,7 @@ async function doImportSearch(){
         country,entity,exists:isImported(x.trackId,x.trackName,storeUrl),busy:false};
     });
     if(!ADMIN.importResults.length){
-      const other=country==='cn'?'美国区':'中国区';
-      ADMIN.importError='该地区没有找到匹配的应用。可切换到'+other+'再试，或检查 App ID / 链接是否正确。';
+      ADMIN.importError='该地区（'+importCountryLabel(country)+'）没有找到匹配的应用。可切换商店地区再试，或检查 App ID / 链接是否正确。';
     }
   }catch(e){
     ADMIN.importError='无法连接 App Store：'+(e&&e.message?e.message:'网络受限')+'。可稍后重试，或用「手动新建应用」录入。';
@@ -2578,9 +2582,35 @@ function restoreAppsAside(k){
   set('qu-designer',k.qudesigner);set('qu-web',k.quweb);
   if(k.styles)$$('#qu-styles input').forEach(el=>{el.checked=k.styles.includes(el.value)});
 }
+/* 列表「更新日期」优先显示应用 updatedAt。只有日期时，用同一天里图标的时分秒区分先后。 */
+function adminUpdateStamp(a){
+  const ic=defaultIcon(a)||{};
+  const shown=String((a&&a.updatedAt)||ic.date||'');
+  const base=Date.parse(shown);
+  if(isNaN(base)||!base)return 0;
+  if(shown.indexOf('T')>=0)return base;
+  let best=base;
+  const icons=(a&&a.icons)||[];
+  for(let i=0;i<icons.length;i++){
+    const t=Date.parse((icons[i]&&icons[i].updatedAt)||'');
+    if(!isNaN(t)&&t>=base&&t<base+86400000&&t>best)best=t;
+  }
+  return best;
+}
+function sortAdminApps(apps,dir){
+  if(dir!=='asc'&&dir!=='desc')return apps;
+  const sign=dir==='asc'?1:-1;
+  return apps.slice().sort((a,b)=>{
+    const ta=adminUpdateStamp(a),tb=adminUpdateStamp(b);
+    if(!ta&&!tb)return 0;
+    if(!ta)return 1;
+    if(!tb)return -1;
+    return (ta-tb)*sign;
+  });
+}
 function viewAdminApps(){
   const q=ADMIN.appQuery.toLowerCase();
-  const apps=DB.apps.filter(a=>(!ADMIN.appIndieOnly||!!a.app.indie)&&(!q||a.app.name.toLowerCase().includes(q)||a.app.slug.includes(q)));
+  const apps=sortAdminApps(DB.apps.filter(a=>(!ADMIN.appIndieOnly||!!a.app.indie)&&(!q||a.app.name.toLowerCase().includes(q)||a.app.slug.includes(q))),ADMIN.appSort);
   const size=ADMIN.appPageSize,pages=Math.max(1,Math.ceil(apps.length/size)||1);
   ADMIN.appPage=Math.min(Math.max(1,ADMIN.appPage),pages);
   const page=ADMIN.appPage,from=(page-1)*size,shown=apps.slice(from,from+size);
@@ -2626,6 +2656,11 @@ function viewAdminApps(){
       <div class="row" style="gap:10px;flex-wrap:wrap;align-items:center">
         <input class="input" style="max-width:320px" id="app-q" placeholder="搜索应用名称或路径…" value="${esc(ADMIN.appQuery)}">
         <label class="row" style="gap:6px;align-items:center;white-space:nowrap;font-size:13.5px;cursor:pointer"><input type="checkbox" id="app-indie" ${ADMIN.appIndieOnly?'checked':''}> 仅看独立开发者 <span class="tiny">(${indieCount})</span></label>
+        <select class="input" id="app-sort" title="按更新时间排序" style="max-width:210px">
+          <option value="" ${ADMIN.appSort?'':'selected'}>默认顺序</option>
+          <option value="desc" ${ADMIN.appSort==='desc'?'selected':''}>更新时间 · 从上到下</option>
+          <option value="asc" ${ADMIN.appSort==='asc'?'selected':''}>更新时间 · 从下到上</option>
+        </select>
         ${shown.length?`<label class="row" style="gap:6px;align-items:center;white-space:nowrap;font-size:13.5px;cursor:pointer"><input type="checkbox" id="app-all" title="全选 / 取消本页"> 全选本页</label>`:''}
         <span class="tiny" id="app-selinfo">${selCount?`已选 ${selCount} 项（仅当前页）`:''}</span>
       </div>
@@ -2636,7 +2671,7 @@ function viewAdminApps(){
       <div class="panel"><h2>从 App Store 导入 <span class="tiny">iPhone App / Mac App</span></h2>
         <div class="row" style="gap:6px">
           <select class="input" id="import-entity" style="max-width:140px;flex-shrink:0" title="应用平台">${IMPORT_ENTITIES.map(e=>`<option value="${e.code}" ${ADMIN.importEntity===e.code?'selected':''}>${e.label}</option>`).join('')}</select>
-          <select class="input" id="import-country" style="max-width:120px;flex-shrink:0" title="商店地区">${IMPORT_COUNTRIES.map(c=>`<option value="${c.code}" ${ADMIN.importCountry===c.code?'selected':''}>${c.label}</option>`).join('')}</select>
+          <select class="input" id="import-country" style="max-width:132px;flex-shrink:0" title="商店地区">${IMPORT_COUNTRIES.map(c=>`<option value="${c.code}" ${ADMIN.importCountry===c.code?'selected':''}>${c.label}</option>`).join('')}</select>
           <input class="input grow" id="import-q" placeholder="应用名称 / App Store 链接 / App ID" value="${esc(ADMIN.importQuery)}">
           <button class="btn primary sm" data-act="importsearch">搜索</button>
         </div>
@@ -3764,6 +3799,12 @@ document.addEventListener('change',e=>{
   else if(el.matches('[data-act="icondate"]'))setIconDate(el.dataset.slug,el.dataset.icon,el.value);
   else if(el.matches('[data-act="appdate"]'))setAppDate(el.dataset.slug,el.value);
   else if(el.id==='import-country'){ADMIN.importCountry=el.value;if(ADMIN.importQuery&&!ADMIN.importBusy)doImportSearch()}
+  else if(el.id==='app-sort'){
+    const keep=captureAppsAside();
+    ADMIN.appSort=el.value==='asc'||el.value==='desc'?el.value:'';
+    ADMIN.appPage=1;ADMIN.selectedApps.clear();
+    viewAdminApps();restoreAppsAside(keep);
+  }
   else if(el.id==='app-size'){
     const keep=captureAppsAside();
     ADMIN.appPageSize=+el.value||10;ADMIN.appPage=1;ADMIN.selectedApps.clear();

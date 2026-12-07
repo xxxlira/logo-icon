@@ -107,26 +107,13 @@ header.nav{position:relative;background:#fff;border-bottom:1px solid #e6e6e6}
   .nav.menu-open .nav-menu{display:flex}
   .nav-primary,.nav-right{flex-direction:column;align-items:stretch;gap:8px;width:100%;margin-left:0}
   .nav-primary .nav-link,.nav-right .nav-link{width:100%;height:44px;justify-content:center}
-  .nav-upd{width:100%;height:44px;justify-content:flex-start;padding:0 12px}
   .nav.menu-open .nav-search,.nav.menu-open .nav-search:hover,.nav.menu-open .nav-search:focus-within{position:static;width:100%;max-width:none;z-index:auto}
   .nav.menu-open .nav-search-btn{width:100%;height:44px;padding:0 12px 0 16px;border-radius:22px;background:#fafafa;justify-content:flex-start}
   .nav.menu-open .nav-search-btn span{display:block!important}
   /* 覆盖 900px 断点里的 .nav-right{gap:0}，保证汉堡菜单内三项间距一致 */
   .nav.menu-open .nav-right{gap:8px}
 }
-/* 第 52 轮 · 当日更新徽标：brand 右侧，最多 2 枚最新 logo + 当日更新数量 */
-.nav-left{display:flex;align-items:center;gap:8px;flex-shrink:0;min-width:0}
-.nav-upd{display:inline-flex;align-items:center;gap:5px;padding:3px 7px 3px 3px;border:0;border-radius:99px;background:transparent;font-family:inherit;font-size:12px;line-height:1;color:#9a9a97;white-space:nowrap;cursor:pointer}
-.nav-upd:hover{color:var(--fg);background:var(--secondary)}
-.nav-upd:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.nav-upd-logos{display:inline-flex;align-items:center}
-.nav-upd-logos img{display:block;width:25px;height:25px;border-radius:8px;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.14);object-fit:cover;background:var(--secondary)}
-.nav-upd-logos img+img{margin-left:-9px}
-.nav-upd-logos img:first-child{transform:rotate(-5deg)}
-.nav-upd-logos img:last-child:not(:first-child){transform:rotate(6deg)}
-.nav-upd-label,.nav-upd-num{font-size:12px}
-.nav-upd-num{font-variant-numeric:tabular-nums}
-@media(max-width:560px){.nav-left{gap:6px}.nav-upd{gap:3px;padding:2px 4px 2px 2px}.nav-upd-logos img{width:21px;height:21px;border-radius:7px}.nav-upd-label,.nav-upd-num{font-size:11px}.nav-link{padding:0 12px;font-size:13px}}
+@media(max-width:560px){.nav-left{gap:6px}.nav-link{padding:0 12px;font-size:13px}}
 .icon-gear{width:30px;height:30px;display:grid;place-items:center;border-radius:8px;color:var(--muted);border:0;background:none}
 .icon-gear:hover{background:var(--secondary);color:var(--fg)}
 
@@ -1715,17 +1702,31 @@ function todayUpdates(){
   return DB.apps.filter(a=>a&&a.app&&updDay(a.updatedAt)===day)
     .sort((x,y)=>upTime(y.updatedAt)-upTime(x.updatedAt));
 }
-function updateBadgeHTML(){
-  const list=todayUpdates();
-  if(!list.length)return '';
-  const ver=String(DB.publishId||DB.generatedAt||'1').replace(/[^0-9A-Za-z_-]/g,'')||'1';
-  const logos=list.slice(0,3).map(a=>{
-    const u=a.defaultIconUrl||'';
-    if(!u)return '';
-    const src=u+(u.indexOf('?')<0?'?':'&')+'v='+ver;
-    return imgTag(src,'','',true);
-  }).join('');
-  return `<button type="button" class="nav-upd" data-act="updates" title="查看当日更新，按图片上传时间排序"><span class="nav-upd-logos">${logos}</span><span class="nav-upd-label">更新</span><span class="nav-upd-num">+${list.length}</span></button>`;
+/* 更新页才选中「更新记录」。/zh/app/updated 会带上 platform=app，不能据此点亮 APP。 */
+function updatesNavActive(path,sort){return path==='/updated'||sort==='updated'}
+function appNavActive(platform,path,sort){
+  if(updatesNavActive(path,sort))return false;
+  return platform==='app'||(!platform&&path==='/');
+}
+/* 数量只有在确实大于 0 时才显示。0、缺失、NaN 都回到「更新记录」，避免空数字。 */
+function updatesNavState(count){
+  const show=typeof count==='number'&&count>0;
+  return {label:show?'更新':'更新记录',count:show?count:null};
+}
+function todayUpdateCount(){
+  if(typeof DB==='undefined'||!DB||!Array.isArray(DB.apps))return null;
+  try{
+    const list=todayUpdates();
+    if(!Array.isArray(list))return null;
+    const n=list.length;
+    return typeof n==='number'&&n>=0?n:null;
+  }catch(e){return null}
+}
+function updateBadgeHTML(active){
+  const nav=updatesNavState(todayUpdateCount());
+  /* 「更新」单独成文本节点，数量写在后面，翻译只改词、不改数字。样式与 APP / Web 同一套 nav-link。 */
+  const body=nav.count!=null?`<span>${nav.label}</span> +${nav.count}`:nav.label;
+  return `<button type="button" class="nav-link${active?' active':''}" data-act="updates" data-nav="updates"${active?' aria-current="page"':''} title="查看当日更新，按图片上传时间排序">${body}</button>`;
 }
 function orderedIcons(p){
   const list=applyFilters(browseIcons(),p);
@@ -1863,16 +1864,17 @@ function searchIconSVG(){
 }
 
 function renderNav(){
-  const p=route().p,pf=p.get('platform');
+  const r=route(),p=r.p,pf=p.get('platform');
+  const onUpd=updatesNavActive(r.path,p.get('sort'));
   $('#nav').innerHTML=`<header class="nav"><div class="nav-inner">
     <div class="nav-left">
       <span class="brand" aria-label="网站 Logo"><img class="brand-logo" src="${esc(brandLogo())}" alt=""></span>
     </div>
     <div class="nav-menu">
       <div class="nav-primary">
-        <a class="nav-link ${pf==='app'||(!pf&&route().path==='/')?'active':''}" href="#${platformURL('app')}">APP</a>
+        <a class="nav-link ${appNavActive(pf,r.path,p.get('sort'))?'active':''}" href="#${platformURL('app')}">APP</a>
         <a class="nav-link ${pf==='web'?'active':''}" href="#${platformURL('web')}">Web</a>
-        ${updateBadgeHTML()}
+        ${updateBadgeHTML(onUpd)}
       </div>
       <div class="nav-search">
         <button class="nav-search-btn" data-act="appsearch" aria-label="搜索 APP 名称">${searchIconSVG()}<span>搜索 APP 名称…</span></button>
@@ -1979,7 +1981,9 @@ function viewHome(){
   $('#view').innerHTML=heroHTML(loading)+filterNav(p)+`<div id="grid" class="wall-grid">${loading?skeletonGridHTML():gridHTML(icons,homeTab(p))}</div>`;
 }
 function updMonthKey(v){
-  const t=upTime(v);if(!t)return '';
+  /* collectionTime 给出的是毫秒；日期字符串仍走 Date.parse。不能把毫秒再交给 Date.parse。 */
+  const t=typeof v==='number'&&!isNaN(v)?v:upTime(v);
+  if(!t)return '';
   return new Date(t+8*3600*1000).toISOString().slice(0,7);
 }
 function updMonthLabel(k){
@@ -2005,12 +2009,24 @@ function assignSummary(app,value){
   if(value)app.summary=value;
   else delete app.summary;
 }
+/* 更新记录按上传/收录时间，新的在前，保留时分秒。
+   date / uploadedAt 通常只有日期；updatedAt 若落在同一收录日，用它区分 13:55 与 13:54。
+   跨日的后台编辑不把旧收录提前。首页默认排序仍只看 uploadedAt，这里不改。 */
+function collectionTime(row){
+  const dRaw=Date.parse((row&&(row.uploadedAt||row.date))||'');
+  const uRaw=Date.parse((row&&row.updatedAt)||'');
+  const d=isNaN(dRaw)?0:dRaw,u=isNaN(uRaw)?0:uRaw;
+  if(!d)return u;
+  if(u>=d&&u<d+86400000)return u;
+  return d;
+}
 function viewUpdated(){
-  const all=browseIcons().filter(x=>upTime(x.updatedAt)>0)
-    .sort((a,b)=>upTime(b.updatedAt)-upTime(a.updatedAt));
+  const all=browseIcons().map(x=>Object.assign({},x,{_upload:collectionTime(x)}))
+    .filter(x=>x._upload>0)
+    .sort((a,b)=>b._upload-a._upload);
   const groups=new Map();
   for(const x of all){
-    const k=updMonthKey(x.updatedAt);if(!k)continue;
+    const k=updMonthKey(x._upload);if(!k)continue;
     if(!groups.has(k))groups.set(k,[]);
     groups.get(k).push(x);
   }
