@@ -97,6 +97,34 @@ label.field>span .hint{font-weight:400;color:var(--muted)}
 .modal{width:min(480px,92vw);background:#fff;border-radius:16px;box-shadow:0 28px 80px rgba(0,0,0,.25);padding:22px;max-height:84vh;overflow:auto}
 .modal h3{margin:0 0 4px;font-size:17px}
 .modal .foot{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+/* 新建应用：右侧抽屉。仍走同一层遮罩，其它弹窗保持居中。 */
+.overlay.drawer-overlay{align-items:stretch;justify-content:flex-end;padding:0;background:rgba(0,0,0,.34);animation:drawer-overlay-in .28s ease}
+@keyframes drawer-overlay-in{from{background:rgba(0,0,0,0)}}
+.modal.drawer{
+  width:min(460px,calc(100% - 36px));height:100%;max-height:none;margin:0;border-radius:0;
+  padding:0;display:flex;flex-direction:column;overflow:hidden;
+  box-shadow:-24px 0 70px rgba(0,0,0,.22);
+  animation:drawer-in .28s cubic-bezier(.22,.8,.24,1);
+  font-size:15px;line-height:1.6;
+}
+@keyframes drawer-in{from{transform:translateX(100%)}}
+.drawer-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 14px 8px 22px;flex:none}
+.drawer-head h3{margin:0;font-size:18px}
+.drawer-x{width:36px;height:36px;padding:0;border-radius:10px;font-size:20px;line-height:1;flex:none}
+.drawer-scroll{flex:1;min-height:0;overflow:auto;padding:4px 22px 12px}
+.modal.drawer .foot{margin:0;padding:14px 22px calc(14px + env(safe-area-inset-bottom));border-top:1px solid var(--border);background:#fff;flex:none}
+.modal.drawer .dropzone-label,.modal.drawer label.field>span{font-size:14px;margin-bottom:8px;line-height:1.45}
+.modal.drawer .dropzone-field,.modal.drawer label.field{margin-bottom:16px}
+.modal.drawer .input{font-size:14.5px;padding:10px 12px;min-height:42px}
+.modal.drawer textarea.input{min-height:88px;line-height:1.65}
+.modal.drawer .btn{font-size:14px;padding:9px 15px}
+.modal.drawer .small{font-size:13.5px}
+.modal.drawer .tiny{font-size:12.5px}
+html:has(.drawer-overlay){overflow:hidden}
+@media(max-width:640px){.modal.drawer{width:min(460px,calc(100% - 28px))}}
+@media(prefers-reduced-motion:reduce){
+  .overlay.drawer-overlay,.modal.drawer{animation:none}
+}
 
 /* ---------- admin ---------- */
 html.admin-mode #nav{display:none}
@@ -304,9 +332,38 @@ html.admin-mode:has(.admin-shell.nav-open){overflow:hidden}
 #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);z-index:200;background:var(--fg);color:#fff;border-radius:10px;padding:10px 16px;font-size:12.5px;opacity:0;pointer-events:none;transition:all .25s ease;box-shadow:0 10px 30px rgba(0,0,0,.2)}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
-/* ---------- round5: preview / security / clickable wall ---------- */
-.qu-preview{display:flex;align-items:center;gap:12px;border:1px dashed var(--border);border-radius:10px;padding:10px;margin:-4px 0 14px;background:#fafafa}
-.qu-preview img{width:56px;height:56px;border-radius:22.37%;object-fit:cover;background:#fff;flex-shrink:0}
+/* ---------- 图片拖拽上传 ---------- */
+.dropzone-field{margin-bottom:12px}
+.admin-shell .dropzone-field{margin-bottom:16px}
+.dropzone-label{display:block;font-size:12px;font-weight:600;margin-bottom:5px}
+.admin-shell .dropzone-label{font-size:14px;margin-bottom:8px;line-height:1.45}
+.dropzone{
+  position:relative;border:1.5px dashed #d4d4d2;border-radius:12px;background:#fafafa;
+  min-height:92px;transition:border-color .15s ease,background .15s ease,box-shadow .15s ease;cursor:pointer;
+}
+.dropzone:hover{border-color:#bdbdbb;background:#f4f4f3}
+.dropzone:focus-within{border-color:#9dbbf7;box-shadow:0 0 0 3px rgba(47,109,246,.12)}
+.dropzone.is-drag{border-color:var(--fg);background:#f3f3f2;box-shadow:0 0 0 3px rgba(51,51,50,.08)}
+.dropzone.has-file{cursor:default;background:#fff}
+.dropzone-file{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer;z-index:2;font-size:0}
+.dropzone.has-file .dropzone-file{pointer-events:none}
+.dropzone-empty{display:flex;align-items:center;gap:12px;padding:16px;pointer-events:none;min-width:0}
+.dropzone-copy b,.dropzone-copy span{overflow-wrap:anywhere}
+.dropzone.has-file .dropzone-empty{display:none}
+.dropzone-ico{width:40px;height:40px;border-radius:10px;background:#fff;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;flex:none;color:#6d6d6a}
+.dropzone-copy{display:flex;flex-direction:column;gap:2px;min-width:0}
+.dropzone-copy b{font-size:13.5px;font-weight:700;line-height:1.4}
+.dropzone-filled{display:none;padding:12px}
+.dropzone.has-file .dropzone-filled{display:block}
+.dropzone-previews{display:flex;flex-wrap:wrap;gap:8px;max-height:180px;overflow:auto}
+.dropzone-previews img{display:block;background:#fff;border:1px solid var(--border)}
+.dropzone-previews img.dz-icon{width:72px;height:72px;border-radius:22.37%;object-fit:cover}
+.dropzone-previews img.dz-wide{width:96px;height:72px;border-radius:8px;object-fit:cover;background:var(--secondary)}
+.dropzone-previews img.dz-logo{width:auto;height:auto;max-width:100%;max-height:64px;object-fit:contain;border:0;background:transparent}
+.dropzone-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px}
+.dropzone-count{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--adm-muted,#5c5c59)}
+.dropzone-actions{display:flex;gap:6px;flex:none;position:relative;z-index:3}
+.dropzone-actions .btn{pointer-events:auto}
 #sec-banner{position:fixed;top:0;left:0;right:0;z-index:300;background:#fff4d6;color:#7a5300;border-bottom:1px solid #f0d48a;padding:9px 16px;font-size:12.5px;display:flex;align-items:center;justify-content:center;gap:12px;box-shadow:0 4px 12px rgba(0,0,0,.06)}
 #sec-banner button{border:0;background:none;color:inherit;font-size:15px;cursor:pointer;line-height:1}
 .modal .chip{font-size:13px;padding:6px 10px}
@@ -1704,12 +1761,107 @@ function download(name,content,mime='text/plain'){
   toast('已下载 '+name);
 }
 function openModal(html,cls=''){$('#layer').innerHTML=`<div class="overlay${cls?' '+cls:''}" id="overlay">${html}</div>`;
-  /* 点击遮罩（弹窗外任何位置）关闭，Esc 关闭由全局键盘事件处理 */
-  $('#overlay').addEventListener('mousedown',e=>{
+  /* 点击遮罩（弹窗外任何位置）关闭，Esc 关闭由全局键盘事件处理。
+     cls 含 drawer-overlay 时，同一层遮罩改为右侧抽屉，不另写开关逻辑。 */
+  const ov=$('#overlay');
+  ov.addEventListener('mousedown',e=>{
     /* 普通弹窗点遮罩关闭；大图模式点图片周围的黑底/舞台也关闭，点图片本身不关闭 */
     if(e.target.id==='overlay'||e.target.classList.contains('lightbox')||e.target.classList.contains('lb-stage'))closeModal()
-  })}
-function closeModal(){$('#layer').innerHTML=''}
+  });
+  mountDropzones(ov);
+}
+function closeModal(){
+  document.querySelectorAll('#layer .dropzone').forEach(z=>{
+    (z._urls||[]).forEach(u=>{try{if(!ADMIN||u!==ADMIN.iconPreviewURL)URL.revokeObjectURL(u)}catch(e){}});
+  });
+  $('#layer').innerHTML='';
+}
+/* 后台图片选择：点击或拖拽，选中后先预览。文件仍放在原来的 input 上，保存逻辑不用改。 */
+function isImageFile(f){
+  if(!f)return false;
+  if(/^image\//i.test(f.type||''))return true;
+  return /\.(png|jpe?g|gif|webp|svg|avif|bmp|ico|heic|heif)$/i.test(f.name||'');
+}
+function fileListFrom(files){
+  const dt=new DataTransfer();
+  files.forEach(f=>dt.items.add(f));
+  return dt.files;
+}
+function dropzoneHTML(o){
+  o=o||{};
+  const id=o.id,label=o.label||'图片';
+  const hint=o.hint||(o.multiple?'可一次选择多张图片':'支持 PNG、JPG、WebP、GIF、SVG');
+  const kind=o.kind||(o.multiple?'wide':'icon');
+  const style=o.margin?' style="margin-top:'+o.margin+'"':'';
+  return `<div class="dropzone-field"${style}>
+    <div class="dropzone-label">${label}</div>
+    <div class="dropzone" data-kind="${kind}">
+      <input class="dropzone-file" type="file" id="${id}" accept="image/*"${o.multiple?' multiple':''} aria-label="${label}">
+      <div class="dropzone-empty">
+        <span class="dropzone-ico" aria-hidden="true">${admIcon('upload')}</span>
+        <span class="dropzone-copy"><b>拖拽图片到这里，或点击选择</b><span class="tiny muted">${hint}</span></span>
+      </div>
+      <div class="dropzone-filled">
+        <div class="dropzone-previews"></div>
+        <div class="dropzone-bar">
+          <span class="dropzone-count tiny"></span>
+          <span class="dropzone-actions">
+            <button type="button" class="btn sm" data-dz-replace>更换</button>
+            <button type="button" class="btn sm ghost" data-dz-clear>清除</button>
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+function syncQuickIcon(input){
+  const f=input.files&&input.files[0]||null;
+  if(ADMIN.iconPreviewURL){URL.revokeObjectURL(ADMIN.iconPreviewURL);ADMIN.iconPreviewURL=null}
+  ADMIN.iconFile=f;
+  if(f)ADMIN.iconPreviewURL=URL.createObjectURL(f);
+}
+function renderDropzone(zone,input){
+  if(!zone||!input)return;
+  let show=Array.from(input.files||[]),sticky=false;
+  if(!show.length&&input.id==='qu-file'&&ADMIN.iconFile){show=[ADMIN.iconFile];sticky=true}
+  zone.classList.toggle('has-file',show.length>0);
+  const box=zone.querySelector('.dropzone-previews');
+  const count=zone.querySelector('.dropzone-count');
+  (zone._urls||[]).forEach(u=>{if(u!==ADMIN.iconPreviewURL)URL.revokeObjectURL(u)});
+  zone._urls=[];
+  if(box)box.replaceChildren();
+  if(!show.length){if(count)count.textContent='';return}
+  const kind=zone.dataset.kind||'icon';
+  show.forEach(f=>{
+    const img=document.createElement('img');
+    let url;
+    if(sticky&&ADMIN.iconPreviewURL)url=ADMIN.iconPreviewURL;
+    else if(!sticky&&input.id==='qu-file'&&f===ADMIN.iconFile&&ADMIN.iconPreviewURL)url=ADMIN.iconPreviewURL;
+    else{url=URL.createObjectURL(f);zone._urls.push(url)}
+    img.src=url;img.alt=f.name||'图片预览';
+    img.className=kind==='logo'?'dz-logo':(input.multiple?'dz-wide':'dz-icon');
+    if(box)box.appendChild(img);
+  });
+  if(count)count.textContent=show.length===1?(show[0].name||'已选择 1 张图片'):('已选择 '+show.length+' 张图片');
+}
+function mountDropzones(root){
+  (root||document).querySelectorAll('.dropzone').forEach(zone=>{
+    renderDropzone(zone,zone.querySelector('input[type=file]'));
+  });
+}
+function onDropzoneChange(input){
+  const all=Array.from(input.files||[]);
+  if(all.length){
+    const imgs=all.filter(isImageFile);
+    if(!imgs.length){input.value='';toast('请选择图片文件')}
+    else if(imgs.length!==all.length||(!input.multiple&&all.length>1)){
+      if(imgs.length<all.length)toast('已忽略非图片文件');
+      try{input.files=fileListFrom(input.multiple?imgs:[imgs[0]])}catch(e){input.value='';toast('无法读取图片')}
+    }
+  }
+  if(input.id==='qu-file')syncQuickIcon(input);
+  renderDropzone(input.closest('.dropzone'),input);
+}
 function appBySlug(s){return DB.apps.find(a=>a.app.slug===s)}
 function defaultIcon(a){return a.icons.find(i=>i.type==='default'&&!i.archivedAt)||a.icons.find(i=>!i.archivedAt)||a.icons[0]}
 /* 第 65 轮：图标时间权重。updatedAt 精确到秒，date 只有日期（按当天末），
@@ -2047,6 +2199,9 @@ function adminHead(title, lead, actions){
   return `<header class="admin-head"><div class="admin-head-text"><h1>${title}</h1>${lead?`<p class="lead">${lead}</p>`:''}</div>${actions?`<div class="admin-head-actions">${actions}</div>`:''}</header>`;
 }
 function adminShell(active,body){
+  document.querySelectorAll('#view .dropzone').forEach(z=>{
+    (z._urls||[]).forEach(u=>{try{if(u!==ADMIN.iconPreviewURL)URL.revokeObjectURL(u)}catch(e){}});
+  });
   const links=[['/admin','数据总览','layout-dashboard'],['/admin/apps','应用管理','app-window'],['/admin/categories','分类管理','grid-3x3'],['/admin/styles','风格管理','palette'],['/admin/types','类型设置','layout-list'],['/admin/designers','设计师管理','users-round'],['/admin/about','关于页面','info'],['/admin/security','安全防护','shield-check'],['/admin/settings','系统设置','settings']];
   const titles={'/admin':'数据总览','/admin/apps':'应用管理','/admin/categories':'分类管理','/admin/styles':'风格管理','/admin/types':'类型设置','/admin/designers':'设计师管理','/admin/about':'关于页面','/admin/security':'安全防护','/admin/settings':'系统设置'};
   const pending=(DB.suggestions||[]).filter(s=>s.status==='pending').length;
@@ -2679,8 +2834,7 @@ function viewAdminApps(){
       </div>
       <div class="panel"><h2>快速上传 <span class="tiny">给已有应用加图标，或顺手新建</span></h2>
         <label class="field"><span>所属应用 <span class="hint">输入应用名称或路径标识</span></span><input class="input" id="qu-app" list="qu-app-list" placeholder="例如：Arc Search" autocomplete="off"><datalist id="qu-app-list">${DB.apps.map(a=>`<option value="${esc(a.app.name)}"></option>`).join('')}</datalist></label>
-        <label class="field"><span>图标文件</span><input class="input" type="file" id="qu-file" accept="image/*"></label>
-        <div class="qu-preview hidden" id="qu-preview"><img id="qu-preview-img" alt="图标预览"><div class="tiny">已选择图标，提交后将加入该应用</div></div>
+        ${dropzoneHTML({id:'qu-file',label:'图标文件',hint:'选择后可先预览，提交时才会写入该应用'})}
         <div class="form-row"><label class="field"><span>变体名称 <span class="hint">选填</span></span><input class="input" id="qu-variant" placeholder="留空表示默认图标"></label>
         <label class="field"><span>日期</span><input class="input" type="date" id="qu-date" value="${new Date().toISOString().slice(0,10)}"></label></div>
         <div class="form-row"><label class="field"><span>类型</span><select class="input" id="qu-platform">${typeOptions(defaultTypeSlug())}</select></label>
@@ -2703,17 +2857,7 @@ function viewAdminApps(){
     ADMIN.appIndieOnly=e.target.checked;ADMIN.appPage=1;ADMIN.selectedApps.clear();
     viewAdminApps();restoreAppsAside(keep);
   });
-  const qf=$('#qu-file');
-  if(qf){
-    if(ADMIN.iconFile&&ADMIN.iconPreviewURL){const box=$('#qu-preview'),img=$('#qu-preview-img');if(box&&img){img.src=ADMIN.iconPreviewURL;box.classList.remove('hidden')}}
-    qf.addEventListener('change',e=>{
-      const f=e.target.files[0]||null;ADMIN.iconFile=f;
-      const box=$('#qu-preview'),img=$('#qu-preview-img');
-      if(ADMIN.iconPreviewURL){URL.revokeObjectURL(ADMIN.iconPreviewURL);ADMIN.iconPreviewURL=null}
-      if(f&&box&&img){ADMIN.iconPreviewURL=URL.createObjectURL(f);img.src=ADMIN.iconPreviewURL;box.classList.remove('hidden')}
-      else if(img&&box){img.removeAttribute('src');box.classList.add('hidden')}
-    });
-  }
+  mountDropzones();
   updateSelectionUI();
 }
 function updateSelectionUI(){
@@ -2762,20 +2906,25 @@ function deleteSelectedApps(){
   toast('已删除 '+removed.length+' 个应用，记得点「发布到线上」',4200);
 }
 function newAppModal(){
-  openModal(`<div class="modal"><h3>新建应用</h3><p class="small muted">创建应用记录，并附一张默认图标。</p>
+  openModal(`<div class="modal drawer" role="dialog" aria-modal="true" aria-labelledby="na-title">
+    <div class="drawer-head"><h3 id="na-title">新建应用</h3><button type="button" class="btn ghost drawer-x" data-act="closemodal" aria-label="关闭">×</button></div>
+    <div class="drawer-scroll">
+    <p class="small muted">创建应用记录，并附一张默认图标。</p>
     <label class="field"><span>应用名称</span><input class="input" id="na-name" placeholder="应用名称"></label>
     <label class="field"><span> slug（路径标识）</span><input class="input" id="na-slug" placeholder="留空自动生成"></label>
     <label class="field"><span>开发者</span><input class="input" id="na-dev" placeholder="开发者名称"></label>
     <label class="field"><span>App Store 链接</span><input class="input" id="na-store" placeholder="https://apps.apple.com/..."></label>
     <label class="field"><span>开发者网站</span><input class="input" id="na-web" placeholder="例如 example.com（可省略 https://）"></label>
     <label class="field"><span>产品简介</span><textarea class="input" id="na-summary" rows="3" placeholder="一两句话，留空则前台不显示"></textarea></label>
-    <label class="field"><span>图标文件</span><input class="input" type="file" id="na-file" accept="image/*"></label>
+    ${dropzoneHTML({id:'na-file',label:'图标文件',hint:'可不选。选中后先预览，创建时才会压缩并提取配色'})}
     <label class="field"><span>收录日期</span><input class="input" type="date" id="na-date" value="${new Date().toISOString().slice(0,10)}"></label>
     <label class="field"><span>图标风格 <span class="hint">可多选</span></span></label>${styleCheckboxes([],'na-styles')}
     <label class="field"><span>类型 <span class="hint">选项在「类型设置」中维护</span></span><select class="input" id="na-type">${typeOptions(defaultTypeSlug())}</select></label>
     <label class="field"><span>所属分类</span></label><div class="chip-list" id="na-cats">${categoryCheckboxes()}</div>
     <label class="sec-toggle" style="margin-top:10px"><input type="checkbox" id="na-indie"><span><b>独立开发者产品</b><div class="d">勾选后，该应用会出现在首页「独立开发者」分区。</div></span></label>
-    <div class="foot"><button class="btn" data-act="closemodal">${esc(t('cancel'))}</button><button class="btn primary" data-act="savenewapp">创建应用</button></div></div>`);
+    </div>
+    <div class="foot"><button class="btn" data-act="closemodal">${esc(t('cancel'))}</button><button class="btn primary" data-act="savenewapp">创建应用</button></div></div>`,'drawer-overlay');
+  const name=$('#na-name');if(name)name.focus();
 }
 async function saveNewApp(){
   const name=$('#na-name').value.trim();if(!name){toast('请填写名称');return}
@@ -2829,9 +2978,9 @@ function viewAdminAppEdit(slug){
     </div>
     <div class="panel" style="margin-top:4px"><h2>相关图片 <span class="tiny">前台详情页「全部变体」下方展示 · 无图时整块不显示</span></h2>
       <p class="small">展示设计师发布在网上的设计稿、过程图。支持任意宽高比。上传图最长边压到 1000px，发布后会存成独立图片文件。</p>
+      ${dropzoneHTML({id:'ri-file',label:'图片文件',multiple:true,kind:'wide',hint:'可一次拖入或选择多张。点「添加」后才会写入，最长边压到 1000px'})}
       <div class="ri-toolbar">
         <div class="ri-toolbar-add">
-          <input class="input" type="file" id="ri-file" accept="image/*" multiple>
           <input class="input ri-url" id="ri-url" placeholder="或填图片地址（https://… 或 related/…）">
           <button class="btn primary sm" data-act="riadd" data-slug="${esc(slug)}">添加</button>
         </div>
@@ -2843,6 +2992,7 @@ function viewAdminAppEdit(slug){
       <p class="tiny" style="margin:8px 0 0">删除先暂存本机。发布后访客才看不到这些图；发布前可用导航底部的「放弃更改」恢复。</p>
       <div class="ri-admin" id="ri-list">${relatedImagesAdminHTML(a,slug)}</div>
     </div>`);
+  mountDropzones();
 }
 function relatedImagesAdminHTML(a,slug){
   const imgs=relatedImagesOf(a);
@@ -3005,7 +3155,7 @@ function addIconModal(slug){
   const a=appBySlug(slug);if(!a)return;
   openModal(`<div class="modal"><h3>添加图标 · ${esc(a.app.name)}</h3>
     <p class="small muted">上传图片后会自动提取配色。</p>
-    <label class="field"><span>图标文件</span><input class="input" type="file" id="ai-file" accept="image/*"></label>
+    ${dropzoneHTML({id:'ai-file',label:'图标文件',hint:'选中后先预览，添加时才会压缩并提取配色'})}
     <div class="form-row"><label class="field"><span>变体名称 <span class="hint">例如：节日限定</span></span><input class="input" id="ai-variant" placeholder="留空表示默认图标"></label>
     <label class="field"><span>日期</span><input class="input" type="date" id="ai-date" value="${new Date().toISOString().slice(0,10)}"></label></div>
     <div class="form-row"><label class="field"><span>类型</span><select class="input" id="ai-platform">${typeOptions(defaultTypeSlug())}</select></label>
@@ -3024,18 +3174,31 @@ async function saveAddIcon(slug){
     designer:d?{id:d.id,slug:d.slug,name:d.name,avatarUrl:d.avatarUrl,twitter:d.twitter,website:d.website}:null};
   a.icons.push(newIcon);markIconUpdated(a,newIcon);log('为 '+a.app.name+' 添加图标');save(newIcon);closeModal();toast('图标已添加');viewAdminAppEdit(slug);
 }
-async function updateIconFile(slug,iconId){
+function updateIconFile(slug,iconId){
   const a=appBySlug(slug),i=a?.icons.find(x=>x.id===iconId);if(!i)return;
-  const inp=document.createElement('input');inp.type='file';inp.accept='image/*';
-  inp.onchange=async()=>{const f=inp.files[0];if(!f)return;const wasDefault=(i===defaultIcon(a));const r=await readImage(f);
-    /* 第 63 轮：只改这一枚变体，绝不把新图写进其它变体；并单独记该图标的更新时间 */
-    const dup=(a.icons||[]).some(x=>x!==i&&(String(x.url||'')===r.dataUrl||String(x.hdUrl||'')===r.hdUrl));
-    i.url=r.dataUrl;i.hdUrl=r.hdUrl;i.palette=r.palette;i.updatedAt=nowISO();
-    if(wasDefault||!a.defaultIconUrl)a.defaultIconUrl=r.dataUrl;
-    a.updatedAt=i.updatedAt;
-    log('更新 '+a.app.name+' 的图标图片'+(dup?'（与另一枚变体图片相同）':''));
-    save(i);toast(dup?'图标已更新，但这张图与另一枚变体相同':'图标已更新');viewAdminAppEdit(slug)};
-  inp.click();
+  openModal(`<div class="modal" role="dialog" aria-modal="true" aria-label="更换图标">
+    <h3>更换图标</h3>
+    <p class="small muted">${esc(a.app.name)} · 先预览新图，确认后只替换这一枚图标。</p>
+    <div class="row" style="gap:12px;margin:0 0 14px;align-items:center">
+      ${imgTag(i.url,'',a.app.name,true).replace('<img','<img style="width:56px;height:56px;border-radius:22.37%;object-fit:cover"')}
+      <div class="tiny muted">当前图标</div>
+    </div>
+    ${dropzoneHTML({id:'ui-file',label:'新图标',hint:'确认替换后才会写入，并重新提取配色'})}
+    <div class="foot"><button class="btn" data-act="closemodal">${esc(t('cancel'))}</button>
+      <button class="btn primary" data-act="saveupdateicon" data-slug="${esc(slug)}" data-icon="${esc(iconId)}">确认替换</button></div></div>`);
+}
+async function saveUpdateIcon(slug,iconId){
+  const a=appBySlug(slug),i=a?.icons.find(x=>x.id===iconId);if(!i)return;
+  const f=$('#ui-file')?.files[0];if(!f){toast('请先选择图标文件');return}
+  const wasDefault=(i===defaultIcon(a));
+  let r;try{r=await readImage(f)}catch(e){toast('图片读取失败，请换一张图片');return}
+  /* 第 63 轮：只改这一枚变体，绝不把新图写进其它变体；并单独记该图标的更新时间 */
+  const dup=(a.icons||[]).some(x=>x!==i&&(String(x.url||'')===r.dataUrl||String(x.hdUrl||'')===r.hdUrl));
+  i.url=r.dataUrl;i.hdUrl=r.hdUrl;i.palette=r.palette;i.updatedAt=nowISO();
+  if(wasDefault||!a.defaultIconUrl)a.defaultIconUrl=r.dataUrl;
+  a.updatedAt=i.updatedAt;
+  log('更新 '+a.app.name+' 的图标图片'+(dup?'（与另一枚变体图片相同）':''));
+  save(i);closeModal();toast(dup?'图标已更新，但这张图与另一枚变体相同':'图标已更新');viewAdminAppEdit(slug);
 }
 function iconUpdate(slug,iconId){
   const a=appBySlug(slug),i=a?.icons.find(x=>x.id===iconId);if(!i)return;
@@ -3230,7 +3393,7 @@ function viewAdminSettings(){
       <div class="panel"><h2>网站 Logo</h2>
         <p class="small">上传后替换前台左上角品牌图。建议使用透明背景的横向 PNG / SVG。发布后访客才会看到。</p>
         <div class="logo-preview"><img src="${logo}" alt="当前 Logo 预览"></div>
-        <label class="field" style="margin-top:14px"><span>选择图片</span><input class="input" type="file" id="st-logo" accept="image/*"></label>
+        ${dropzoneHTML({id:'st-logo',label:'选择图片',kind:'logo',margin:'14px',hint:'建议透明背景的横向 PNG 或 SVG。点「上传并应用」后才会替换'})}
         <div class="row wrap" style="gap:10px"><button class="btn primary" data-act="uploadlogo">上传并应用</button><button class="btn" data-act="resetlogo">恢复默认</button></div>
       </div>
       <div class="panel"><h2>配色数据 <span class="tiny">自动提取</span></h2>
@@ -3244,6 +3407,7 @@ function viewAdminSettings(){
       </div>
     </div>
     ${offlineMasterHTML()}`);
+  mountDropzones();
 }
 const SEC_ITEMS=[
   ['contextMenu','禁用右键菜单','阻止通过右键查看图片、页面菜单与元素信息'],
@@ -3534,6 +3698,7 @@ document.addEventListener('click',e=>{
     case 'doimport':doImport(+el.dataset.i);break;
     case 'quickupload':quickUpload();break;
     case 'createdesigner':createDesigner();break;
+    case 'closemodal':closeModal();break;
     case 'newapp':newAppModal();break;
     case 'savenewapp':saveNewApp();break;
     case 'saveapp':saveAppDetails(el.dataset.slug);break;
@@ -3554,6 +3719,7 @@ document.addEventListener('click',e=>{
     case 'addicon':addIconModal(el.dataset.slug);break;
     case 'saveaddicon':saveAddIcon(el.dataset.slug);break;
     case 'updateicon':updateIconFile(el.dataset.slug,el.dataset.icon);break;
+    case 'saveupdateicon':saveUpdateIcon(el.dataset.slug,el.dataset.icon);break;
     case 'iconupdate':iconUpdate(el.dataset.slug,el.dataset.icon);break;
     case 'saveiconupdate':saveIconUpdate(el.dataset.slug,el.dataset.icon);break;
     case 'archiveicon':archiveIcon(el.dataset.slug,el.dataset.icon);break;
@@ -3791,8 +3957,60 @@ document.addEventListener('click',e=>{
     case 'cmssync':{publishNow();break}
   }
 });
+function fileDrag(dt){
+  if(!dt||!dt.types)return false;
+  const types=Array.from(dt.types);
+  return types.indexOf('Files')>=0||types.indexOf('application/x-moz-file')>=0;
+}
+document.addEventListener('dragover',e=>{
+  if(!fileDrag(e.dataTransfer))return;
+  e.preventDefault();
+  const zone=e.target.closest&&e.target.closest('.dropzone');
+  document.querySelectorAll('.dropzone.is-drag').forEach(z=>{if(z!==zone)z.classList.remove('is-drag')});
+  if(zone)zone.classList.add('is-drag');
+});
+document.addEventListener('dragleave',e=>{
+  const zone=e.target.closest&&e.target.closest('.dropzone');
+  if(!zone)return;
+  if(e.relatedTarget&&zone.contains(e.relatedTarget))return;
+  zone.classList.remove('is-drag');
+});
+document.addEventListener('drop',e=>{
+  if(!fileDrag(e.dataTransfer))return;
+  e.preventDefault();
+  document.querySelectorAll('.dropzone.is-drag').forEach(z=>z.classList.remove('is-drag'));
+  const zone=e.target.closest&&e.target.closest('.dropzone');
+  if(!zone)return;
+  const input=zone.querySelector('input[type=file]');
+  if(!input)return;
+  const all=Array.from(e.dataTransfer.files||[]);
+  const imgs=all.filter(isImageFile);
+  if(!imgs.length){toast('请拖入图片文件');return}
+  if(imgs.length<all.length)toast('已忽略非图片文件');
+  try{input.files=fileListFrom(input.multiple?imgs:[imgs[0]])}catch(err){toast('无法读取拖入的图片');return}
+  input.dispatchEvent(new Event('change',{bubbles:true}));
+});
+document.addEventListener('click',e=>{
+  const rep=e.target.closest&&e.target.closest('[data-dz-replace]');
+  const clr=e.target.closest&&e.target.closest('[data-dz-clear]');
+  if(rep||clr){
+    e.preventDefault();
+    const zone=(rep||clr).closest('.dropzone');
+    const input=zone&&zone.querySelector('input[type=file]');
+    if(!input)return;
+    if(rep){input.click();return}
+    input.value='';
+    input.dispatchEvent(new Event('change',{bubbles:true}));
+    return;
+  }
+  const lab=e.target.closest&&e.target.closest('.dropzone-label');
+  if(!lab)return;
+  const input=lab.parentElement&&lab.parentElement.querySelector('input[type=file]');
+  if(input)input.click();
+});
 document.addEventListener('change',e=>{
   const el=e.target;
+  if(el.classList&&el.classList.contains('dropzone-file')){onDropzoneChange(el);return}
   if(el.matches('[data-act="icondesigner"]'))setIconDesigner(el.dataset.slug,el.dataset.icon,el.value);
   else if(el.matches('[data-act="icontype"]'))setIconType(el.dataset.slug,el.dataset.icon,el.value);
   else if(el.matches('[data-act="iconstyle"]'))setIconStyle(el.dataset.slug,el.dataset.icon,el.value);
