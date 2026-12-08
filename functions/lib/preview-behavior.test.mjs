@@ -147,6 +147,21 @@ test('detail HD logo reserves a box so the grain loading state can paint', () =>
   assert.match(pub, /observeImages\(\); \/\* 弹窗里的高清图也纳入 Static grain 观察 \*\//);
 });
 
+test('retired og.png 404s instead of the html shell', async () => {
+  const routes = JSON.parse(fs.readFileSync(new URL('../../_routes.json', import.meta.url), 'utf8'));
+  assert.equal(routes.exclude.includes('/og.png'), false);
+  assert.equal(routes.exclude.includes('/og-v6.png'), true);
+  const { onRequest } = await import('../[[path]].js');
+  const res = await onRequest({
+    request: new Request('https://logoicon.cn/og.png?v=5'),
+    env: { ASSETS: { fetch() { throw new Error('old og.png must not be fetched'); } } },
+  });
+  assert.equal(res.status, 404);
+  assert.equal(res.headers.get('content-type'), 'text/plain; charset=utf-8');
+  assert.equal(res.headers.get('x-robots-tag'), 'noindex');
+  assert.equal(await res.text(), 'Not Found');
+});
+
 test('clicking a related image opens the public lightbox', () => {
   const start = pub.indexOf("const el=e.target.closest('[data-act]')");
   assert.ok(start > 0);

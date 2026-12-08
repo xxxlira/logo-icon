@@ -115,6 +115,16 @@ function finishCatalog(res, status, request) {
 export async function onRequest(ctx) {
   const { request, env } = ctx;
   const url = new URL(request.url);
+  /* 分享图已改名为 /og-v6.png。缺失的静态文件会被 Pages 回退成首页 HTML 200，
+     爬虫还会把旧地址当成一张图。这里直接 404，查询参数也算在内。 */
+  if (url.pathname === '/og.png') {
+    const headers = security(new Headers({
+      'Content-Type': 'text/plain; charset=utf-8',
+      'Cache-Control': HTML_404_CACHE,
+      'X-Robots-Tag': 'noindex',
+    }));
+    return new Response(request.method === 'HEAD' ? null : 'Not Found', { status: 404, headers });
+  }
   if (CATALOG_FILES[url.pathname]) return catalogResponse(request, env, url);
   if (lastSegmentHasDot(url.pathname)) {
     return env.ASSETS.fetch(request);
