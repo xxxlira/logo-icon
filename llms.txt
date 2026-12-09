@@ -1,7 +1,7 @@
 # APP LOGO 图标收藏馆 / Logo Icon Museum
 
 > 收录 749 个应用、764 枚 App 图标的中文设计参考库。每枚图标含 3-5 个代表性配色、风格、分类、设计师、平台与高清图 URL。
-> 数据版本 pmxflet1u-op3yt2o0，generatedAt 2026-12-09T03:53:29.526Z。图片 URL 为绝对 HTTPS 地址。
+> 数据版本 pmxfoyfgw-lkgepo6q，generatedAt 2026-12-09T05:32:19.708Z。图片 URL 为绝对 HTTPS 地址。
 
 详情页只有一套地址：`/apps/{slug}`。显示名路径会 301 到 slug。完整 URL 列表在 [/sitemap.xml](https://logoicon.cn/sitemap.xml)，每条图标的 `url` 字段与 sitemap 相同。应用可带 `summary`（产品简介）；字段为空或不写时，详情页和更新列表都不展示简介。更新列表在 `/{lang}/app/updated`，按月纵向排列。
 
@@ -20,7 +20,7 @@
 - [`?style=gradient`](https://logoicon.cn/zh/app/style/gradient): 玻璃 / Glass（164 枚，slug `gradient`）
 - [`?style=line`](https://logoicon.cn/zh/app/style/line): 线性 / Line（66 枚，slug `line`）
 - [`?style=text`](https://logoicon.cn/zh/app/style/text): 文字 / Wordmark（95 枚，slug `text`）
-- [`?style=3d`](https://logoicon.cn/zh/app/style/3d): 3D/黏土 / 3D/Clay（68 枚，slug `3d`）
+- [`?style=3d`](https://logoicon.cn/zh/app/style/3d): 3D/黏土 / 3D/Clay（69 枚，slug `3d`）
 - [`?style=minimal`](https://logoicon.cn/zh/app/style/minimal): 渐变 / Gradient（246 枚，slug `minimal`）
 - [`?style=glass`](https://logoicon.cn/zh/app/style/glass): 拟物 / Skeuomorphic（37 枚，slug `glass`）
 - [`?style=skeuomorphic`](https://logoicon.cn/zh/app/style/skeuomorphic): 拟人 / Mascot（209 枚，slug `skeuomorphic`）
