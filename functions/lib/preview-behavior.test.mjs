@@ -211,6 +211,26 @@ test('collection date writes the icon date publish keeps', () => {
   assert.equal(fixedOut.icons[0].updatedAt, '2026-12-10T03:00:00.000Z');
 });
 
+test('public theme toggle matches the site logo and stays off admin', () => {
+  assert.match(pub, /\.brand\{[^}]*width:40px;height:40px;border-radius:50%;background:rgba\(0,0,0,\.05\)/);
+  assert.match(pub, /\.theme-toggle\{[^}]*width:40px;height:40px;border-radius:50%;background:rgba\(0,0,0,\.05\)/);
+  assert.match(pub, /width="22" height="22"/);
+  assert.match(pub, /localStorage\.getItem\('logoicon-theme'\)/);
+  assert.match(pub, /localStorage\.setItem\('logoicon-theme',dark\?'dark':'light'\)/);
+  assert.match(pub, /data-act="theme"/);
+  assert.doesNotMatch(pub, /prefers-color-scheme/);
+  assert.doesNotMatch(admin, /theme-toggle|logoicon-theme|data-theme/);
+  const nav = pub.slice(pub.indexOf('function renderNav'), pub.indexOf('function closeNavMenu'));
+  const wall = nav.indexOf('href="#/wall"');
+  const toggle = nav.indexOf('themeToggleHTML()');
+  assert.ok(wall > 0 && toggle > wall);
+  const rowStart = pub.indexOf('["切换浅色或暗夜模式",');
+  const rowEnd = pub.indexOf('],', rowStart);
+  const row = new Function('return ' + pub.slice(rowStart, rowEnd + 1))();
+  assert.equal(row.length, 15);
+  assert.equal(row[2], 'Switch light or dark mode');
+});
+
 test('clicking a related image opens the public lightbox', () => {
   const start = pub.indexOf("const el=e.target.closest('[data-act]')");
   assert.ok(start > 0);
