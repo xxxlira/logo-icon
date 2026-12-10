@@ -210,7 +210,7 @@ export function buildLlmsTxt(db, iconsIndex) {
   const examples = want.filter(s => have.has(s));
   if (!examples.length && apps[0] && apps[0].app) examples.push(apps[0].app.slug);
   const exampleLines = examples.map(s => `- [${ORIGIN}/apps/${s}](${ORIGIN}/apps/${s})`);
-  return `# APP LOGO 图标收藏馆 / Logo Icon Museum
+  return `# logo icon / Logo Icon Museum
 
 > 收录 ${appCount} 个应用、${iconCount} 枚 App 图标的中文设计参考库。每枚图标含 3-5 个代表性配色、风格、分类、设计师、平台与高清图 URL。
 > 数据版本 ${version || '（见 /icons.json 的 version）'}，generatedAt ${generated || '见 /icons.json'}。图片 URL 为绝对 HTTPS 地址。
