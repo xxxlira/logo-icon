@@ -1,4 +1,4 @@
-# APP LOGO 图标收藏馆 / Logo Icon Museum
+# logo icon / Logo Icon Museum
 
 > 收录 773 个应用、789 枚 App 图标的中文设计参考库。每枚图标含 3-5 个代表性配色、风格、分类、设计师、平台与高清图 URL。
 > 数据版本 pmxh5jaig-jftvxigm，generatedAt 2026-12-10T06:04:34.704Z。图片 URL 为绝对 HTTPS 地址。

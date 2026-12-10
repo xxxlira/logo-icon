@@ -1,5 +1,5 @@
 /* ============================================================================
- * APP LOGO 图标收藏馆 · 在线 CMS 后端（Cloudflare Pages Functions）
+ * logo icon · 在线 CMS 后端（Cloudflare Pages Functions）
  * 路由：/api/cms
  *
  * 让纯静态站点拥有「登录后在线编辑并保存」的能力，不额外购买数据库：
