@@ -162,6 +162,55 @@ test('retired og.png 404s instead of the html shell', async () => {
   assert.equal(await res.text(), 'Not Found');
 });
 
+test('collection date writes the icon date publish keeps', () => {
+  assert.match(admin, /id="ed-date" value="\$\{esc\(String\(defaultIcon\(a\)\?\.date\|\|a\.updatedAt\|\|''\)\.slice\(0,10\)\)\}"/);
+  assert.match(admin, /if\(d\)applyCollectionDate\(a,d\)/);
+  assert.doesNotMatch(admin, /a\.updatedAt=d;const ic=defaultIcon/);
+  const { applyCollectionDate } = loadFns(admin, ['applyCollectionDate'],
+    "const nowISO=()=>'2026-12-10T03:00:00.000Z';\nfunction defaultIcon(a){return a.icons.find(i=>i.type==='default'&&!i.archivedAt)||a.icons[0]}");
+  const app = {
+    updatedAt: '2026-12-02T13:20:31.303Z',
+    icons: [{ id: 'i1', type: 'default', date: '2026-11-24', updatedAt: '2026-12-02T13:20:31.303Z' }],
+  };
+  assert.equal(applyCollectionDate(app, '2026-11-24'), false);
+  assert.equal(app.icons[0].updatedAt, '2026-12-02T13:20:31.303Z');
+  assert.equal(applyCollectionDate(app, '2024-06-15'), true);
+  assert.equal(app.icons[0].date, '2024-06-15');
+  assert.equal(app.updatedAt, '2026-12-02T13:20:31.303Z');
+  assert.equal(app.icons[0].updatedAt, '2026-12-10T03:00:00.000Z');
+
+  const start = cms.indexOf('const slugKeyOf');
+  const end = cms.indexOf('/* 第 59 轮');
+  const { mergeIncremental } = new Function(cms.slice(start, end) + '\nreturn {mergeIncremental};')();
+  const baseApp = {
+    app: { slug: 'runna', name: 'Runna' },
+    updatedAt: '2026-12-02T13:20:31.303Z',
+    icons: [{ id: 'i1', type: 'default', date: '2026-11-24', updatedAt: '2026-12-02T13:20:31.303Z' }],
+  };
+  const baseline = {
+    generatedAt: '2026-12-10T02:25:47.040Z',
+    apps: [JSON.parse(JSON.stringify(baseApp))],
+    designers: [], categories: [], styles: [], types: [],
+  };
+  const older = JSON.parse(JSON.stringify(baseline));
+  older.apps[0].updatedAt = '2024-06-15';
+  older.apps[0].icons[0].date = '2024-06-15';
+  const olderOut = mergeIncremental(older, baseline, {}, '2026-12-10T03:00:00.000Z').p.apps[0];
+  assert.equal(olderOut.icons[0].date, '2026-11-24');
+  assert.equal(olderOut.updatedAt, '2026-12-02T13:20:31.303Z');
+  const later = JSON.parse(JSON.stringify(baseline));
+  later.apps[0].updatedAt = '2027-06-01';
+  later.apps[0].icons[0].date = '2027-06-01';
+  const laterOut = mergeIncremental(later, baseline, {}, '2026-12-10T03:00:00.000Z').p.apps[0];
+  assert.equal(laterOut.updatedAt, '2027-06-01');
+  assert.equal(laterOut.icons[0].date, '2026-11-24');
+  const fixed = JSON.parse(JSON.stringify(baseline));
+  assert.equal(applyCollectionDate(fixed.apps[0], '2024-06-15'), true);
+  const fixedOut = mergeIncremental(fixed, baseline, {}, '2026-12-10T03:00:00.000Z').p.apps[0];
+  assert.equal(fixedOut.icons[0].date, '2024-06-15');
+  assert.equal(fixedOut.icons[0].updatedAt, '2026-12-10T03:00:00.000Z');
+});
+
 test('clicking a related image opens the public lightbox', () => {
   const start = pub.indexOf("const el=e.target.closest('[data-act]')");
   assert.ok(start > 0);

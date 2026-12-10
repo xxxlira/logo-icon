@@ -2956,7 +2956,7 @@ function viewAdminAppEdit(slug){
           <label class="field"><span>应用名称</span><input class="input" id="ed-name" value="${esc(a.app.name)}"></label>
           <label class="field"><span>路径标识</span><input class="input" id="ed-slug" value="${esc(a.app.slug)}" disabled></label>
           <label class="field"><span>开发者</span><input class="input" id="ed-dev" value="${esc(a.app.developer?.name||'')}" placeholder="添加图标前必须先填写开发者"></label>
-          <label class="field"><span>收录日期 <span class="hint">同时更新主图标日期</span></span><input class="input" type="date" id="ed-date" value="${esc(String(a.updatedAt||defaultIcon(a)?.date||'').slice(0,10))}"></label>
+          <label class="field"><span>收录日期 <span class="hint">同时更新主图标日期</span></span><input class="input" type="date" id="ed-date" value="${esc(String(defaultIcon(a)?.date||a.updatedAt||'').slice(0,10))}"></label>
         </div>
         <div class="panel"><h2>链接与产品简介</h2>
           <label class="field"><span>App Store 链接</span><input class="input" id="ed-store" value="${esc(a.app.storeUrl||'')}"></label>
@@ -3126,10 +3126,26 @@ function setIconDate(slug,id,v){
   i.date=v||'';markIconUpdated(a,i);
   log('修改 '+a.app.name+' 的图标日期');save();toast('日期已保存');
 }
+/* 收录日期是主图标的 date。首页默认排序、更新记录按这个字段分组。
+   应用 updatedAt 是编辑时钟：发布合并只留下时间戳不更旧的那一版。
+   把收录日期写进 updatedAt 时，早于上次编辑的日期会被当成旧草稿丢掉，
+   图标 date 也因为图标 updatedAt 没变而留在线上的旧值。
+   这里只改主图标 date，并把该图标的 updatedAt 推到比原来新，发布才会收下。 */
+function applyCollectionDate(a,d){
+  const ic=defaultIcon(a);
+  if(!a||!ic||!d)return false;
+  if(String(ic.date||'').slice(0,10)===d)return false;
+  ic.date=d;
+  const t=nowISO();
+  const prev=Date.parse(ic.updatedAt||'')||0;
+  const now=Date.parse(t)||0;
+  ic.updatedAt=now>prev?t:new Date((prev||now)+1000).toISOString();
+  return true;
+}
 function setAppDate(slug,v){
   const a=appBySlug(slug);if(!a)return;
   const d=v||nowISO().slice(0,10);
-  a.updatedAt=d;const ic=defaultIcon(a);if(ic)ic.date=d;
+  applyCollectionDate(a,d);
   log('修改应用日期：'+a.app.name);save();toast('日期已保存');
 }
 function saveAppDetails(slug){
@@ -3148,7 +3164,7 @@ function saveAppDetails(slug){
   const st=checkedValues('ed-styles');
   a.icons.forEach(ic=>setIconStyles(ic,st));
   const d=$('#ed-date')?.value||'';
-  if(d){a.updatedAt=d;const ic=defaultIcon(a);if(ic)ic.date=d}else a.updatedAt=nowISO();
+  if(d)applyCollectionDate(a,d);else a.updatedAt=nowISO();
   log('更新应用信息：'+a.app.name);save();toast('已保存');viewAdminAppEdit(slug);
 }
 function addIconModal(slug){
