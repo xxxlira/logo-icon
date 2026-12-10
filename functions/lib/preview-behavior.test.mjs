@@ -242,3 +242,195 @@ test('clicking a related image opens the public lightbox', () => {
   assert.match(admin, /case 'riview':/);
   assert.match(admin, /openRelatedLightbox\(im\.url,ap\.app\.name\)/);
 });
+
+const FILTER_FNS = [
+  'iconTime', 'defaultIcon', 'latestIcon', 'iconStyles', 'browseIcons',
+  'ensureTypes', 'isWebPlatform', 'sectionIcons',
+  'categoryCount', 'designerCount', 'styleCount', 'noStyleCount',
+  'colorGroupKey', 'colorFamily', 'activeColorGroups',
+  'ensureCategories', 'ensureStyles', 'catName', 'homeTab', 'filterNav',
+];
+
+function loadScope(names, scope) {
+  const code = names.map(name => extractFunction(pub, name)).join('\n');
+  const keys = Object.keys(scope);
+  return new Function(...keys, code + '\nreturn {' + names.join(',') + '};')(...keys.map(k => scope[k]));
+}
+
+function filterScope(DB) {
+  const groupsStart = pub.indexOf('const COLOR_GROUPS=[');
+  const groupsEnd = pub.indexOf('];', groupsStart);
+  const COLOR_GROUPS = new Function(pub.slice(groupsStart, groupsEnd + 2) + '\nreturn COLOR_GROUPS;')();
+  return loadScope(FILTER_FNS, {
+    DB,
+    COLOR_GROUPS,
+    COLOR_MAX: 18,
+    CAT_ZH: {},
+    esc: s => String(s == null ? '' : s),
+  });
+}
+
+function pillsOf(html) {
+  const row = html.split('class="f-row sub"')[1] || '';
+  const pills = [];
+  const re = /<button class="f-pill(?: [^"]*)?"([^>]*)>([\s\S]*?)<\/button>/g;
+  let m;
+  while ((m = re.exec(row))) {
+    const attrs = m[1];
+    const body = m[2].replace(/<[^>]+>/g, '');
+    const sup = (m[2].match(/<sup>([^<]*)<\/sup>/) || [])[1] || '';
+    pills.push({
+      act: (attrs.match(/data-act="([^"]*)"/) || [])[1] || '',
+      v: (attrs.match(/data-v="([^"]*)"/) || [])[1] || '',
+      label: body.replace(sup, '').trim(),
+      count: sup,
+    });
+  }
+  return pills;
+}
+
+function expectSectionPills(api, platform, tab, entries) {
+  const p = new URLSearchParams();
+  p.set('platform', platform);
+  p.set('tab', tab);
+  p.set('more', '1');
+  const icons = api.sectionIcons(p);
+  const pills = pillsOf(api.filterNav(p));
+  const all = pills.find(x => x.act === 'fclear');
+  assert.equal(all && all.count, String(icons.length), platform + ' ' + tab + ' total');
+  const shown = pills.filter(x => x.act === 'fpick');
+  assert.equal(shown.length, entries.length, platform + ' ' + tab + ' options');
+  entries.forEach((entry, i) => {
+    assert.equal(shown[i].v, entry.v);
+    assert.equal(shown[i].count, String(entry.count));
+  });
+  assert.equal(shown.some(x => x.count === '0'), false);
+}
+
+test('web filter counts stay on the web catalog and zero options stay hidden', () => {
+  assert.match(pub, /function sectionIcons\(p\)/);
+  assert.match(pub, /activeColorGroups\(icons\)/);
+  assert.doesNotMatch(pub, /全部<sup>\$\{browseIcons\(\)\.length\}<\/sup>/);
+  assert.match(admin, /function categoryCount\(slug\)\{return browseIcons\(\)\.filter\(i=>i\.categorySlugs\.includes\(slug\)\)\.length\}/);
+  assert.match(admin, /function designerCount\(slug\)\{return browseIcons\(\)\.filter\(i=>i\.designerSlug===slug\)\.length\}/);
+
+  const DB = {
+    settings: { homeCategoryCount: 1 },
+    types: [
+      { slug: 'ios', name: 'iOS', zh: 'iOS', visible: true, order: 0 },
+      { slug: 'web', name: '网站', zh: 'Web网站', visible: true, order: 1 },
+    ],
+    designers: [
+      { slug: 'moon', name: 'Moon' },
+      { slug: 'katya', name: 'Katya N.' },
+    ],
+    categories: [
+      { slug: 'empty', zh: '空', name: 'Empty', visible: true, order: 0, count: 0 },
+      { slug: 'tools', zh: '工具', name: 'Tools', visible: true, order: 1, count: 99 },
+      { slug: 'music', zh: '音乐', name: 'Music', visible: true, order: 2, count: 40 },
+    ],
+    styles: [
+      { slug: 'flat', zh: '扁平', name: 'Flat', visible: true, order: 0, count: 0 },
+      { slug: 'line', zh: '线性', name: 'Line', visible: true, order: 1, count: 7 },
+    ],
+    apps: [
+      { app: { slug: 'web-1', name: 'Web', categories: [{ slug: 'tools', zh: '工具' }] },
+        icons: [{ id: 'w', type: 'default', platform: 'web', designer: { slug: 'katya', name: 'Katya N.' }, styles: ['flat'], palette: ['#000000'], date: '2026-01-02' }] },
+      { app: { slug: 'ios-1', name: 'Moon App', categories: [{ slug: 'music', zh: '音乐' }] },
+        icons: [{ id: 'a', type: 'default', platform: 'ios', designer: { slug: 'moon', name: 'Moon' }, styles: ['line'], palette: ['#ff0000'], date: '2026-01-03' }] },
+      { app: { slug: 'ios-2', name: 'Plain', categories: [{ slug: 'tools', zh: '工具' }] },
+        icons: [{ id: 'b', type: 'default', platform: 'ios', designer: null, styles: [], palette: ['#ffffff'], date: '2026-01-01' }] },
+    ],
+  };
+  const api = filterScope(DB);
+  const web = new URLSearchParams('platform=web&tab=designer&more=1');
+  const app = new URLSearchParams('platform=app&tab=designer&more=1');
+  assert.equal(api.sectionIcons(web).length, 1);
+  assert.equal(api.sectionIcons(app).length, 2);
+  assert.equal(api.sectionIcons(new URLSearchParams()).length, 2);
+
+  expectSectionPills(api, 'web', 'designer', [{ v: 'katya', count: 1 }]);
+  expectSectionPills(api, 'app', 'designer', [{ v: 'moon', count: 1 }]);
+  assert.doesNotMatch(api.filterNav(web), /Moon/);
+  assert.match(api.filterNav(app), /data-v="moon"/);
+
+  const webCats = pillsOf(api.filterNav(new URLSearchParams('platform=web&tab=category')));
+  assert.deepEqual(webCats.filter(x => x.act === 'fpick').map(x => x.v + ':' + x.count), ['tools:99']);
+  assert.equal(webCats.some(x => x.label === '更多' || x.act === 'fmore'), false);
+  const appCats = pillsOf(api.filterNav(new URLSearchParams('platform=app&tab=category&more=1')));
+  assert.deepEqual(appCats.filter(x => x.act === 'fpick').map(x => x.v + ':' + x.count), ['tools:99', 'music:40']);
+
+  expectSectionPills(api, 'web', 'style', [{ v: 'flat', count: 1 }]);
+  const appStyles = pillsOf(api.filterNav(new URLSearchParams('platform=app&tab=style&more=1')));
+  assert.deepEqual(appStyles.filter(x => x.act === 'fpick').map(x => x.v + ':' + x.count), ['__none__:1', 'line:7']);
+
+  const webColors = pillsOf(api.filterNav(new URLSearchParams('platform=web&tab=color'))).filter(x => x.act === 'fpick');
+  const appColors = pillsOf(api.filterNav(new URLSearchParams('platform=app&tab=color'))).filter(x => x.act === 'fpick');
+  assert.deepEqual(webColors.map(x => x.v), ['black']);
+  assert.ok(appColors.some(x => x.v === 'red'));
+  assert.ok(appColors.some(x => x.v === 'white'));
+  assert.equal(webColors.some(x => x.v === 'red'), false);
+});
+
+test('published catalog badges follow the open section', () => {
+  const DB = JSON.parse(fs.readFileSync(new URL('../../site-db.json', import.meta.url), 'utf8'));
+  const api = filterScope(DB);
+  const webP = new URLSearchParams('platform=web');
+  const appP = new URLSearchParams('platform=app');
+  const web = api.sectionIcons(webP);
+  const app = api.sectionIcons(appP);
+  assert.ok(web.length > 0 && app.length > web.length);
+  assert.equal(web.length + app.length, api.browseIcons().length);
+
+  for (const tab of ['designer', 'category', 'style', 'color']) {
+    for (const [platform, icons] of [['web', web], ['app', app]]) {
+      const p = new URLSearchParams('platform=' + platform + '&tab=' + tab + '&more=1');
+      const pills = pillsOf(api.filterNav(p));
+      const all = pills.find(x => x.act === 'fclear');
+      assert.equal(all.count, String(icons.length), platform + ' ' + tab);
+      const options = pills.filter(x => x.act === 'fpick');
+      assert.ok(options.length > 0, platform + ' ' + tab);
+      assert.equal(options.some(x => Number(x.count) <= 0), false, platform + ' ' + tab);
+    }
+  }
+
+  const webDesigners = pillsOf(api.filterNav(new URLSearchParams('platform=web&tab=designer&more=1')));
+  const appDesigners = pillsOf(api.filterNav(new URLSearchParams('platform=app&tab=designer&more=1')));
+  const moon = DB.designers.find(d => d.name === 'Moon');
+  assert.ok(moon);
+  assert.equal(api.designerCount(moon.slug, web), 0);
+  assert.ok(api.designerCount(moon.slug, app) > 0);
+  assert.equal(webDesigners.some(x => x.v === moon.slug), false);
+  assert.equal(appDesigners.some(x => x.v === moon.slug), true);
+  for (const d of DB.designers) {
+    const n = api.designerCount(d.slug, web);
+    const pill = webDesigners.find(x => x.v === d.slug);
+    if (n === 0) assert.equal(pill, undefined, d.name);
+    else assert.equal(pill && pill.count, String(n), d.name);
+  }
+
+  const webCats = pillsOf(api.filterNav(new URLSearchParams('platform=web&tab=category&more=1')));
+  for (const c of DB.categories.filter(c => c.visible !== false)) {
+    const n = api.categoryCount(c.slug, web);
+    const pill = webCats.find(x => x.v === c.slug);
+    if (n === 0) assert.equal(pill, undefined, c.zh || c.slug);
+    else assert.equal(pill && pill.count, String((+c.count > 0) ? +c.count : n), c.zh || c.slug);
+  }
+  const webStyles = pillsOf(api.filterNav(new URLSearchParams('platform=web&tab=style&more=1')));
+  for (const s of DB.styles.filter(s => s.visible !== false)) {
+    const n = api.styleCount(s.slug, web);
+    const pill = webStyles.find(x => x.v === s.slug);
+    if (n === 0) assert.equal(pill, undefined, s.zh || s.slug);
+    else assert.equal(pill && pill.count, String((+s.count > 0) ? +s.count : n), s.zh || s.slug);
+  }
+  const appStyles = pillsOf(api.filterNav(new URLSearchParams('platform=app&tab=style&more=1')));
+  for (const s of DB.styles.filter(s => s.visible !== false)) {
+    const n = api.styleCount(s.slug, app);
+    const pill = appStyles.find(x => x.v === s.slug);
+    if (n === 0) assert.equal(pill, undefined, 'app ' + (s.zh || s.slug));
+    else assert.equal(pill && pill.count, String((+s.count > 0) ? +s.count : n), 'app ' + (s.zh || s.slug));
+  }
+  assert.ok(api.activeColorGroups().length >= api.activeColorGroups(web).length);
+  assert.ok(api.activeColorGroups(web).every(c => c.count > 0));
+  assert.ok(api.activeColorGroups(app).every(c => c.count > 0));
+});
