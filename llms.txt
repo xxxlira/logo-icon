@@ -1,7 +1,7 @@
 # logo icon / Logo Icon Museum
 
 > 收录 773 个应用、789 枚 App 图标的中文设计参考库。每枚图标含 3-5 个代表性配色、风格、分类、设计师、平台与高清图 URL。
-> 数据版本 pmxh5jaig-jftvxigm，generatedAt 2026-12-10T06:04:34.704Z。图片 URL 为绝对 HTTPS 地址。
+> 数据版本 pmxh91y4x-o5uznecm，generatedAt 2026-12-10T07:42:46.872Z。图片 URL 为绝对 HTTPS 地址。
 
 详情页只有一套地址：`/apps/{slug}`。显示名路径会 301 到 slug。完整 URL 列表在 [/sitemap.xml](https://logoicon.cn/sitemap.xml)，每条图标的 `url` 字段与 sitemap 相同。应用可带 `summary`（产品简介）；字段为空或不写时，详情页和更新列表都不展示简介。更新列表在 `/{lang}/app/updated`，按月纵向排列。
 
