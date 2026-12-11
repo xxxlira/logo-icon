@@ -2187,7 +2187,7 @@ function openRelatedLightbox(url,name){
   </div>`);
   $('#overlay').classList.add('lb-overlay');
 }
-const ADMIN={importResults:[],importQuery:'',importCountry:'cn',importEntity:'software',importBusy:false,importError:'',iconFile:null,newAppFile:null,suggTab:'open',appQuery:'',appIndieOnly:false,appSort:'',appPage:1,appPageSize:10,selectedApps:new Set(),captchaQ:null,iconPreviewURL:null};
+const ADMIN={importResults:[],importQuery:'',importCountry:'cn',importEntity:'software',importBusy:false,importError:'',iconFile:null,newAppFile:null,suggTab:'open',appQuery:'',appIndieOnly:false,appSort:'desc',appPage:1,appPageSize:10,selectedApps:new Set(),captchaQ:null,iconPreviewURL:null};
 try{const _ps=+localStorage.getItem('iconmuseum_admin_pagesize');if([10,20,50].includes(_ps))ADMIN.appPageSize=_ps}catch(e){}
 const isAdmin=()=>sessionStorage.getItem('iconmuseum_admin')==='1';
 function admIcon(name,cls=''){return `<svg class="adm-ico ${cls}" viewBox="0 0 24 24" aria-hidden="true"><use href="#ki-${esc(name)}"></use></svg>`}
@@ -2737,20 +2737,22 @@ function restoreAppsAside(k){
   set('qu-designer',k.qudesigner);set('qu-web',k.quweb);
   if(k.styles)$$('#qu-styles input').forEach(el=>{el.checked=k.styles.includes(el.value)});
 }
-/* 列表「更新日期」优先显示应用 updatedAt。只有日期时，用同一天里图标的时分秒区分先后。 */
+/* 编辑时间：应用 updatedAt 与每一枚图标 updatedAt 里最晚的一个。
+   只有日期的值按 UTC 零点计，同一天里带时分秒的图标时间会更晚。
+   没有编辑时间记 0，排序时沉到最后。不回退到收录日期。 */
 function adminUpdateStamp(a){
-  const ic=defaultIcon(a)||{};
-  const shown=String((a&&a.updatedAt)||ic.date||'');
-  const base=Date.parse(shown);
-  if(isNaN(base)||!base)return 0;
-  if(shown.indexOf('T')>=0)return base;
-  let best=base;
+  let best=0;
+  const consider=v=>{const t=Date.parse(v||'');if(!isNaN(t)&&t>best)best=t};
+  if(a)consider(a.updatedAt);
   const icons=(a&&a.icons)||[];
-  for(let i=0;i<icons.length;i++){
-    const t=Date.parse((icons[i]&&icons[i].updatedAt)||'');
-    if(!isNaN(t)&&t>=base&&t<base+86400000&&t>best)best=t;
-  }
+  for(let i=0;i<icons.length;i++)consider(icons[i]&&icons[i].updatedAt);
   return best;
+}
+/* 保存应用资料时记下这次编辑。收录日期仍只写主图标 date，不把日期本身写进 updatedAt。 */
+function stampAppEdited(a){
+  if(!a)return;
+  const t=nowISO();
+  if((Date.parse(a.updatedAt||'')||0)<(Date.parse(t)||0))a.updatedAt=t;
 }
 function sortAdminApps(apps,dir){
   if(dir!=='asc'&&dir!=='desc')return apps;
@@ -3126,11 +3128,13 @@ function setIconDate(slug,id,v){
   i.date=v||'';markIconUpdated(a,i);
   log('修改 '+a.app.name+' 的图标日期');save();toast('日期已保存');
 }
-/* 收录日期是主图标的 date。首页默认排序、更新记录按这个字段分组。
-   应用 updatedAt 是编辑时钟：发布合并只留下时间戳不更旧的那一版。
+/* 收录日期是主图标的 date。前台「全部图标」按这个日期从新到旧。
+   应用 updatedAt 是编辑时钟：更新记录和后台应用列表按它从新到旧。
+   发布合并只留下时间戳不更旧的那一版。
    把收录日期写进 updatedAt 时，早于上次编辑的日期会被当成旧草稿丢掉，
    图标 date 也因为图标 updatedAt 没变而留在线上的旧值。
-   这里只改主图标 date，并把该图标的 updatedAt 推到比原来新，发布才会收下。 */
+   这里只改主图标 date，并把该图标的 updatedAt 推到比原来新，发布才会收下。
+   应用级编辑时间由 stampAppEdited 另记，不把收录日期本身写进去。 */
 function applyCollectionDate(a,d){
   const ic=defaultIcon(a);
   if(!a||!ic||!d)return false;
@@ -3146,6 +3150,7 @@ function setAppDate(slug,v){
   const a=appBySlug(slug);if(!a)return;
   const d=v||nowISO().slice(0,10);
   applyCollectionDate(a,d);
+  stampAppEdited(a);
   log('修改应用日期：'+a.app.name);save();toast('日期已保存');
 }
 function saveAppDetails(slug){
@@ -3164,7 +3169,8 @@ function saveAppDetails(slug){
   const st=checkedValues('ed-styles');
   a.icons.forEach(ic=>setIconStyles(ic,st));
   const d=$('#ed-date')?.value||'';
-  if(d)applyCollectionDate(a,d);else a.updatedAt=nowISO();
+  if(d)applyCollectionDate(a,d);
+  stampAppEdited(a);
   log('更新应用信息：'+a.app.name);save();toast('已保存');viewAdminAppEdit(slug);
 }
 function addIconModal(slug){

@@ -100,44 +100,112 @@ test('updates nav selection does not treat /app/updated as APP', () => {
   assert.equal(row[2], 'Update History');
 });
 
-test('updates list sorts by upload time with time of day, newest first', () => {
-  const { collectionTime } = loadFns(pub, ['collectionTime']);
-  const later = { uploadedAt: '2026-12-07', date: '2026-12-07', updatedAt: '2026-12-07T13:55:02.000Z', name: 'later' };
-  const earlier = { uploadedAt: '2026-12-07', date: '2026-12-07', updatedAt: '2026-12-07T13:54:30.000Z', name: 'earlier' };
-  const editedOld = { uploadedAt: '2026-12-01', date: '2026-12-01', updatedAt: '2026-12-07T18:00:00.000Z', name: 'edited' };
-  const dateOnly = { uploadedAt: '2026-12-07', date: '2026-12-07', updatedAt: '2026-12-07', name: 'date-only' };
-  assert.ok(collectionTime(later) > collectionTime(earlier));
-  assert.equal(collectionTime(later) - collectionTime(earlier), 32000);
-  assert.ok(collectionTime(earlier) > collectionTime(editedOld));
-  assert.ok(collectionTime(earlier) > collectionTime(dateOnly));
-  const ordered = [editedOld, dateOnly, earlier, later].slice().sort((a, b) => collectionTime(b) - collectionTime(a));
-  assert.deepEqual(ordered.map(x => x.name), ['later', 'earlier', 'date-only', 'edited']);
-  assert.match(pub, /_upload:collectionTime\(x\)/);
-  assert.match(pub, /\.sort\(\(a,b\)=>b\._upload-a\._upload\)/);
-  assert.match(pub, /updMonthKey\(x\._upload\)/);
-  const { updMonthKey, upTime } = loadFns(pub, ['upTime', 'updMonthKey']);
-  assert.equal(updMonthKey(Date.parse('2026-12-07T13:55:02.000Z')), '2026-12');
-  assert.equal(updMonthKey('2026-12-07T13:55:02.000Z'), '2026-12');
-  assert.equal(upTime('2026-12-07T13:55:02.000Z') > 0, true);
-  assert.match(pub, /return list\.slice\(\)\.sort\(\(x,y\)=>upTime\(y\.uploadedAt\)-upTime\(x\.uploadedAt\)\)/);
+test('all-icons list sorts by main-icon collection date, newest first', () => {
+  const { entryTime } = loadFns(pub, ['entryTime']);
+  const later = { uploadedAt: '2026-12-07', enteredAt: '2026-12-07T13:55:02.000Z', name: 'later' };
+  const earlier = { uploadedAt: '2026-12-07', enteredAt: '2026-12-07T13:54:30.000Z', name: 'earlier' };
+  const editedOld = { uploadedAt: '2026-12-01', enteredAt: '2026-12-07T18:00:00.000Z', name: 'edited' };
+  const dateOnly = { uploadedAt: '2026-12-07', enteredAt: '2026-12-07', name: 'date-only' };
+  const missing = { uploadedAt: '', enteredAt: '2026-12-08T00:00:00.000Z', name: 'missing' };
+  assert.ok(entryTime(later) > entryTime(earlier));
+  assert.equal(entryTime(later) - entryTime(earlier), 32000);
+  assert.equal(entryTime(editedOld), Date.parse('2026-12-01'));
+  assert.ok(entryTime(earlier) > entryTime(editedOld));
+  assert.ok(entryTime(earlier) > entryTime(dateOnly));
+  assert.equal(entryTime(missing), 0);
+  const ordered = [editedOld, missing, dateOnly, earlier, later].slice().sort((a, b) => entryTime(b) - entryTime(a));
+  assert.deepEqual(ordered.map(x => x.name), ['later', 'earlier', 'date-only', 'edited', 'missing']);
+  assert.match(pub, /return list\.slice\(\)\.sort\(\(x,y\)=>entryTime\(y\)-entryTime\(x\)\)/);
+  assert.match(pub, /uploadedAt:\(main&&main\.date\)\|\|''/);
+
+  const DB = {
+    apps: [
+      { app: { slug: 'variant-newer', name: '变体更新', categories: [] }, updatedAt: '2026-12-03T01:17:02.467Z', icons: [
+        { id: 'main', type: 'default', date: '2026-09-03', updatedAt: '2026-09-03T02:00:00.000Z', platform: 'ios', styles: [] },
+        { id: 'dark', type: 'variant', date: '2026-12-03', updatedAt: '2026-12-03T01:16:57.429Z', platform: 'ios', styles: [] },
+      ] },
+      { app: { slug: 'collected-dec', name: '十二月收录', categories: [] }, updatedAt: '2026-12-01T04:00:00.000Z', icons: [
+        { id: 'only', type: 'default', date: '2026-12-01', updatedAt: '2026-12-01T04:00:00.000Z', platform: 'ios', styles: [] },
+      ] },
+    ],
+  };
+  const api = new Function('DB', extractFunction(pub, 'iconTime') + '\n' +
+    ['defaultIcon', 'latestIcon', 'iconStyles', 'appEditTime', 'browseIcons', 'entryTime'].map(n => extractFunction(pub, n)).join('\n') +
+    '\nreturn {browseIcons, entryTime, defaultIcon, latestIcon};')(DB);
+  assert.notEqual(api.latestIcon(DB.apps[0]).id, api.defaultIcon(DB.apps[0]).id);
+  const rows = api.browseIcons().slice().sort((a, b) => api.entryTime(b) - api.entryTime(a));
+  assert.equal(rows.find(r => r.app.slug === 'variant-newer').uploadedAt, '2026-09-03');
+  assert.deepEqual(rows.map(r => r.app.slug), ['collected-dec', 'variant-newer']);
+
+  const catalog = JSON.parse(fs.readFileSync(new URL('../../site-db.json', import.meta.url), 'utf8'));
+  const live = new Function('DB', extractFunction(pub, 'iconTime') + '\n' +
+    ['defaultIcon', 'latestIcon', 'iconStyles', 'appEditTime', 'browseIcons', 'entryTime', 'editTime'].map(n => extractFunction(pub, n)).join('\n') +
+    '\nreturn {browseIcons, entryTime, editTime, defaultIcon, latestIcon};')(catalog);
+  const liveRows = live.browseIcons();
+  let mismatched = 0;
+  for (const app of catalog.apps) {
+    const main = live.defaultIcon(app);
+    const latest = live.latestIcon(app);
+    if (!main || !latest || main.id === latest.id) continue;
+    if (String(main.date || '') === String(latest.date || '')) continue;
+    mismatched++;
+    const row = liveRows.find(r => r.app.slug === app.app.slug);
+    assert.equal(row.uploadedAt, main.date, app.app.name);
+  }
+  assert.ok(mismatched > 0);
+  const byEntry = liveRows.slice().sort((a, b) => live.entryTime(b) - live.entryTime(a));
+  const byEdit = liveRows.slice().sort((a, b) => live.editTime(b) - live.editTime(a));
+  for (let i = 1; i < byEntry.length; i++) assert.ok(live.entryTime(byEntry[i - 1]) >= live.entryTime(byEntry[i]));
+  for (let i = 1; i < byEdit.length; i++) assert.ok(live.editTime(byEdit[i - 1]) >= live.editTime(byEdit[i]));
+  assert.notEqual(byEntry.map(r => r.app.slug).join('\n'), byEdit.map(r => r.app.slug).join('\n'));
 });
 
-test('admin app list sorts by update time in both directions', () => {
+test('update records sort by edit time, newest first', () => {
+  const { editTime, updMonthKey } = loadFns(pub, ['editTime', 'upTime', 'updMonthKey']);
+  const collectedLater = { uploadedAt: '2026-12-10', updatedAt: '2026-12-10T02:00:00.000Z', name: 'collected' };
+  const editedLater = { uploadedAt: '2026-11-01', updatedAt: '2026-12-10T18:00:00.000Z', name: 'edited' };
+  const olderEdit = { uploadedAt: '2026-12-09', updatedAt: '2026-12-09T12:00:00.000Z', name: 'older' };
+  const missing = { uploadedAt: '2026-12-08', updatedAt: '', name: 'missing' };
+  assert.ok(editTime(editedLater) > editTime(collectedLater));
+  assert.ok(editTime(collectedLater) > editTime(olderEdit));
+  assert.equal(editTime(missing), 0);
+  const ordered = [olderEdit, missing, collectedLater, editedLater].slice().sort((a, b) => editTime(b) - editTime(a));
+  assert.deepEqual(ordered.map(x => x.name), ['edited', 'collected', 'older', 'missing']);
+  assert.equal(updMonthKey(editTime(editedLater)), '2026-12');
+  assert.match(pub, /_edit:editTime\(x\)/);
+  assert.match(pub, /\.sort\(\(a,b\)=>b\._edit-a\._edit\)/);
+  assert.match(pub, /updMonthKey\(x\._edit\)/);
+  assert.match(pub, /if\(p\.get\('sort'\)==='updated'\)return list\.slice\(\)\.sort\(\(x,y\)=>editTime\(y\)-editTime\(x\)\)/);
+});
+
+test('admin app list defaults to newest edit time and keeps manual directions', () => {
   const code = extractFunction(admin, 'adminUpdateStamp') + '\n' + extractFunction(admin, 'sortAdminApps');
-  const { sortAdminApps } = new Function('defaultIcon', code + '\nreturn {adminUpdateStamp, sortAdminApps};')(
-    a => (a.icons || []).find(i => !i.archivedAt) || (a.icons || [])[0] || {}
-  );
+  const { sortAdminApps, adminUpdateStamp } = new Function(code + '\nreturn {adminUpdateStamp, sortAdminApps};')();
   const apps = [
     { app: { name: '早', slug: 'early' }, updatedAt: '2026-12-07', icons: [{ updatedAt: '2026-12-07T13:54:30.000Z', date: '2026-12-07' }] },
     { app: { name: '晚', slug: 'late' }, updatedAt: '2026-12-07', icons: [{ updatedAt: '2026-12-07T13:55:02.000Z', date: '2026-12-07' }] },
-    { app: { name: '无', slug: 'none' }, updatedAt: '', icons: [{}] },
+    { app: { name: '无', slug: 'none' }, updatedAt: '', icons: [{ date: '2026-12-09' }] },
+    { app: { name: '改过图标', slug: 'icon-edit' }, updatedAt: '2026-11-01T00:00:00.000Z', icons: [{ updatedAt: '2026-12-11T03:00:00.000Z', date: '2026-11-01' }] },
   ];
-  assert.deepEqual(sortAdminApps(apps, 'desc').map(a => a.app.slug), ['late', 'early', 'none']);
-  assert.deepEqual(sortAdminApps(apps, 'asc').map(a => a.app.slug), ['early', 'late', 'none']);
+  assert.ok(adminUpdateStamp(apps[1]) > adminUpdateStamp(apps[0]));
+  assert.equal(adminUpdateStamp(apps[2]), 0);
+  assert.equal(adminUpdateStamp(apps[3]), Date.parse('2026-12-11T03:00:00.000Z'));
+  assert.deepEqual(sortAdminApps(apps, 'desc').map(a => a.app.slug), ['icon-edit', 'late', 'early', 'none']);
+  assert.deepEqual(sortAdminApps(apps, 'asc').map(a => a.app.slug), ['early', 'late', 'icon-edit', 'none']);
   assert.equal(sortAdminApps(apps, ''), apps);
+  assert.match(admin, /appSort:'desc'/);
   assert.match(admin, /更新时间 · 从上到下/);
   assert.match(admin, /更新时间 · 从下到上/);
+  assert.match(admin, /默认顺序/);
   assert.match(admin, /id="app-sort"/);
+  assert.match(admin, /stampAppEdited\(a\)/);
+  const { stampAppEdited } = loadFns(admin, ['stampAppEdited'], "const nowISO=()=>'2026-12-11T08:00:00.000Z';");
+  const saved = { updatedAt: '2026-12-02T13:20:31.303Z' };
+  stampAppEdited(saved);
+  assert.equal(saved.updatedAt, '2026-12-11T08:00:00.000Z');
+  const newer = { updatedAt: '2026-12-12T00:00:00.000Z' };
+  stampAppEdited(newer);
+  assert.equal(newer.updatedAt, '2026-12-12T00:00:00.000Z');
 });
 
 test('detail HD logo reserves a box so the grain loading state can paint', () => {
@@ -244,7 +312,7 @@ test('clicking a related image opens the public lightbox', () => {
 });
 
 const FILTER_FNS = [
-  'iconTime', 'defaultIcon', 'latestIcon', 'iconStyles', 'browseIcons',
+  'iconTime', 'defaultIcon', 'latestIcon', 'iconStyles', 'appEditTime', 'browseIcons',
   'ensureTypes', 'isWebPlatform', 'sectionIcons',
   'categoryCount', 'designerCount', 'styleCount', 'noStyleCount',
   'colorGroupKey', 'colorFamily', 'activeColorGroups',

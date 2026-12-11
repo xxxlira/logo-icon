@@ -1666,19 +1666,34 @@ function normalizeDBCategories(){
     a.app.categories=out;
   });
 }
+/* 编辑时间：应用 updatedAt 与每一枚图标 updatedAt 里最晚的一个。
+   只有日期的值按 UTC 零点计，同一天里带时分秒的记录会更晚。都没有则记 0。 */
+function appEditTime(a){
+  let best=0;
+  const consider=v=>{const t=Date.parse(v||'');if(!isNaN(t)&&t>best)best=t};
+  if(a)consider(a.updatedAt);
+  const icons=(a&&a.icons)||[];
+  for(let i=0;i<icons.length;i++)consider(icons[i]&&icons[i].updatedAt);
+  return best;
+}
 function browseIcons(){
   const out=[];
   for(const a of DB.apps){
     const ic=latestIcon(a);
     if(!ic||ic.archivedAt)continue;
+    /* 格子仍展示时间上最新的变体。排序用的收录日期来自主图标，
+       不能用最新变体的 date：约十余个应用的最新变体不是主图标。 */
+    const main=defaultIcon(a)||ic;
+    const editMs=appEditTime(a);
     out.push({id:ic.id,url:ic.url,platform:ic.platform||'ios',type:ic.type||'default',
       variantName:ic.variantName,date:ic.date,palette:ic.palette||[],
       app:{slug:a.app.slug,name:a.app.name},
       categorySlugs:(a.app.categories||[]).map(c=>c.slug),
       designerSlug:ic.designer?.slug||null,developerSlug:a.app.developer?.slug||null,indie:!!a.app.indie,
       styleSlugs:iconStyles(ic),styleSlug:iconStyles(ic)[0]||null,isHistorical:!!ic.isHistorical,
-      uploadedAt:ic.date||a.date||'',          /* 上传/收录时间：首页默认排序 */
-      updatedAt:ic.updatedAt||a.updatedAt||''}); /* 最近编辑时间：更新列表排序 */
+      uploadedAt:(main&&main.date)||'',                         /* 主图标收录日期：全部图标的录入时间 */
+      enteredAt:(main&&main.updatedAt)||a.updatedAt||'',        /* 仅当落在收录当日时区分时分秒 */
+      updatedAt:editMs?new Date(editMs).toISOString():''});     /* 最近编辑时间：更新记录排序 */
   }
   return out;
 }
@@ -1853,9 +1868,10 @@ function updateBadgeHTML(active){
 function orderedIcons(p){
   const list=applyFilters(browseIcons(),p);
   if(EXPLORE.on)return seededShuffle(list,EXPLORE.seed);
-  /* 默认按图标上传/收录日期倒序；updated 排序只用于独立更新页 */
-  if(p.get('sort')==='updated')return list.slice().sort((x,y)=>upTime(y.updatedAt)-upTime(x.updatedAt));
-  return list.slice().sort((x,y)=>upTime(y.uploadedAt)-upTime(x.uploadedAt));
+  /* 全部图标（APP / Web，以及各语言下共用这条路径的筛选）按录入时间从新到旧。
+     更新记录页不走这里，它按编辑时间排。 */
+  if(p.get('sort')==='updated')return list.slice().sort((x,y)=>editTime(y)-editTime(x));
+  return list.slice().sort((x,y)=>entryTime(y)-entryTime(x));
 }
 function urlLang(){
   const c=(typeof I18N!=='undefined'&&I18N.lang)?I18N.lang():'zh-CN';
@@ -2136,7 +2152,7 @@ function viewHome(){
   $('#view').innerHTML=heroHTML(loading)+filterNav(p)+`<div id="grid" class="wall-grid">${loading?skeletonGridHTML():gridHTML(icons,homeTab(p))}</div>`;
 }
 function updMonthKey(v){
-  /* collectionTime 给出的是毫秒；日期字符串仍走 Date.parse。不能把毫秒再交给 Date.parse。 */
+  /* entryTime / editTime 给出的是毫秒；日期字符串仍走 Date.parse。不能把毫秒再交给 Date.parse。 */
   const t=typeof v==='number'&&!isNaN(v)?v:upTime(v);
   if(!t)return '';
   return new Date(t+8*3600*1000).toISOString().slice(0,7);
@@ -2164,24 +2180,31 @@ function assignSummary(app,value){
   if(value)app.summary=value;
   else delete app.summary;
 }
-/* 更新记录按上传/收录时间，新的在前，保留时分秒。
-   date / uploadedAt 通常只有日期；updatedAt 若落在同一收录日，用它区分 13:55 与 13:54。
-   跨日的后台编辑不把旧收录提前。首页默认排序仍只看 uploadedAt，这里不改。 */
-function collectionTime(row){
-  const dRaw=Date.parse((row&&(row.uploadedAt||row.date))||'');
-  const uRaw=Date.parse((row&&row.updatedAt)||'');
+/* 录入时间是主图标的收录日期（uploadedAt）。date 通常只有日期；
+   enteredAt 若落在同一收录日，用它区分 13:55 与 13:54。
+   跨日的编辑不把更早的收录提前。没有收录日期记 0，排序时沉到最后，
+   不用编辑时间顶上。 */
+function entryTime(row){
+  const dRaw=Date.parse((row&&row.uploadedAt)||'');
+  const uRaw=Date.parse((row&&row.enteredAt)||'');
   const d=isNaN(dRaw)?0:dRaw,u=isNaN(uRaw)?0:uRaw;
-  if(!d)return u;
+  if(!d)return 0;
   if(u>=d&&u<d+86400000)return u;
   return d;
 }
+/* 编辑时间是浏览行上的 updatedAt（应用与图标里最晚的一次编辑）。没有则记 0。 */
+function editTime(row){
+  const v=row&&row.updatedAt;
+  const t=typeof v==='number'?v:Date.parse(v||'');
+  return isNaN(t)?0:t;
+}
 function viewUpdated(){
-  const all=browseIcons().map(x=>Object.assign({},x,{_upload:collectionTime(x)}))
-    .filter(x=>x._upload>0)
-    .sort((a,b)=>b._upload-a._upload);
+  const all=browseIcons().map(x=>Object.assign({},x,{_edit:editTime(x)}))
+    .filter(x=>x._edit>0)
+    .sort((a,b)=>b._edit-a._edit);
   const groups=new Map();
   for(const x of all){
-    const k=updMonthKey(x._upload);if(!k)continue;
+    const k=updMonthKey(x._edit);if(!k)continue;
     if(!groups.has(k))groups.set(k,[]);
     groups.get(k).push(x);
   }
