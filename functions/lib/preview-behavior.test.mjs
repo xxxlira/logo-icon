@@ -100,44 +100,132 @@ test('updates nav selection does not treat /app/updated as APP', () => {
   assert.equal(row[2], 'Update History');
 });
 
-test('updates list sorts by upload time with time of day, newest first', () => {
-  const { collectionTime } = loadFns(pub, ['collectionTime']);
-  const later = { uploadedAt: '2026-12-07', date: '2026-12-07', updatedAt: '2026-12-07T13:55:02.000Z', name: 'later' };
-  const earlier = { uploadedAt: '2026-12-07', date: '2026-12-07', updatedAt: '2026-12-07T13:54:30.000Z', name: 'earlier' };
-  const editedOld = { uploadedAt: '2026-12-01', date: '2026-12-01', updatedAt: '2026-12-07T18:00:00.000Z', name: 'edited' };
-  const dateOnly = { uploadedAt: '2026-12-07', date: '2026-12-07', updatedAt: '2026-12-07', name: 'date-only' };
-  assert.ok(collectionTime(later) > collectionTime(earlier));
-  assert.equal(collectionTime(later) - collectionTime(earlier), 32000);
-  assert.ok(collectionTime(earlier) > collectionTime(editedOld));
-  assert.ok(collectionTime(earlier) > collectionTime(dateOnly));
-  const ordered = [editedOld, dateOnly, earlier, later].slice().sort((a, b) => collectionTime(b) - collectionTime(a));
-  assert.deepEqual(ordered.map(x => x.name), ['later', 'earlier', 'date-only', 'edited']);
-  assert.match(pub, /_upload:collectionTime\(x\)/);
-  assert.match(pub, /\.sort\(\(a,b\)=>b\._upload-a\._upload\)/);
-  assert.match(pub, /updMonthKey\(x\._upload\)/);
-  const { updMonthKey, upTime } = loadFns(pub, ['upTime', 'updMonthKey']);
-  assert.equal(updMonthKey(Date.parse('2026-12-07T13:55:02.000Z')), '2026-12');
-  assert.equal(updMonthKey('2026-12-07T13:55:02.000Z'), '2026-12');
-  assert.equal(upTime('2026-12-07T13:55:02.000Z') > 0, true);
-  assert.match(pub, /return list\.slice\(\)\.sort\(\(x,y\)=>upTime\(y\.uploadedAt\)-upTime\(x\.uploadedAt\)\)/);
+test('all-icons list sorts by entry time, not the store release date', () => {
+  const { entryTime, isClock } = loadFns(pub, ['isClock', 'entryTime']);
+  assert.equal(isClock('2024-04-19'), 0);
+  assert.equal(isClock('2027-01-01'), 0);
+  assert.equal(entryTime({ date: '2026-12-10', enteredAt: '2026-12-07T13:55:02.000Z' }) - entryTime({ date: '2024-01-01', enteredAt: '2026-12-07T13:54:30.000Z' }), 32000);
+  assert.equal(entryTime({ date: '2026-12-10', enteredAt: '2026-12-10' }), 0);
+  assert.match(pub, /return list\.slice\(\)\.sort\(\(x,y\)=>entryTime\(y\)-entryTime\(x\)\)/);
+  assert.doesNotMatch(pub, /uploadedAt:\(main&&main\.date\)/);
+
+  const names = ['iconTime', 'defaultIcon', 'latestIcon', 'iconStyles', 'isClock', 'appEntryTime', 'appEditTime', 'iconBrowseRow', 'browseIcons', 'entryTime', 'editTime'];
+  const DB = {
+    apps: [
+      { app: { slug: 'old-release', name: '老上线', categories: [] }, updatedAt: '2024-04-19', enteredAt: '2026-12-11T01:13:05.846Z', icons: [
+        { id: 'r', type: 'default', date: '2024-04-19', updatedAt: '2026-12-11T01:13:05.846Z', platform: 'ios', styles: [] },
+      ] },
+      { app: { slug: 'new-release', name: '新上线', categories: [] }, updatedAt: '2026-12-10', icons: [
+        { id: 'n', type: 'default', date: '2026-12-10', updatedAt: '2026-12-10T07:42:36.848Z', platform: 'ios', styles: [] },
+      ] },
+    ],
+  };
+  const api = new Function('DB', names.map(n => extractFunction(pub, n)).join('\n') + '\nreturn {browseIcons, entryTime, editTime};')(DB);
+  const rows = api.browseIcons().slice().sort((a, b) => api.entryTime(b) - api.entryTime(a));
+  assert.deepEqual(rows.map(r => r.app.slug), ['old-release', 'new-release']);
+  assert.ok(api.entryTime(rows[0]) > Date.parse('2026-12-10T00:00:00.000Z'));
+
+  const catalog = JSON.parse(fs.readFileSync(new URL('../../site-db.json', import.meta.url), 'utf8'));
+  const live = new Function('DB', names.map(n => extractFunction(pub, n)).join('\n') + '\nreturn {browseIcons, entryTime, editTime};')(catalog);
+  const liveRows = live.browseIcons();
+  const byEntry = liveRows.slice().sort((a, b) => live.entryTime(b) - live.entryTime(a));
+  const byEdit = liveRows.slice().sort((a, b) => live.editTime(b) - live.editTime(a));
+  const real = byEntry.find(r => r.app.name.includes('Real!'));
+  assert.ok(real.enteredAt.startsWith('2026-12-11'));
+  assert.ok(byEntry.indexOf(real) < 15);
+  const marcato = byEdit.find(r => r.app.name.startsWith('Marcato'));
+  assert.equal(marcato.updatedAt, '2026-12-10T07:42:36.848Z');
+  assert.ok(byEdit[0].updatedAt.startsWith('2026-12-11'));
+  assert.ok(byEntry.filter(r => r.enteredAt).every(r => r.enteredAt.includes('T')));
+  assert.ok(byEdit.filter(r => r.updatedAt).every(r => r.updatedAt.includes('T')));
 });
 
-test('admin app list sorts by update time in both directions', () => {
-  const code = extractFunction(admin, 'adminUpdateStamp') + '\n' + extractFunction(admin, 'sortAdminApps');
-  const { sortAdminApps } = new Function('defaultIcon', code + '\nreturn {adminUpdateStamp, sortAdminApps};')(
-    a => (a.icons || []).find(i => !i.archivedAt) || (a.icons || [])[0] || {}
-  );
+test('update records sort by edit time, newest first', () => {
+  const { editTime, updMonthKey, isClock } = loadFns(pub, ['isClock', 'editTime', 'upTime', 'updMonthKey']);
+  const editedLater = { date: '2024-04-19', updatedAt: '2026-12-11T01:13:05.846Z', name: 'edited' };
+  const olderEdit = { date: '2026-12-10', updatedAt: '2026-12-10T07:42:36.848Z', name: 'older' };
+  const futureDate = { date: '2026-12-10', updatedAt: '2027-01-01', name: 'future-date' };
+  const missing = { date: '2026-12-11', updatedAt: '', name: 'missing' };
+  assert.equal(isClock('2027-01-01'), 0);
+  assert.ok(editTime(editedLater) > editTime(olderEdit));
+  assert.equal(editTime(futureDate), 0);
+  assert.equal(editTime(missing), 0);
+  const ordered = [futureDate, missing, olderEdit, editedLater].slice().sort((a, b) => editTime(b) - editTime(a));
+  assert.deepEqual(ordered.map(x => x.name), ['edited', 'older', 'future-date', 'missing']);
+  assert.equal(updMonthKey(editTime(editedLater)), '2026-12');
+  assert.match(pub, /_edit:editTime\(x\)/);
+  assert.match(pub, /\.sort\(\(a,b\)=>b\._edit-a\._edit\)/);
+});
+
+test('admin app list defaults to newest edit time and keeps manual directions', () => {
+  const code = extractFunction(admin, 'clockStamp') + '\n' + extractFunction(admin, 'adminUpdateStamp') + '\n' + extractFunction(admin, 'sortAdminApps');
+  const { sortAdminApps, adminUpdateStamp } = new Function(code + '\nreturn {adminUpdateStamp, sortAdminApps};')();
   const apps = [
     { app: { name: '早', slug: 'early' }, updatedAt: '2026-12-07', icons: [{ updatedAt: '2026-12-07T13:54:30.000Z', date: '2026-12-07' }] },
     { app: { name: '晚', slug: 'late' }, updatedAt: '2026-12-07', icons: [{ updatedAt: '2026-12-07T13:55:02.000Z', date: '2026-12-07' }] },
-    { app: { name: '无', slug: 'none' }, updatedAt: '', icons: [{}] },
+    { app: { name: '无', slug: 'none' }, updatedAt: '', icons: [{ date: '2026-12-09' }] },
+    { app: { name: '改过图标', slug: 'icon-edit' }, updatedAt: '2026-11-01T00:00:00.000Z', icons: [{ updatedAt: '2026-12-11T03:00:00.000Z', date: '2026-11-01' }] },
   ];
-  assert.deepEqual(sortAdminApps(apps, 'desc').map(a => a.app.slug), ['late', 'early', 'none']);
-  assert.deepEqual(sortAdminApps(apps, 'asc').map(a => a.app.slug), ['early', 'late', 'none']);
+  assert.ok(adminUpdateStamp(apps[1]) > adminUpdateStamp(apps[0]));
+  assert.equal(adminUpdateStamp(apps[2]), 0);
+  assert.equal(adminUpdateStamp(apps[3]), Date.parse('2026-12-11T03:00:00.000Z'));
+  const future = { updatedAt: '2027-01-01', icons: [{ date: '2026-12-10', updatedAt: '2026-12-10T07:42:36.848Z' }] };
+  const release = { updatedAt: '2024-04-19', icons: [{ date: '2024-04-19', updatedAt: '2026-12-11T01:13:05.846Z' }] };
+  assert.equal(adminUpdateStamp(future), Date.parse('2026-12-10T07:42:36.848Z'));
+  assert.ok(adminUpdateStamp(release) > adminUpdateStamp(future));
+  assert.deepEqual(sortAdminApps(apps, 'desc').map(a => a.app.slug), ['icon-edit', 'late', 'early', 'none']);
+  assert.deepEqual(sortAdminApps(apps, 'asc').map(a => a.app.slug), ['early', 'late', 'icon-edit', 'none']);
   assert.equal(sortAdminApps(apps, ''), apps);
+  assert.match(admin, /appSort:'desc'/);
   assert.match(admin, /更新时间 · 从上到下/);
   assert.match(admin, /更新时间 · 从下到上/);
+  assert.match(admin, /默认顺序/);
   assert.match(admin, /id="app-sort"/);
+  assert.match(admin, /stampAppEdited\(a\)/);
+  const { stampAppEdited } = loadFns(admin, ['clockStamp', 'preserveEntryTime', 'stampAppEdited'], "const nowISO=()=>'2026-12-11T08:00:00.000Z';");
+  const saved = { updatedAt: '2026-12-02T13:20:31.303Z' };
+  stampAppEdited(saved);
+  assert.equal(saved.updatedAt, '2026-12-11T08:00:00.000Z');
+  const futureDate = { updatedAt: '2027-01-01' };
+  stampAppEdited(futureDate);
+  assert.equal(futureDate.updatedAt, '2026-12-11T08:00:00.000Z');
+  assert.match(admin, /enteredAt:now/);
+  assert.doesNotMatch(admin, /updatedAt:date\}/);
+});
+
+test('adding an icon to an old app does not change its entry time', () => {
+  const now = '2026-12-11T09:00:00.000Z';
+  const { markIconUpdated, preserveEntryTime, stampAppEdited } = loadFns(
+    admin,
+    ['clockStamp', 'preserveEntryTime', 'markIconUpdated', 'stampAppEdited'],
+    "const nowISO=()=>'" + now + "';"
+  );
+  const { appEntryTime } = loadFns(pub, ['isClock', 'appEntryTime']);
+
+  const noClock = { updatedAt: '2026-11-16', icons: [{ id: 'old', date: '2026-11-16', updatedAt: '2026-11-16' }] };
+  const added = { id: 'new', date: '2026-12-11', updatedAt: now, enteredAt: now };
+  preserveEntryTime(noClock);
+  noClock.icons.push(added);
+  markIconUpdated(noClock, added);
+  assert.equal(noClock.enteredAt, '');
+  assert.equal(appEntryTime(noClock), 0);
+  assert.equal(noClock.updatedAt, now);
+
+  const hadClock = {
+    updatedAt: '2026-11-10T02:14:00.000Z',
+    icons: [{ id: 'only', date: '2024-04-19', updatedAt: '2026-11-10T02:14:00.000Z' }],
+  };
+  const before = appEntryTime(hadClock);
+  markIconUpdated(hadClock, hadClock.icons[0]);
+  assert.equal(hadClock.enteredAt, '2026-11-10T02:14:00.000Z');
+  assert.equal(appEntryTime(hadClock), before);
+  assert.equal(hadClock.icons[0].updatedAt, now);
+
+  const created = { enteredAt: '2026-12-01T03:00:00.000Z', updatedAt: '2026-12-01T03:00:00.000Z', icons: [{ updatedAt: '2026-12-01T03:00:00.000Z' }] };
+  stampAppEdited(created);
+  assert.equal(created.enteredAt, '2026-12-01T03:00:00.000Z');
+  assert.equal(created.updatedAt, now);
+  assert.doesNotMatch(admin, /function stampAppEntered/);
 });
 
 test('detail HD logo reserves a box so the grain loading state can paint', () => {
@@ -166,7 +254,7 @@ test('collection date writes the icon date publish keeps', () => {
   assert.match(admin, /id="ed-date" value="\$\{esc\(String\(defaultIcon\(a\)\?\.date\|\|a\.updatedAt\|\|''\)\.slice\(0,10\)\)\}"/);
   assert.match(admin, /if\(d\)applyCollectionDate\(a,d\)/);
   assert.doesNotMatch(admin, /a\.updatedAt=d;const ic=defaultIcon/);
-  const { applyCollectionDate } = loadFns(admin, ['applyCollectionDate'],
+  const { applyCollectionDate } = loadFns(admin, ['clockStamp', 'preserveEntryTime', 'applyCollectionDate'],
     "const nowISO=()=>'2026-12-10T03:00:00.000Z';\nfunction defaultIcon(a){return a.icons.find(i=>i.type==='default'&&!i.archivedAt)||a.icons[0]}");
   const app = {
     updatedAt: '2026-12-02T13:20:31.303Z',
@@ -231,6 +319,31 @@ test('public theme toggle matches the site logo and stays off admin', () => {
   assert.equal(row[2], 'Switch light or dark mode');
 });
 
+test('a designer stays on the one icon that credits them', () => {
+  assert.equal(pub.includes('ic?.designer||a.icons.find'), false);
+  assert.match(pub, /const designer=\(ic&&ic\.designer\)\|\|null/);
+  assert.match(pub, /const base=p\.get\('designer'\)\?variantIcons\(\):browseIcons\(\)/);
+  const names = ['iconTime', 'defaultIcon', 'latestIcon', 'iconStyles', 'isClock', 'appEntryTime', 'appEditTime', 'iconBrowseRow', 'browseIcons', 'variantIcons'];
+  const DB = {
+    apps: [{
+      app: { slug: 'flight', name: 'Flighty', categories: [] },
+      updatedAt: '2026-11-19T03:42:36.200Z',
+      icons: [
+        { id: 'plain', type: 'default', date: '2026-11-12', platform: 'ios', styles: [], designer: null },
+        { id: 'dmitri', type: 'default', date: '2026-11-18', platform: 'ios', styles: [], designer: { slug: 'dmitri', name: 'Dmitri' } },
+      ],
+    }],
+  };
+  const api = new Function('DB', names.map(n => extractFunction(pub, n)).join('\n') + '\nreturn {browseIcons, variantIcons, latestIcon};')(DB);
+  const grid = api.browseIcons();
+  assert.equal(grid.length, 1);
+  assert.equal(grid[0].designerSlug, 'dmitri');
+  const credited = api.variantIcons().filter(i => i.designerSlug === 'dmitri');
+  const blank = api.variantIcons().filter(i => i.id === 'plain');
+  assert.deepEqual(credited.map(i => i.id), ['dmitri']);
+  assert.equal(blank[0].designerSlug, null);
+});
+
 test('clicking a related image opens the public lightbox', () => {
   const start = pub.indexOf("const el=e.target.closest('[data-act]')");
   assert.ok(start > 0);
@@ -244,8 +357,9 @@ test('clicking a related image opens the public lightbox', () => {
 });
 
 const FILTER_FNS = [
-  'iconTime', 'defaultIcon', 'latestIcon', 'iconStyles', 'browseIcons',
-  'ensureTypes', 'isWebPlatform', 'sectionIcons',
+  'iconTime', 'defaultIcon', 'latestIcon', 'iconStyles', 'isClock', 'appEntryTime', 'appEditTime',
+  'iconBrowseRow', 'browseIcons', 'variantIcons',
+  'ensureTypes', 'isWebPlatform', 'sectionIcons', 'sectionVariantIcons',
   'categoryCount', 'designerCount', 'styleCount', 'noStyleCount',
   'colorGroupKey', 'colorFamily', 'activeColorGroups',
   'ensureCategories', 'ensureStyles', 'catName', 'homeTab', 'filterNav',
@@ -312,7 +426,8 @@ test('web filter counts stay on the web catalog and zero options stay hidden', (
   assert.match(pub, /activeColorGroups\(icons\)/);
   assert.doesNotMatch(pub, /全部<sup>\$\{browseIcons\(\)\.length\}<\/sup>/);
   assert.match(admin, /function categoryCount\(slug\)\{return browseIcons\(\)\.filter\(i=>i\.categorySlugs\.includes\(slug\)\)\.length\}/);
-  assert.match(admin, /function designerCount\(slug\)\{return browseIcons\(\)\.filter\(i=>i\.designerSlug===slug\)\.length\}/);
+  assert.match(admin, /function designerCount\(slug\)/);
+  assert.match(admin, /i\.designer&&i\.designer\.slug===slug/);
 
   const DB = {
     settings: { homeCategoryCount: 1 },

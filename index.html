@@ -1666,19 +1666,63 @@ function normalizeDBCategories(){
     a.app.categories=out;
   });
 }
+/* 带 T 的时间戳才是本站写下的时钟。只有日期的值是上线/收录日期，不是录入，也不是编辑。 */
+function isClock(v){
+  const s=String(v||'');
+  if(s.indexOf('T')<0)return 0;
+  const t=Date.parse(s);
+  return isNaN(t)?0:t;
+}
+/* 录入时间：创建时写下的 enteredAt。字段在（哪怕是空字符串）就只用它，
+   后面的编辑时间不能再顶上。旧数据还没有这个字段时，才用最早一条真实时钟近似。
+   上线日期 date、以及把上线日期抄进 updatedAt 的纯日期，都不算。 */
+function appEntryTime(a){
+  if(a&&Object.prototype.hasOwnProperty.call(a,'enteredAt'))return isClock(a.enteredAt);
+  let best=0;
+  const consider=v=>{const t=isClock(v);if(t&&(!best||t<best))best=t};
+  if(a)consider(a.updatedAt);
+  const icons=(a&&a.icons)||[];
+  for(let i=0;i<icons.length;i++)consider(icons[i]&&icons[i].updatedAt);
+  return best;
+}
+/* 编辑时间：应用和图标上最晚的一条真实时钟。纯日期（含未来的 2027-01-01）忽略。 */
+function appEditTime(a){
+  let best=0;
+  const consider=v=>{const t=isClock(v);if(t>best)best=t};
+  if(a)consider(a.updatedAt);
+  const icons=(a&&a.icons)||[];
+  for(let i=0;i<icons.length;i++)consider(icons[i]&&icons[i].updatedAt);
+  return best;
+}
+function iconBrowseRow(a,ic){
+  const entryMs=appEntryTime(a),editMs=appEditTime(a);
+  return {id:ic.id,url:ic.url,platform:ic.platform||'ios',type:ic.type||'default',
+    variantName:ic.variantName,date:ic.date,palette:ic.palette||[],
+    app:{slug:a.app.slug,name:a.app.name},
+    categorySlugs:(a.app.categories||[]).map(c=>c.slug),
+    designerSlug:(ic.designer&&ic.designer.slug)||null,
+    developerSlug:a.app.developer?.slug||null,indie:!!a.app.indie,
+    styleSlugs:iconStyles(ic),styleSlug:iconStyles(ic)[0]||null,isHistorical:!!ic.isHistorical,
+    enteredAt:entryMs?new Date(entryMs).toISOString():'',
+    updatedAt:editMs?new Date(editMs).toISOString():''};
+}
 function browseIcons(){
   const out=[];
   for(const a of DB.apps){
     const ic=latestIcon(a);
     if(!ic||ic.archivedAt)continue;
-    out.push({id:ic.id,url:ic.url,platform:ic.platform||'ios',type:ic.type||'default',
-      variantName:ic.variantName,date:ic.date,palette:ic.palette||[],
-      app:{slug:a.app.slug,name:a.app.name},
-      categorySlugs:(a.app.categories||[]).map(c=>c.slug),
-      designerSlug:ic.designer?.slug||null,developerSlug:a.app.developer?.slug||null,indie:!!a.app.indie,
-      styleSlugs:iconStyles(ic),styleSlug:iconStyles(ic)[0]||null,isHistorical:!!ic.isHistorical,
-      uploadedAt:ic.date||a.date||'',          /* 上传/收录时间：首页默认排序 */
-      updatedAt:ic.updatedAt||a.updatedAt||''}); /* 最近编辑时间：更新列表排序 */
+    out.push(iconBrowseRow(a,ic));
+  }
+  return out;
+}
+/* 设计师页按图标展开：一枚变体一个格子，设计师只看这枚自己的 designer。 */
+function variantIcons(){
+  const out=[];
+  for(const a of DB.apps){
+    for(const ic of a.icons||[]){
+      if(!ic||ic.archivedAt)continue;
+      out.push(iconBrowseRow(a,ic));
+    }
   }
   return out;
 }
@@ -1821,8 +1865,10 @@ function updDay(v){if(!v)return '';const t=Date.parse(v);return isNaN(t)?String(
 function updToday(){return new Date(Date.now()+8*3600*1000).toISOString().slice(0,10)}
 function todayUpdates(){
   const day=updToday();
-  return DB.apps.filter(a=>a&&a.app&&updDay(a.updatedAt)===day)
-    .sort((x,y)=>upTime(y.updatedAt)-upTime(x.updatedAt));
+  return DB.apps.filter(a=>{
+    const t=a&&appEditTime(a);
+    return a&&a.app&&t&&updDay(new Date(t).toISOString())===day;
+  }).sort((x,y)=>appEditTime(y)-appEditTime(x));
 }
 /* 更新页才选中「更新记录」。/zh/app/updated 会带上 platform=app，不能据此点亮 APP。 */
 function updatesNavActive(path,sort){return path==='/updated'||sort==='updated'}
@@ -1851,11 +1897,12 @@ function updateBadgeHTML(active){
   return `<button type="button" class="nav-link${active?' active':''}" data-act="updates" data-nav="updates"${active?' aria-current="page"':''} title="查看当日更新，按图片上传时间排序">${body}</button>`;
 }
 function orderedIcons(p){
-  const list=applyFilters(browseIcons(),p);
+  /* 全部图标仍是每应用一枚。点了某个设计师时，改成只列出标了这位设计师的变体。 */
+  const base=p.get('designer')?variantIcons():browseIcons();
+  const list=applyFilters(base,p);
   if(EXPLORE.on)return seededShuffle(list,EXPLORE.seed);
-  /* 默认按图标上传/收录日期倒序；updated 排序只用于独立更新页 */
-  if(p.get('sort')==='updated')return list.slice().sort((x,y)=>upTime(y.updatedAt)-upTime(x.updatedAt));
-  return list.slice().sort((x,y)=>upTime(y.uploadedAt)-upTime(x.uploadedAt));
+  if(p.get('sort')==='updated')return list.slice().sort((x,y)=>editTime(y)-editTime(x));
+  return list.slice().sort((x,y)=>entryTime(y)-entryTime(x));
 }
 function urlLang(){
   const c=(typeof I18N!=='undefined'&&I18N.lang)?I18N.lang():'zh-CN';
@@ -2067,6 +2114,12 @@ function sectionIcons(p){
   if(pf==='web')return list.filter(i=>isWebPlatform(i.platform));
   return list.filter(i=>!isWebPlatform(i.platform));
 }
+function sectionVariantIcons(p){
+  const list=variantIcons();
+  const pf=(p&&p.get&&p.get('platform'))||'app';
+  if(pf==='web')return list.filter(i=>isWebPlatform(i.platform));
+  return list.filter(i=>!isWebPlatform(i.platform));
+}
 function filterNav(p){
   const tab=homeTab(p),more=p.get('more')==='1';
   const tabs=[['all','全部图标'],['indie','独立开发者'],['category','分类'],['color','配色'],['style','风格'],['designer','设计师']];
@@ -2074,6 +2127,7 @@ function filterNav(p){
   let row2='';
   if(tab!=='all'&&tab!=='indie'){
     const icons=sectionIcons(p);
+    const pool=tab==='designer'?sectionVariantIcons(p):icons;
     const lim=+DB.settings.homeCategoryCount||0;
     const key=tab==='category'?'category':tab==='color'?'color':tab==='style'?'style':'designer';
     let all=[];
@@ -2092,7 +2146,7 @@ function filterNav(p){
       const none=noStyleCount(icons);
       if(none)all.unshift({v:'__none__',label:'未设置风格',count:none,dot:''});
     }else{
-      all=DB.designers.map(d=>({v:d.slug,label:d.name,count:designerCount(d.slug,icons),dot:''}))
+      all=DB.designers.map(d=>({v:d.slug,label:d.name,count:designerCount(d.slug,pool),dot:''}))
         .filter(o=>o.count>0)
         .sort((a,b)=>b.count-a.count);
     }
@@ -2136,7 +2190,7 @@ function viewHome(){
   $('#view').innerHTML=heroHTML(loading)+filterNav(p)+`<div id="grid" class="wall-grid">${loading?skeletonGridHTML():gridHTML(icons,homeTab(p))}</div>`;
 }
 function updMonthKey(v){
-  /* collectionTime 给出的是毫秒；日期字符串仍走 Date.parse。不能把毫秒再交给 Date.parse。 */
+  /* entryTime / editTime 给出的是毫秒；日期字符串仍走 Date.parse。不能把毫秒再交给 Date.parse。 */
   const t=typeof v==='number'&&!isNaN(v)?v:upTime(v);
   if(!t)return '';
   return new Date(t+8*3600*1000).toISOString().slice(0,7);
@@ -2164,24 +2218,16 @@ function assignSummary(app,value){
   if(value)app.summary=value;
   else delete app.summary;
 }
-/* 更新记录按上传/收录时间，新的在前，保留时分秒。
-   date / uploadedAt 通常只有日期；updatedAt 若落在同一收录日，用它区分 13:55 与 13:54。
-   跨日的后台编辑不把旧收录提前。首页默认排序仍只看 uploadedAt，这里不改。 */
-function collectionTime(row){
-  const dRaw=Date.parse((row&&(row.uploadedAt||row.date))||'');
-  const uRaw=Date.parse((row&&row.updatedAt)||'');
-  const d=isNaN(dRaw)?0:dRaw,u=isNaN(uRaw)?0:uRaw;
-  if(!d)return u;
-  if(u>=d&&u<d+86400000)return u;
-  return d;
-}
+/* 录入时间、编辑时间都已经是本站时钟。没有则记 0，沉到最后，不用上线日期顶上。 */
+function entryTime(row){return isClock(row&&row.enteredAt)||0}
+function editTime(row){return isClock(row&&row.updatedAt)||0}
 function viewUpdated(){
-  const all=browseIcons().map(x=>Object.assign({},x,{_upload:collectionTime(x)}))
-    .filter(x=>x._upload>0)
-    .sort((a,b)=>b._upload-a._upload);
+  const all=browseIcons().map(x=>Object.assign({},x,{_edit:editTime(x)}))
+    .filter(x=>x._edit>0)
+    .sort((a,b)=>b._edit-a._edit);
   const groups=new Map();
   for(const x of all){
-    const k=updMonthKey(x._upload);if(!k)continue;
+    const k=updMonthKey(x._edit);if(!k)continue;
     if(!groups.has(k))groups.set(k,[]);
     groups.get(k).push(x);
   }
@@ -2233,7 +2279,7 @@ function viewApp(slug){
   if(!ic&&/^\d+$/.test(String(iconParam||'')))ic=all[Math.max(0,Number(iconParam)-1)];
   ic=ic||defaultIcon(a)||all[0];
   const pal=ic?.palette||[];
-  const designer=ic?.designer||a.icons.find(i=>i.designer)?.designer;
+  const designer=(ic&&ic.designer)||null;
   const cats=(a.app.categories||[]).map(c=>catName(c)).join('、')||'—';
   const storeUrl=cleanUrl(a.app.storeUrl),appSite=cleanUrl(a.app.website),dsSite=cleanUrl(designer?.website);
   const related=DB.apps.filter(x=>x.app.slug!==slug&&(x.app.categories||[]).some(c=>(a.app.categories||[]).some(y=>y.slug===c.slug))).slice(0,6);
