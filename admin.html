@@ -1950,7 +1950,12 @@ function browseIcons(){
   return out;
 }
 function categoryCount(slug){return browseIcons().filter(i=>i.categorySlugs.includes(slug)).length}
-function designerCount(slug){return browseIcons().filter(i=>i.designerSlug===slug).length}
+function designerCount(slug){
+  let n=0;
+  for(const a of DB.apps)for(const i of a.icons||[])
+    if(!i.archivedAt&&i.designer&&i.designer.slug===slug)n++;
+  return n;
+}
 /* 外链规范化：纯域名 / 协议相对 / 拼写带引号一律补全为干净的 https 绝对地址 */
 function cleanUrl(raw){
   let s=String(raw==null?'':raw).trim();
@@ -2466,13 +2471,15 @@ async function doImport(i){
     const enc=encodeImportedIcon(await imageFromBlob(await fetchArtworkBlob(r.artwork)));
     const slug0=safeSlug(r.name,'app');let slug=slug0,n=2;
     while(appBySlug(slug))slug=slug0+'-'+(n++);
-    const date=r.date||new Date().toISOString().slice(0,10);
+    const now=nowISO();
+    const date=r.date||'';
     DB.apps.unshift({app:{name:r.name,slug,storeUrl:r.storeUrl,website:'',
       developer:{id:uid(),slug:safeSlug(r.developer,'developer'),name:r.developer},
       categories:[importCategory(r.genre)]},
       icons:[{id:uid(),url:enc.url,hdUrl:enc.hdUrl,platform:importPlatformSlug(r.entity),type:'default',
-        variantName:null,palette:enc.palette,date,isHistorical:false,styles:[],style:null,designer:null}],
-      defaultIconUrl:enc.url,updatedAt:date});
+        variantName:null,palette:enc.palette,date,isHistorical:false,styles:[],style:null,designer:null,
+        updatedAt:now,enteredAt:now}],
+      defaultIconUrl:enc.url,updatedAt:now,enteredAt:now});
     log('从 App Store 导入：'+r.name);save();r.exists=true;r.slug=slug;
     toast('已导入 '+r.name+'（含 1024px 高清图标）',3200);
     viewAdminApps();
@@ -2544,7 +2551,7 @@ async function quickUpload(){
   if(!a){
     const slug=slugify(raw)||('app-'+Date.now().toString(36));
     a={app:{name:raw,slug,storeUrl:'',website:'',developer:{id:uid(),slug:'independent',name:'独立开发者'},categories:[]},
-       icons:[],defaultIconUrl:'',updatedAt:nowISO()};
+       icons:[],defaultIconUrl:'',updatedAt:nowISO(),enteredAt:nowISO()};
     DB.apps.unshift(a);log('上传时自动新建应用：'+raw);
   }
   if(!a.app.developer){toast('该应用还没有开发者，请先在「应用信息」中填写');return}
@@ -2567,10 +2574,13 @@ async function quickUpload(){
     }
   }
   const r=await readImage(file);
+  const now=nowISO();
   const newIcon={id:uid(),url:r.dataUrl,hdUrl:r.hdUrl,platform,type:variant?'variant':'default',variantName:variant||null,
-    palette:r.palette,date:date||nowISO().slice(0,10),isHistorical:false,...styleFields(checkedValues('qu-styles')),
-    designer:designer?{id:designer.id,slug:designer.slug,name:designer.name,avatarUrl:designer.avatarUrl,twitter:designer.twitter,website:designer.website}:null};
+    palette:r.palette,date:date||now.slice(0,10),isHistorical:false,...styleFields(checkedValues('qu-styles')),
+    designer:designer?{id:designer.id,slug:designer.slug,name:designer.name,avatarUrl:designer.avatarUrl,twitter:designer.twitter,website:designer.website}:null,
+    updatedAt:now,enteredAt:now};
   a.icons.push(newIcon);
+  stampAppEntered(a);
   if(!a.defaultIconUrl)a.defaultIconUrl=r.dataUrl;
   markIconUpdated(a,newIcon);log('为 '+a.app.name+' 上传图标'+(variant?' ('+variant+')':''));save(newIcon);
   toast('图标已上传 · 配色已自动提取');viewAdminApps();
@@ -2737,22 +2747,35 @@ function restoreAppsAside(k){
   set('qu-designer',k.qudesigner);set('qu-web',k.quweb);
   if(k.styles)$$('#qu-styles input').forEach(el=>{el.checked=k.styles.includes(el.value)});
 }
-/* 编辑时间：应用 updatedAt 与每一枚图标 updatedAt 里最晚的一个。
-   只有日期的值按 UTC 零点计，同一天里带时分秒的图标时间会更晚。
-   没有编辑时间记 0，排序时沉到最后。不回退到收录日期。 */
+/* 带 T 的才是本站编辑时钟。纯日期是上线/收录日期，不参与编辑排序。 */
+function clockStamp(v){
+  const s=String(v||'');
+  if(s.indexOf('T')<0)return 0;
+  const t=Date.parse(s);
+  return isNaN(t)?0:t;
+}
+/* 编辑时间：应用和图标上最晚的一条真实时钟。没有则记 0，不回退到上线日期。 */
 function adminUpdateStamp(a){
   let best=0;
-  const consider=v=>{const t=Date.parse(v||'');if(!isNaN(t)&&t>best)best=t};
+  const consider=v=>{const t=clockStamp(v);if(t>best)best=t};
   if(a)consider(a.updatedAt);
   const icons=(a&&a.icons)||[];
   for(let i=0;i<icons.length;i++)consider(icons[i]&&icons[i].updatedAt);
   return best;
 }
-/* 保存应用资料时记下这次编辑。收录日期仍只写主图标 date，不把日期本身写进 updatedAt。 */
+/* 这次保存就是现在。不管原来的 updatedAt 是上线日期还是一个更晚的纯日期，都改写成现在。 */
 function stampAppEdited(a){
   if(!a)return;
-  const t=nowISO();
-  if((Date.parse(a.updatedAt||'')||0)<(Date.parse(t)||0))a.updatedAt=t;
+  a.updatedAt=nowISO();
+}
+/* 录入时间只在创建时写一次，之后的编辑不改它。 */
+function stampAppEntered(a){
+  if(!a||clockStamp(a.enteredAt))return;
+  a.enteredAt=nowISO();
+}
+function adminEditDateText(a){
+  const t=adminUpdateStamp(a);
+  return t?new Date(t).toISOString().slice(0,10):'—';
 }
 function sortAdminApps(apps,dir){
   if(dir!=='asc'&&dir!=='desc')return apps;
@@ -2795,7 +2818,7 @@ function viewAdminApps(){
       <td><a class="app-name" href="#/admin/apps/${esc(a.app.slug)}" title="${esc(a.app.name)}">${esc(a.app.name)}</a><div class="app-slug tiny" title="${esc(a.app.slug)}">${esc(a.app.slug)}</div></td>
       <td><div class="cat-tags">${(a.app.categories||[]).map(c=>`<span class="tag">${esc(catName(c))}</span>`).join('')||'<span class="tiny">—</span>'}</div></td>
       <td${tip}>${active}</td>
-      <td>${esc(adminDateText(a.updatedAt||defaultIcon(a)?.date))}</td>
+      <td>${esc(adminEditDateText(a))}</td>
       <td><div class="app-ops"><input type="checkbox" class="app-check" data-slug="${esc(a.app.slug)}" title="选择 ${esc(a.app.name)}，用于批量删除" ${ADMIN.selectedApps.has(a.app.slug)?'checked':''}><a class="btn sm" href="#/admin/apps/${esc(a.app.slug)}">编辑</a></div></td></tr>`;
     }).join('')}
     </tbody></table></div>
@@ -2937,11 +2960,12 @@ async function saveNewApp(){
   const sum=summaryFromInput($('#na-summary'));
   if(sum.error){toast(sum.error);return}
   const cats=$$('#na-cats input:checked').map(i=>{const c=ensureCategories().find(x=>x.slug===i.value);return c?{id:c.id,slug:c.slug,name:c.zh||catName(c),icon:c.icon}:null}).filter(Boolean);
-  const date=$('#na-date').value||new Date().toISOString().slice(0,10);
+  const now=nowISO();
+  const date=$('#na-date').value||now.slice(0,10);
   const app={name,slug,storeUrl:cleanUrl($('#na-store').value),website:cleanUrl($('#na-web').value),developer:dev?{id:uid(),slug:safeSlug(dev,'developer'),name:dev}:null,categories:cats,indie:!!$('#na-indie')?.checked};
   assignSummary(app,sum.value);
   DB.apps.unshift({app,
-    icons:[{id:uid(),url,hdUrl:hd,platform:$('#na-type')?.value||defaultTypeSlug(),type:'default',variantName:null,palette:pal,date,isHistorical:false,...styleFields(checkedValues('na-styles')),designer:null}],defaultIconUrl:url,updatedAt:date});
+    icons:[{id:uid(),url,hdUrl:hd,platform:$('#na-type')?.value||defaultTypeSlug(),type:'default',variantName:null,palette:pal,date,isHistorical:false,...styleFields(checkedValues('na-styles')),designer:null,updatedAt:now,enteredAt:now}],defaultIconUrl:url,updatedAt:now,enteredAt:now});
   log('新建应用：'+name);save(DB.apps[0].icons[0]);closeModal();toast('应用已创建');go('/admin/apps/'+slug);
 }
 
@@ -3128,8 +3152,8 @@ function setIconDate(slug,id,v){
   i.date=v||'';markIconUpdated(a,i);
   log('修改 '+a.app.name+' 的图标日期');save();toast('日期已保存');
 }
-/* 收录日期是主图标的 date。前台「全部图标」按这个日期从新到旧。
-   应用 updatedAt 是编辑时钟：更新记录和后台应用列表按它从新到旧。
+/* 收录日期是主图标的 date，导入时来自 App Store 上线日，不参与排序。
+   录入时间是 enteredAt。编辑时间是带时分秒的 updatedAt。
    发布合并只留下时间戳不更旧的那一版。
    把收录日期写进 updatedAt 时，早于上次编辑的日期会被当成旧草稿丢掉，
    图标 date 也因为图标 updatedAt 没变而留在线上的旧值。
@@ -3191,10 +3215,12 @@ async function saveAddIcon(slug){
   if(!a.app.developer){toast('该应用还没有开发者，请先在「应用信息」中填写');return}
   const variant=$('#ai-variant').value.trim();
   const r=await readImage(f),dslug=$('#ai-designer').value,d=DB.designers.find(x=>x.slug===dslug);
+  const now=nowISO();
   const newIcon={id:uid(),url:r.dataUrl,hdUrl:r.hdUrl,platform:$('#ai-platform').value,type:variant?'variant':'default',variantName:variant||null,
     palette:r.palette,date:$('#ai-date').value||'',isHistorical:false,...styleFields(checkedValues('ai-styles')),
-    designer:d?{id:d.id,slug:d.slug,name:d.name,avatarUrl:d.avatarUrl,twitter:d.twitter,website:d.website}:null};
-  a.icons.push(newIcon);markIconUpdated(a,newIcon);log('为 '+a.app.name+' 添加图标');save(newIcon);closeModal();toast('图标已添加');viewAdminAppEdit(slug);
+    designer:d?{id:d.id,slug:d.slug,name:d.name,avatarUrl:d.avatarUrl,twitter:d.twitter,website:d.website}:null,
+    enteredAt:now};
+  a.icons.push(newIcon);stampAppEntered(a);markIconUpdated(a,newIcon);log('为 '+a.app.name+' 添加图标');save(newIcon);closeModal();toast('图标已添加');viewAdminAppEdit(slug);
 }
 function updateIconFile(slug,iconId){
   const a=appBySlug(slug),i=a?.icons.find(x=>x.id===iconId);if(!i)return;
