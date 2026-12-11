@@ -1950,7 +1950,12 @@ function browseIcons(){
   return out;
 }
 function categoryCount(slug){return browseIcons().filter(i=>i.categorySlugs.includes(slug)).length}
-function designerCount(slug){return browseIcons().filter(i=>i.designerSlug===slug).length}
+function designerCount(slug){
+  let n=0;
+  for(const a of DB.apps)for(const i of (a.icons||[]))
+    if(i&&!i.archivedAt&&(i.designer?.slug||'')===slug)n++;
+  return n;
+}
 /* 外链规范化：纯域名 / 协议相对 / 拼写带引号一律补全为干净的 https 绝对地址 */
 function cleanUrl(raw){
   let s=String(raw==null?'':raw).trim();
@@ -2187,7 +2192,7 @@ function openRelatedLightbox(url,name){
   </div>`);
   $('#overlay').classList.add('lb-overlay');
 }
-const ADMIN={importResults:[],importQuery:'',importCountry:'cn',importEntity:'software',importBusy:false,importError:'',iconFile:null,newAppFile:null,suggTab:'open',appQuery:'',appIndieOnly:false,appSort:'',appPage:1,appPageSize:10,selectedApps:new Set(),captchaQ:null,iconPreviewURL:null};
+const ADMIN={importResults:[],importQuery:'',importCountry:'cn',importEntity:'software',importBusy:false,importError:'',iconFile:null,newAppFile:null,suggTab:'open',appQuery:'',appIndieOnly:false,appSort:'desc',appPage:1,appPageSize:10,selectedApps:new Set(),captchaQ:null,iconPreviewURL:null};
 try{const _ps=+localStorage.getItem('iconmuseum_admin_pagesize');if([10,20,50].includes(_ps))ADMIN.appPageSize=_ps}catch(e){}
 const isAdmin=()=>sessionStorage.getItem('iconmuseum_admin')==='1';
 function admIcon(name,cls=''){return `<svg class="adm-ico ${cls}" viewBox="0 0 24 24" aria-hidden="true"><use href="#ki-${esc(name)}"></use></svg>`}
@@ -2739,18 +2744,16 @@ function restoreAppsAside(k){
 }
 /* 列表「更新日期」优先显示应用 updatedAt。只有日期时，用同一天里图标的时分秒区分先后。 */
 function adminUpdateStamp(a){
-  const ic=defaultIcon(a)||{};
-  const shown=String((a&&a.updatedAt)||ic.date||'');
-  const base=Date.parse(shown);
-  if(isNaN(base)||!base)return 0;
-  if(shown.indexOf('T')>=0)return base;
-  let best=base;
-  const icons=(a&&a.icons)||[];
-  for(let i=0;i<icons.length;i++){
-    const t=Date.parse((icons[i]&&icons[i].updatedAt)||'');
-    if(!isNaN(t)&&t>=base&&t<base+86400000&&t>best)best=t;
+  /* 最后一次编辑：应用 updatedAt 与所有图标 updatedAt 取最大值，
+     变体编辑也能把整个应用排到前面。都没有时间时退回默认图标的收录日期。 */
+  let best=Date.parse((a&&a.updatedAt)||'')||0;
+  for(const ic of ((a&&a.icons)||[])){
+    const t=Date.parse((ic&&ic.updatedAt)||'');
+    if(!isNaN(t)&&t>best)best=t;
   }
-  return best;
+  if(best)return best;
+  const d=Date.parse((defaultIcon(a)||{}).date||'');
+  return isNaN(d)?0:d;
 }
 function sortAdminApps(apps,dir){
   if(dir!=='asc'&&dir!=='desc')return apps;

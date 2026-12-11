@@ -1666,24 +1666,33 @@ function normalizeDBCategories(){
     a.app.categories=out;
   });
 }
+function iconBrowseRow(a,ic){
+  return {id:ic.id,url:ic.url,platform:ic.platform||'ios',type:ic.type||'default',
+    variantName:ic.variantName,date:ic.date,palette:ic.palette||[],
+    app:{slug:a.app.slug,name:a.app.name},
+    categorySlugs:(a.app.categories||[]).map(c=>c.slug),
+    designerSlug:ic.designer?.slug||null,developerSlug:a.app.developer?.slug||null,indie:!!a.app.indie,
+    styleSlugs:iconStyles(ic),styleSlug:iconStyles(ic)[0]||null,isHistorical:!!ic.isHistorical,
+    uploadedAt:ic.date||a.date||'',          /* 上传/收录时间：首页默认排序 */
+    updatedAt:ic.updatedAt||a.updatedAt||''}; /* 最近编辑时间：更新列表排序 */
+}
 function browseIcons(){
   const out=[];
   for(const a of DB.apps){
     const ic=latestIcon(a);
     if(!ic||ic.archivedAt)continue;
-    out.push({id:ic.id,url:ic.url,platform:ic.platform||'ios',type:ic.type||'default',
-      variantName:ic.variantName,date:ic.date,palette:ic.palette||[],
-      app:{slug:a.app.slug,name:a.app.name},
-      categorySlugs:(a.app.categories||[]).map(c=>c.slug),
-      designerSlug:ic.designer?.slug||null,developerSlug:a.app.developer?.slug||null,indie:!!a.app.indie,
-      styleSlugs:iconStyles(ic),styleSlug:iconStyles(ic)[0]||null,isHistorical:!!ic.isHistorical,
-      uploadedAt:ic.date||a.date||'',          /* 上传/收录时间：首页默认排序 */
-      updatedAt:ic.updatedAt||a.updatedAt||''}); /* 最近编辑时间：更新列表排序 */
+    out.push(iconBrowseRow(a,ic));
   }
   return out;
 }
+/* 设计师按图标归属：同一应用的三个变体可以分别属于 A/B/C，筛选和计数都要看到全部图标 */
+function allIconRows(){
+  const out=[];
+  for(const a of DB.apps)for(const ic of (a.icons||[]))if(ic&&!ic.archivedAt)out.push(iconBrowseRow(a,ic));
+  return out;
+}
 function categoryCount(slug,list){return (list||browseIcons()).filter(i=>i.categorySlugs.includes(slug)).length}
-function designerCount(slug,list){return (list||browseIcons()).filter(i=>i.designerSlug===slug).length}
+function designerCount(slug,list){return (list||allIconRows()).filter(i=>i.designerSlug===slug).length}
 /* 外链规范化：纯域名 / 协议相对 / 拼写带引号一律补全为干净的 https 绝对地址 */
 function cleanUrl(raw){
   let s=String(raw==null?'':raw).trim();
@@ -1851,7 +1860,8 @@ function updateBadgeHTML(active){
   return `<button type="button" class="nav-link${active?' active':''}" data-act="updates" data-nav="updates"${active?' aria-current="page"':''} title="查看当日更新，按图片上传时间排序">${body}</button>`;
 }
 function orderedIcons(p){
-  const list=applyFilters(browseIcons(),p);
+  /* 设计师筛选必须覆盖全部变体，不能只取每应用最新图标 */
+  const list=applyFilters(p.get('designer')?allIconRows():browseIcons(),p);
   if(EXPLORE.on)return seededShuffle(list,EXPLORE.seed);
   /* 默认按图标上传/收录日期倒序；updated 排序只用于独立更新页 */
   if(p.get('sort')==='updated')return list.slice().sort((x,y)=>upTime(y.updatedAt)-upTime(x.updatedAt));
@@ -2092,7 +2102,7 @@ function filterNav(p){
       const none=noStyleCount(icons);
       if(none)all.unshift({v:'__none__',label:'未设置风格',count:none,dot:''});
     }else{
-      all=DB.designers.map(d=>({v:d.slug,label:d.name,count:designerCount(d.slug,icons),dot:''}))
+      all=DB.designers.map(d=>({v:d.slug,label:d.name,count:designerCount(d.slug),dot:''}))
         .filter(o=>o.count>0)
         .sort((a,b)=>b.count-a.count);
     }
@@ -2164,9 +2174,8 @@ function assignSummary(app,value){
   if(value)app.summary=value;
   else delete app.summary;
 }
-/* 更新记录按上传/收录时间，新的在前，保留时分秒。
-   date / uploadedAt 通常只有日期；updatedAt 若落在同一收录日，用它区分 13:55 与 13:54。
-   跨日的后台编辑不把旧收录提前。首页默认排序仍只看 uploadedAt，这里不改。 */
+/* 更新记录按「最后一次编辑时间」倒序：优先图标 updatedAt，
+   没有图标时间时回退到应用 updatedAt，再回退到收录时间。 */
 function collectionTime(row){
   const dRaw=Date.parse((row&&(row.uploadedAt||row.date))||'');
   const uRaw=Date.parse((row&&row.updatedAt)||'');
@@ -2176,12 +2185,14 @@ function collectionTime(row){
   return d;
 }
 function viewUpdated(){
-  const all=browseIcons().map(x=>Object.assign({},x,{_upload:collectionTime(x)}))
-    .filter(x=>x._upload>0)
-    .sort((a,b)=>b._upload-a._upload);
+  const all=browseIcons().map(x=>Object.assign({},x,{
+      _edit:upTime(x.updatedAt)||upTime(x.uploadedAt)||upTime(x.date)
+    }))
+    .filter(x=>x._edit>0)
+    .sort((a,b)=>b._edit-a._edit);
   const groups=new Map();
   for(const x of all){
-    const k=updMonthKey(x._upload);if(!k)continue;
+    const k=updMonthKey(x._edit);if(!k)continue;
     if(!groups.has(k))groups.set(k,[]);
     groups.get(k).push(x);
   }
