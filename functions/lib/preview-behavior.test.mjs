@@ -182,7 +182,7 @@ test('admin app list defaults to newest edit time and keeps manual directions', 
   assert.match(admin, /默认顺序/);
   assert.match(admin, /id="app-sort"/);
   assert.match(admin, /stampAppEdited\(a\)/);
-  const { stampAppEdited } = loadFns(admin, ['stampAppEdited'], "const nowISO=()=>'2026-12-11T08:00:00.000Z';");
+  const { stampAppEdited } = loadFns(admin, ['clockStamp', 'preserveEntryTime', 'stampAppEdited'], "const nowISO=()=>'2026-12-11T08:00:00.000Z';");
   const saved = { updatedAt: '2026-12-02T13:20:31.303Z' };
   stampAppEdited(saved);
   assert.equal(saved.updatedAt, '2026-12-11T08:00:00.000Z');
@@ -191,6 +191,41 @@ test('admin app list defaults to newest edit time and keeps manual directions', 
   assert.equal(futureDate.updatedAt, '2026-12-11T08:00:00.000Z');
   assert.match(admin, /enteredAt:now/);
   assert.doesNotMatch(admin, /updatedAt:date\}/);
+});
+
+test('adding an icon to an old app does not change its entry time', () => {
+  const now = '2026-12-11T09:00:00.000Z';
+  const { markIconUpdated, preserveEntryTime, stampAppEdited } = loadFns(
+    admin,
+    ['clockStamp', 'preserveEntryTime', 'markIconUpdated', 'stampAppEdited'],
+    "const nowISO=()=>'" + now + "';"
+  );
+  const { appEntryTime } = loadFns(pub, ['isClock', 'appEntryTime']);
+
+  const noClock = { updatedAt: '2026-11-16', icons: [{ id: 'old', date: '2026-11-16', updatedAt: '2026-11-16' }] };
+  const added = { id: 'new', date: '2026-12-11', updatedAt: now, enteredAt: now };
+  preserveEntryTime(noClock);
+  noClock.icons.push(added);
+  markIconUpdated(noClock, added);
+  assert.equal(noClock.enteredAt, '');
+  assert.equal(appEntryTime(noClock), 0);
+  assert.equal(noClock.updatedAt, now);
+
+  const hadClock = {
+    updatedAt: '2026-11-10T02:14:00.000Z',
+    icons: [{ id: 'only', date: '2024-04-19', updatedAt: '2026-11-10T02:14:00.000Z' }],
+  };
+  const before = appEntryTime(hadClock);
+  markIconUpdated(hadClock, hadClock.icons[0]);
+  assert.equal(hadClock.enteredAt, '2026-11-10T02:14:00.000Z');
+  assert.equal(appEntryTime(hadClock), before);
+  assert.equal(hadClock.icons[0].updatedAt, now);
+
+  const created = { enteredAt: '2026-12-01T03:00:00.000Z', updatedAt: '2026-12-01T03:00:00.000Z', icons: [{ updatedAt: '2026-12-01T03:00:00.000Z' }] };
+  stampAppEdited(created);
+  assert.equal(created.enteredAt, '2026-12-01T03:00:00.000Z');
+  assert.equal(created.updatedAt, now);
+  assert.doesNotMatch(admin, /function stampAppEntered/);
 });
 
 test('detail HD logo reserves a box so the grain loading state can paint', () => {
@@ -219,7 +254,7 @@ test('collection date writes the icon date publish keeps', () => {
   assert.match(admin, /id="ed-date" value="\$\{esc\(String\(defaultIcon\(a\)\?\.date\|\|a\.updatedAt\|\|''\)\.slice\(0,10\)\)\}"/);
   assert.match(admin, /if\(d\)applyCollectionDate\(a,d\)/);
   assert.doesNotMatch(admin, /a\.updatedAt=d;const ic=defaultIcon/);
-  const { applyCollectionDate } = loadFns(admin, ['applyCollectionDate'],
+  const { applyCollectionDate } = loadFns(admin, ['clockStamp', 'preserveEntryTime', 'applyCollectionDate'],
     "const nowISO=()=>'2026-12-10T03:00:00.000Z';\nfunction defaultIcon(a){return a.icons.find(i=>i.type==='default'&&!i.archivedAt)||a.icons[0]}");
   const app = {
     updatedAt: '2026-12-02T13:20:31.303Z',

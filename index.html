@@ -1673,12 +1673,11 @@ function isClock(v){
   const t=Date.parse(s);
   return isNaN(t)?0:t;
 }
-/* 录入时间：优先用创建时写下的 enteredAt。旧数据没有这个字段，
-   就用应用和图标上最早的一条真实时钟，当作当时写入馆藏的时间。
+/* 录入时间：创建时写下的 enteredAt。字段在（哪怕是空字符串）就只用它，
+   后面的编辑时间不能再顶上。旧数据还没有这个字段时，才用最早一条真实时钟近似。
    上线日期 date、以及把上线日期抄进 updatedAt 的纯日期，都不算。 */
 function appEntryTime(a){
-  const own=isClock(a&&a.enteredAt);
-  if(own)return own;
+  if(a&&Object.prototype.hasOwnProperty.call(a,'enteredAt'))return isClock(a.enteredAt);
   let best=0;
   const consider=v=>{const t=isClock(v);if(t&&(!best||t<best))best=t};
   if(a)consider(a.updatedAt);
