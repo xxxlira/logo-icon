@@ -41,6 +41,29 @@ test('编辑保存时总是推进更新时间', () => {
   assert.ok(admin.includes('每次编辑保存的时间'), '应说明口径');
 });
 
+test('基本信息含收录日期/全球最早上线日期/编辑日期三个字段', () => {
+  assert.ok(admin.includes('id="ed-date"'), '应有收录日期输入框');
+  assert.ok(admin.includes('id="ed-global"'), '应有全球最早上线日期输入框');
+  assert.ok(admin.includes('id="ed-updated"') && admin.includes('readonly'), '编辑日期只读显示');
+  assert.ok(admin.includes('function collectedDateOf'), '收录日期应有独立取值函数');
+  assert.ok(admin.includes('function adminDateTimeText'), '编辑日期应格式化到分钟');
+  assert.ok(admin.includes('a?.collectedAt||defaultIcon(a)?.date'), '收录日期回退链');
+});
+
+test('三个日期分别保存、互不影响', () => {
+  assert.ok(admin.includes('a.collectedAt=d'), '收录日期写入 collectedAt');
+  assert.ok(admin.includes('a.globalReleaseDate=gd'), '全球上线写入 globalReleaseDate');
+  assert.ok(admin.includes('collectedAt:date,globalReleaseDate:globalDate'), '新建时写入两个日期');
+  assert.ok(admin.includes("const globalDate=$('#na-global')?.value"), '新建读取全球上线日期输入');
+});
+
+test('独立开发者勾选位于基本信息栏目开发者字段下', () => {
+  const basic = admin.slice(admin.indexOf('<h2>基本信息</h2>'), admin.indexOf('<h2>链接与产品简介</h2>'));
+  assert.ok(basic.includes('id="ed-dev"'), '基本信息含开发者字段');
+  assert.ok(basic.includes('id="ed-indie"'), '独立开发者勾选在基本信息栏目内');
+  assert.ok(basic.indexOf('id="ed-dev"') < basic.indexOf('id="ed-indie"'), '勾选位于开发者字段下方');
+});
+
 test('前台与后台市场链接文案一致', () => {
   assert.ok(index.includes("play\\.google\\.") && index.includes('Google Play'));
   assert.ok(admin.includes("play\\.google\\.") && admin.includes('Google Play'));

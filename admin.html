@@ -2190,6 +2190,17 @@ function adminDateText(v){
   const m=String(v||'').match(/^(\d{4}-\d{2}-\d{2})/);
   return m?m[1]:'—';
 }
+/* 收录日期口径：优先用首次收录时写入的 collectedAt；老数据没有该字段时，
+   回退到主图标 date（历史口径），再回退到 updatedAt。保证任何应用都有值。 */
+function collectedDateOf(a){
+  return String(a?.collectedAt||defaultIcon(a)?.date||a?.updatedAt||'').slice(0,10);
+}
+/* 编辑日期显示到分钟：updatedAt 存的是 ISO 时间，形如 2026-12-14T05:56:27.944Z */
+function adminDateTimeText(v){
+  const s=String(v||'');
+  const m=s.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})/);
+  return m?`${m[1]} ${m[2]}:${m[3]}`:adminDateText(s);
+}
 function adminHead(title, lead, actions){
   return `<header class="admin-head"><div class="admin-head-text"><h1>${title}</h1>${lead?`<p class="lead">${lead}</p>`:''}</div>${actions?`<div class="admin-head-actions">${actions}</div>`:''}</header>`;
 }
@@ -2938,15 +2949,16 @@ function newAppModal(){
     <label class="field"><span>应用名称</span><input class="input" id="na-name" placeholder="应用名称"></label>
     <label class="field"><span> slug（路径标识）</span><input class="input" id="na-slug" placeholder="留空自动生成"></label>
     <label class="field"><span>开发者</span><input class="input" id="na-dev" placeholder="开发者名称"></label>
+    <label class="sec-toggle" style="margin-top:2px;margin-bottom:16px"><input type="checkbox" id="na-indie"><span><b>独立开发者产品</b><div class="d">勾选后，该应用会出现在首页「独立开发者」分区。</div></span></label>
     <label class="field"><span>App Store 链接</span><input class="input" id="na-store" placeholder="https://apps.apple.com/..."></label>
     <label class="field"><span>开发者网站</span><input class="input" id="na-web" placeholder="例如 example.com（可省略 https://）"></label>
     <label class="field"><span>产品简介</span><textarea class="input" id="na-summary" rows="3" placeholder="一两句话，留空则前台不显示"></textarea></label>
     ${dropzoneHTML({id:'na-file',label:'图标文件',hint:'可不选。选中后先预览，创建时才会压缩并提取配色'})}
-    <label class="field"><span>收录日期</span><input class="input" type="date" id="na-date" value="${new Date().toISOString().slice(0,10)}"></label>
+    <label class="field"><span>收录日期 <span class="hint">默认今天，即首次收录日期</span></span><input class="input" type="date" id="na-date" value="${new Date().toISOString().slice(0,10)}"></label>
+    <label class="field"><span>全球最早上线日期 <span class="hint">App 首次上架日期，可留空</span></span><input class="input" type="date" id="na-global"></label>
     <label class="field"><span>图标风格 <span class="hint">可多选</span></span></label>${styleCheckboxes([],'na-styles')}
     <label class="field"><span>类型 <span class="hint">选项在「类型设置」中维护</span></span><select class="input" id="na-type">${typeOptions(defaultTypeSlug())}</select></label>
     <label class="field"><span>所属分类</span></label><div class="chip-list" id="na-cats">${categoryCheckboxes()}</div>
-    <label class="sec-toggle" style="margin-top:10px"><input type="checkbox" id="na-indie"><span><b>独立开发者产品</b><div class="d">勾选后，该应用会出现在首页「独立开发者」分区。</div></span></label>
     </div>
     <div class="foot"><button class="btn" data-act="closemodal">${esc(t('cancel'))}</button><button class="btn primary" data-act="savenewapp">创建应用</button></div></div>`,'drawer-overlay');
   const name=$('#na-name');if(name)name.focus();
@@ -2961,10 +2973,13 @@ async function saveNewApp(){
   if(sum.error){toast(sum.error);return}
   const cats=$$('#na-cats input:checked').map(i=>{const c=ensureCategories().find(x=>x.slug===i.value);return c?{id:c.id,slug:c.slug,name:c.zh||catName(c),icon:c.icon}:null}).filter(Boolean);
   const date=$('#na-date').value||new Date().toISOString().slice(0,10);
+  const globalDate=$('#na-global')?.value||'';
   const app={name,slug,storeUrl:cleanUrl($('#na-store').value),website:cleanUrl($('#na-web').value),developer:dev?{id:uid(),slug:safeSlug(dev,'developer'),name:dev}:null,categories:cats,indie:!!$('#na-indie')?.checked};
   assignSummary(app,sum.value);
+  /* collectedAt = 首次收录日期（新建当天），此后作为收录日期的固定口径，不随图标 date 变化；
+     updatedAt 初始也记为该时间，保存编辑时再推进为真实最后编辑时间。 */
   DB.apps.unshift({app,
-    icons:[{id:uid(),url,hdUrl:hd,platform:$('#na-type')?.value||defaultTypeSlug(),type:'default',variantName:null,palette:pal,date,isHistorical:false,...styleFields(checkedValues('na-styles')),designer:null}],defaultIconUrl:url,updatedAt:date});
+    icons:[{id:uid(),url,hdUrl:hd,platform:$('#na-type')?.value||defaultTypeSlug(),type:'default',variantName:null,palette:pal,date,isHistorical:false,...styleFields(checkedValues('na-styles')),designer:null}],defaultIconUrl:url,collectedAt:date,globalReleaseDate:globalDate,updatedAt:date});
   log('新建应用：'+name);save(DB.apps[0].icons[0]);closeModal();toast('应用已创建');go('/admin/apps/'+slug);
 }
 
@@ -2981,19 +2996,23 @@ function viewAdminAppEdit(slug){
           <label class="field"><span>应用名称</span><input class="input" id="ed-name" value="${esc(a.app.name)}"></label>
           <label class="field"><span>路径标识</span><input class="input" id="ed-slug" value="${esc(a.app.slug)}" disabled></label>
           <label class="field"><span>开发者</span><input class="input" id="ed-dev" value="${esc(a.app.developer?.name||'')}" placeholder="添加图标前必须先填写开发者"></label>
-          <label class="field"><span>收录日期 <span class="hint">同时更新主图标日期</span></span><input class="input" type="date" id="ed-date" value="${esc(String(defaultIcon(a)?.date||a.updatedAt||'').slice(0,10))}"></label>
+          <label class="sec-toggle" style="margin-top:2px;margin-bottom:16px"><input type="checkbox" id="ed-indie" ${a.app.indie?'checked':''}><span><b>独立开发者产品</b><div class="d">勾选后，该应用会出现在首页「独立开发者」分区；取消则移出。</div></span></label>
+          <div class="form-row">
+            <label class="field"><span>收录日期 <span class="hint">首次收录本应用的日期，可修改</span></span><input class="input" type="date" id="ed-date" value="${esc(collectedDateOf(a))}"></label>
+            <label class="field"><span>全球最早上线日期 <span class="hint">App 首次上架日期，可修改</span></span><input class="input" type="date" id="ed-global" value="${esc(a.globalReleaseDate||'')}"></label>
+          </div>
+          <label class="field"><span>编辑日期 <span class="hint">自动记录最近一次保存的时间，不可手动修改</span></span><input class="input" id="ed-updated" value="${esc(adminDateTimeText(a.updatedAt))}" readonly></label>
         </div>
         <div class="panel"><h2>链接与产品简介</h2>
           <label class="field"><span>App Store 链接</span><input class="input" id="ed-store" value="${esc(a.app.storeUrl||'')}"></label>
           <label class="field"><span>开发者网站</span><input class="input" id="ed-web" placeholder="例如 example.com（可省略 https://）" value="${esc(a.app.website||'')}"></label>
           <label class="field"><span>产品简介</span><textarea class="input" id="ed-summary" rows="4" placeholder="一两句话，留空则前台不显示">${escTpl(a.app.summary||'')}</textarea></label>
         </div>
-        <div class="panel"><h2>分类 / 风格 / 类型 / 独立开发者</h2>
+        <div class="panel"><h2>分类 / 风格 / 类型</h2>
           <label class="field"><span>类型 <span class="hint">保存后写到该应用的全部图标，发布后访客才看到</span></span><select class="input" id="ed-type">${typeOptions(defaultIcon(a)?.platform||defaultTypeSlug())}</select></label>
           <label class="field"><span>图标风格 <span class="hint">可多选，同样会写到全部图标</span></span></label>${styleCheckboxes(iconStyles(defaultIcon(a)),'ed-styles')}
           <label class="field"><span>所属分类 <span class="hint">可多选。发布后前台筛选才会更新</span></span></label><div class="chip-list" id="ed-cats">${categoryCheckboxes((a.app.categories||[]).map(c=>c.slug))}</div>
           <div class="tiny" style="margin-top:6px">当前已选 ${(a.app.categories||[]).length} 项</div>
-          <label class="sec-toggle" style="margin-top:10px"><input type="checkbox" id="ed-indie" ${a.app.indie?'checked':''}><span><b>独立开发者产品</b><div class="d">勾选后，该应用会出现在首页「独立开发者」分区；取消则移出。列表里不再单独勾这一项。</div></span></label>
         </div>
       </div>
       <div class="panel"><h2>图标 <span class="tiny">${a.icons.filter(i=>!i.archivedAt).length} 个已启用</span></h2>
@@ -3151,8 +3170,9 @@ function setIconDate(slug,id,v){
   i.date=v||'';markIconUpdated(a,i);
   log('修改 '+a.app.name+' 的图标日期');save();toast('日期已保存');
 }
-/* 收录日期是主图标的 date。首页默认排序、更新记录按这个字段分组。
-   应用 updatedAt 是编辑时钟：发布合并只留下时间戳不更旧的那一版。
+/* 收录日期的权威值是 app.collectedAt（首次收录日），主图标的 date 只是它的同步副本：
+   首页默认排序、更新记录仍按主图标 date 分组，保持历史线上口径不变。
+   应用 updatedAt 是编辑时钟（编辑日期）：发布合并只留下时间戳不更旧的那一版。
    把收录日期写进 updatedAt 时，早于上次编辑的日期会被当成旧草稿丢掉，
    图标 date 也因为图标 updatedAt 没变而留在线上的旧值。
    这里只改主图标 date，并把该图标的 updatedAt 推到比原来新，发布才会收下。 */
@@ -3188,10 +3208,15 @@ function saveAppDetails(slug){
   if(ty)a.icons.forEach(ic=>{ic.platform=ty});
   const st=checkedValues('ed-styles');
   a.icons.forEach(ic=>setIconStyles(ic,st));
+  /* 收录日期独立存于 collectedAt（首次收录日，可在此修正），不再被编辑时钟覆盖；
+     同时照旧同步主图标 date，首页默认排序/更新记录口径保持不变。 */
   const d=$('#ed-date')?.value||'';
-  if(d)applyCollectionDate(a,d);
-  /* 更新时间口径 = 首次录入或每次编辑保存的时间；只要保存就推进 a.updatedAt，
-     不能因为收录日期没变就不更新（旧逻辑只在无日期时才写，导致编辑不刷新时间）。 */
+  if(d){a.collectedAt=d;applyCollectionDate(a,d)}
+  /* 全球最早上线日期与收录日期是两个独立字段，分开保存，互不影响。 */
+  const gd=$('#ed-global')?.value;
+  if(gd!==undefined)a.globalReleaseDate=gd;
+  /* 编辑日期口径 = 每次编辑保存的时间；只要保存就推进 a.updatedAt，
+     不能因为日期没变就不更新（旧逻辑只在无日期时才写，导致编辑不刷新时间）。 */
   a.updatedAt=nowISO();
   log('更新应用信息：'+a.app.name);save();toast('已保存');viewAdminAppEdit(slug);
 }
