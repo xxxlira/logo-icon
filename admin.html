@@ -2192,7 +2192,7 @@ function openRelatedLightbox(url,name){
   </div>`);
   $('#overlay').classList.add('lb-overlay');
 }
-const ADMIN={importResults:[],importQuery:'',importCountry:'cn',importEntity:'software',importBusy:false,importError:'',iconFile:null,newAppFile:null,suggTab:'open',appQuery:'',appIndieOnly:false,appSort:'desc',appPage:1,appPageSize:10,selectedApps:new Set(),captchaQ:null,iconPreviewURL:null};
+const ADMIN={importResults:[],importQuery:'',importCountry:'cn',importEntity:'software',importBusy:false,importError:'',iconFile:null,newAppFile:null,suggTab:'open',appQuery:'',appIndieOnly:false,appMissing:'',appSort:'desc',appPage:1,appPageSize:10,selectedApps:new Set(),captchaQ:null,iconPreviewURL:null};
 try{const _ps=+localStorage.getItem('iconmuseum_admin_pagesize');if([10,20,50].includes(_ps))ADMIN.appPageSize=_ps}catch(e){}
 const isAdmin=()=>sessionStorage.getItem('iconmuseum_admin')==='1';
 function admIcon(name,cls=''){return `<svg class="adm-ico ${cls}" viewBox="0 0 24 24" aria-hidden="true"><use href="#ki-${esc(name)}"></use></svg>`}
@@ -2788,6 +2788,37 @@ function adminUpdateStamp(a){
   const d=Date.parse((defaultIcon(a)||{}).date||'');
   return isNaN(d)?0:d;
 }
+/* 应用信息空缺项：每项一个稳定 key，用于「信息空缺」筛选。
+   与列表展示字段一致，覆盖 storeUrl/官网/全球上线/版本/开发者/分类/设计师/色板/高清图/图标。 */
+const MISSING_FIELDS=[
+  {k:'storeUrl',label:'应用市场链接'},
+  {k:'website',label:'官网'},
+  {k:'globalReleaseDate',label:'全球上线时间'},
+  {k:'latestVersion',label:'版本信息'},
+  {k:'developer',label:'开发者'},
+  {k:'categories',label:'分类'},
+  {k:'designer',label:'设计师'},
+  {k:'palette',label:'色板'},
+  {k:'hd',label:'高清图'},
+  {k:'icon',label:'图标'}
+];
+function appFieldMissing(a,k){
+  if(!a)return false;
+  const app=a.app||{},icons=a.icons||[];
+  switch(k){
+    case 'storeUrl':return !app.storeUrl;
+    case 'website':return !app.website;
+    case 'globalReleaseDate':return !a.globalReleaseDate;
+    case 'latestVersion':return !a.latestVersion;
+    case 'developer':return !app.developer||!app.developer.name;
+    case 'categories':return !(app.categories||[]).length;
+    case 'designer':return !icons.some(i=>i&&i.designer);
+    case 'palette':return !icons.some(i=>i&&Array.isArray(i.palette)&&i.palette.length);
+    case 'hd':return !icons.some(i=>i&&i.hdUrl);
+    case 'icon':return !icons.length||!a.defaultIconUrl;
+    default:return false;
+  }
+}
 function sortAdminApps(apps,dir){
   if(dir!=='asc'&&dir!=='desc')return apps;
   const sign=dir==='asc'?1:-1;
@@ -2801,7 +2832,11 @@ function sortAdminApps(apps,dir){
 }
 function viewAdminApps(){
   const q=ADMIN.appQuery.toLowerCase();
-  const apps=sortAdminApps(DB.apps.filter(a=>(!ADMIN.appIndieOnly||!!a.app.indie)&&(!q||a.app.name.toLowerCase().includes(q)||a.app.slug.includes(q))),ADMIN.appSort);
+  const apps=sortAdminApps(DB.apps.filter(a=>
+    (!ADMIN.appIndieOnly||!!a.app.indie)&&
+    (!ADMIN.appMissing||appFieldMissing(a,ADMIN.appMissing))&&
+    (!q||a.app.name.toLowerCase().includes(q)||a.app.slug.includes(q))
+  ),ADMIN.appSort);
   const size=ADMIN.appPageSize,pages=Math.max(1,Math.ceil(apps.length/size)||1);
   ADMIN.appPage=Math.min(Math.max(1,ADMIN.appPage),pages);
   const page=ADMIN.appPage,from=(page-1)*size,shown=apps.slice(from,from+size);
@@ -2818,7 +2853,7 @@ function viewAdminApps(){
       `<button class="btn sm ${i===page?'pg-on':''}" data-act="apppage" data-v="${i}">${i}</button>`).join('');
   };
   const indieCount=DB.apps.filter(a=>!!a.app.indie).length;
-  const filtered=!!(ADMIN.appQuery||ADMIN.appIndieOnly);
+  const filtered=!!(ADMIN.appQuery||ADMIN.appIndieOnly||ADMIN.appMissing);
   const table=shown.length?`<div class="panel table-scroll"><table class="app-table"><thead><tr>
       <th>图标</th><th>应用</th><th>分类</th><th>图标数</th><th>更新日期</th><th>操作</th></tr></thead><tbody>
     ${shown.map(a=>{
@@ -2848,10 +2883,13 @@ function viewAdminApps(){
       <div class="row" style="gap:10px;flex-wrap:wrap;align-items:center">
         <input class="input" style="max-width:320px" id="app-q" placeholder="搜索应用名称或路径…" value="${esc(ADMIN.appQuery)}">
         <label class="row" style="gap:6px;align-items:center;white-space:nowrap;font-size:13.5px;cursor:pointer"><input type="checkbox" id="app-indie" ${ADMIN.appIndieOnly?'checked':''}> 仅看独立开发者 <span class="tiny">(${indieCount})</span></label>
-        <select class="input" id="app-sort" title="按更新时间排序" style="max-width:210px">
-          <option value="" ${ADMIN.appSort?'':'selected'}>默认顺序</option>
-          <option value="desc" ${ADMIN.appSort==='desc'?'selected':''}>更新时间 · 从上到下</option>
-          <option value="asc" ${ADMIN.appSort==='asc'?'selected':''}>更新时间 · 从下到上</option>
+        <select class="input" id="app-missing" title="筛选某项信息空缺的应用" style="max-width:180px">
+          <option value="" ${ADMIN.appMissing?'':'selected'}>信息完整度：全部</option>
+          ${MISSING_FIELDS.map(f=>`<option value="${esc(f.k)}" ${ADMIN.appMissing===f.k?'selected':''}>缺${esc(f.label)}</option>`).join('')}
+        </select>
+        <select class="input" id="app-sort" title="按更新日期排序" style="max-width:200px">
+          <option value="desc" ${ADMIN.appSort==='desc'||!ADMIN.appSort?'selected':''}>更新日期 · 新→旧（默认）</option>
+          <option value="asc" ${ADMIN.appSort==='asc'?'selected':''}>更新日期 · 旧→新</option>
         </select>
         ${shown.length?`<label class="row" style="gap:6px;align-items:center;white-space:nowrap;font-size:13.5px;cursor:pointer"><input type="checkbox" id="app-all" title="全选 / 取消本页"> 全选本页</label>`:''}
         <span class="tiny" id="app-selinfo">${selCount?`已选 ${selCount} 项（仅当前页）`:''}</span>
@@ -3710,7 +3748,7 @@ document.addEventListener('click',e=>{
       });
       break}
     case 'appclear':{
-      ADMIN.appQuery='';ADMIN.appIndieOnly=false;ADMIN.appPage=1;ADMIN.selectedApps.clear();viewAdminApps();break}
+      ADMIN.appQuery='';ADMIN.appIndieOnly=false;ADMIN.appMissing='';ADMIN.appPage=1;ADMIN.selectedApps.clear();viewAdminApps();break}
     case 'jumpsugg':{
       const n=document.getElementById('designer-suggestions');
       if(n)n.scrollIntoView({behavior:'smooth',block:'start'});
@@ -4078,7 +4116,13 @@ document.addEventListener('change',e=>{
   else if(el.id==='import-country'){ADMIN.importCountry=el.value;if(ADMIN.importQuery&&!ADMIN.importBusy)doImportSearch()}
   else if(el.id==='app-sort'){
     const keep=captureAppsAside();
-    ADMIN.appSort=el.value==='asc'||el.value==='desc'?el.value:'';
+    ADMIN.appSort=el.value==='asc'||el.value==='desc'?el.value:'desc';
+    ADMIN.appPage=1;ADMIN.selectedApps.clear();
+    viewAdminApps();restoreAppsAside(keep);
+  }
+  else if(el.id==='app-missing'){
+    const keep=captureAppsAside();
+    ADMIN.appMissing=MISSING_FIELDS.some(f=>f.k===el.value)?el.value:'';
     ADMIN.appPage=1;ADMIN.selectedApps.clear();
     viewAdminApps();restoreAppsAside(keep);
   }

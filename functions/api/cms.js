@@ -671,6 +671,33 @@ function normalizePayload(p) {
   });
   return { ...p, styles, apps };
 }
+/* 采集型元数据（iTunes 回填）不经过后台编辑器维护，发布时若客户端 DB 是发布前
+   加载的旧版本，会被全量覆盖而丢失。这里按 slug 从仓库现有 site-db.json 继承这些
+   字段，保证后台发布不会抹掉它们。只补缺失字段，绝不覆盖本次客户端提交的值。 */
+const ENRICH_META_KEYS=['globalReleaseDate','lastVersionReleaseDate','latestVersion','latestArtworkUrl','updateCheckedAt'];
+async function inheritEnrichmentMeta(appList, env) {
+  if (!Array.isArray(appList) || !appList.length) return appList;
+  let current = null;
+  try { current = JSON.parse(await readRepoFile('site-db.json', env)); } catch (e) { return appList; }
+  if (!current || !Array.isArray(current.apps)) return appList;
+  const prev = new Map();
+  for (const a of current.apps) {
+    const slug = a && a.app && a.app.slug;
+    if (!slug) continue;
+    const meta = {};
+    for (const k of ENRICH_META_KEYS) if (a[k] != null) meta[k] = a[k];
+    if (Object.keys(meta).length) prev.set(slug, meta);
+  }
+  if (!prev.size) return appList;
+  return appList.map(a => {
+    const slug = a && a.app && a.app.slug;
+    const meta = slug && prev.get(slug);
+    if (!meta) return a;
+    const out = { ...a };
+    for (const k of ENRICH_META_KEYS) if (out[k] == null && meta[k] != null) out[k] = meta[k];
+    return out;
+  });
+}
 function absUrl(rel) {
   if (!rel) return '';
   if (/^https?:\/\//.test(rel)) return rel;
@@ -971,6 +998,8 @@ async function handlePost(ctx) {
        这里只负责清单、页面与孤儿删除。 */
     const homeIcon = appleTouchIconItem(body.homeIconPng);
     const norm = normalizePayload(p);
+    /* 发布前从仓库现有 site-db.json 继承 iTunes 采集字段，避免旧客户端数据覆盖丢失 */
+    norm.apps = await inheritEnrichmentMeta(norm.apps, env);
     const iconsIndex = buildIconsIndex(norm);
     const published = [
       { path: 'manifest.json', base64: utf8ToB64(JSON.stringify(buildManifest(norm))) },

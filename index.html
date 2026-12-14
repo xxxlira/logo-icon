@@ -2349,6 +2349,9 @@ function viewApp(slug){
   const designer=ic?.designer||a.icons.find(i=>i.designer)?.designer;
   const cats=(a.app.categories||[]).map(c=>catName(c)).join('、')||'—';
   const storeUrl=cleanUrl(a.app.storeUrl),appSite=cleanUrl(a.app.website),dsSite=cleanUrl(designer?.website);
+  /* 应用市场链接按域名显示对应名称：Google Play / TestFlight / App Store */
+  const storeLabel=/play\.google\./i.test(storeUrl)?'Google Play'
+    :/testflight\.apple\.com/i.test(storeUrl)?'TestFlight':(t('appStore'));
   const related=DB.apps.filter(x=>x.app.slug!==slug&&(x.app.categories||[]).some(c=>(a.app.categories||[]).some(y=>y.slug===c.slug))).slice(0,6);
   const devKey=developerKey(a.app.developer);
   const sameDev=devKey?DB.apps.filter(x=>x.app.slug!==slug&&developerKey(x.app.developer)===devKey).slice(0,12):[];
@@ -2363,7 +2366,7 @@ function viewApp(slug){
         <h1 class="detail-title">${esc(a.app.name)}</h1>
         ${summary?`<p class="detail-summary">${escTpl(summary)}</p>`:''}
         <div class="row wrap detail-actions">
-          ${storeUrl?`<a class="btn sm primary" href="${esc(storeUrl)}" target="_blank" rel="noopener">↗ ${esc(t('appStore'))}</a>`:''}
+          ${storeUrl?`<a class="btn sm primary" href="${esc(storeUrl)}" target="_blank" rel="noopener">↗ ${esc(storeLabel)}</a>`:''}
           ${appSite?`<a class="btn sm" href="${esc(appSite)}" target="_blank" rel="noopener">↗ ${esc(t('website'))}</a>`:''}
           <button class="btn sm" data-act="downloadicon" data-u="${esc(ic?.url)}" data-n="${esc(a.app.name)}" title="下载 1024 × 1024 高清图，文件名为应用名称">↓ ${esc(t('download'))}</button>
         </div>
