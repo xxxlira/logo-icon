@@ -1725,7 +1725,9 @@ function iconBrowseRow(a,ic){
     designerSlug:ic.designer?.slug||null,developerSlug:a.app.developer?.slug||null,indie:!!a.app.indie,
     styleSlugs:iconStyles(ic),styleSlug:iconStyles(ic)[0]||null,isHistorical:!!ic.isHistorical,
     uploadedAt:ic.date||a.date||'',          /* 上传/收录时间：首页默认排序 */
-    updatedAt:ic.updatedAt||a.updatedAt||''}; /* 最近编辑时间：更新列表排序 */
+    updatedAt:ic.updatedAt||a.updatedAt||'', /* 最近编辑时间：更新列表排序 */
+    /* 全球首发日期（iTunes releaseDate），用于「上线时间」排序；缺失时回退收录日期 */
+    globalRelease:a.globalReleaseDate||''};
 }
 function browseIcons(){
   const out=[];
@@ -1920,8 +1922,12 @@ function orderedIcons(p){
   if(EXPLORE.on&&!order)return seededShuffle(list,EXPLORE.seed);
   if(order==='updated-asc')return list.slice().sort((x,y)=>upTime(x.updatedAt)-upTime(y.updatedAt));
   if(order==='updated-desc')return list.slice().sort((x,y)=>upTime(y.updatedAt)-upTime(x.updatedAt));
-  if(order==='date-asc')return list.slice().sort((x,y)=>upTime(x.uploadedAt)-upTime(y.uploadedAt));
-  if(order==='date-desc')return list.slice().sort((x,y)=>upTime(y.uploadedAt)-upTime(x.uploadedAt));
+  /* 上线时间 = 全球首发日期（iTunes releaseDate）；无该数据或日期异常（未来时间）
+     时回退收录日期。首页默认顺序仍用 uploadedAt，不受此处影响。 */
+  const releaseOf=i=>{const g=i.globalRelease&&Date.parse(i.globalRelease);
+    return (g&&g<=Date.now())?g:upTime(i.uploadedAt)};
+  if(order==='date-asc')return list.slice().sort((x,y)=>releaseOf(x)-releaseOf(y));
+  if(order==='date-desc')return list.slice().sort((x,y)=>releaseOf(y)-releaseOf(x));
   if(p.get('sort')==='updated')return list.slice().sort((x,y)=>upTime(y.updatedAt)-upTime(x.updatedAt));
   return list.slice().sort((x,y)=>upTime(y.uploadedAt)-upTime(x.uploadedAt));
 }
