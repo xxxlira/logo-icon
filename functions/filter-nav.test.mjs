@@ -5,7 +5,7 @@ import fs from 'node:fs';
 const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
 test('筛选新增「类型」与「排序」两个 tab', () => {
-  const nav = html.slice(html.indexOf('const tabs=['), html.indexOf('const row1='));
+  const nav = html.slice(html.indexOf('const allTabs=['), html.indexOf('const row1='));
   assert.ok(nav.includes("['type','类型']"), '缺少类型 tab');
   assert.ok(nav.includes("['sort','排序']"), '缺少排序 tab');
 });
@@ -79,6 +79,12 @@ test('显式排序优先于自由探索洗牌（否则点排序毫无变化）',
   assert.ok(!html.includes('if(EXPLORE.on)return seededShuffle(list,EXPLORE.seed);'), '不应有无条件探索洗牌');
   // render 入口统一：只要带 order 就关探索（覆盖 ftab/fpick/fclear/直接打开URL所有路径）
   assert.ok(html.includes("p.get('order')&&EXPLORE.on)EXPLORE.set(false)"), '排序视图应统一关闭探索');
+});
+
+test('Web 板块隐藏类型与排序筛选，且不被残留参数过滤成空', () => {
+  assert.ok(html.includes("k!=='type'&&k!=='sort'"), 'Web tab 应过滤掉类型/排序');
+  assert.ok(html.includes("if(web)return (t==='category'"), 'Web 下 homeTab 应忽略类型/排序');
+  assert.ok(html.includes("p.get('type')&&pf!=='web'"), 'Web 下类型过滤应跳过');
 });
 
 test('工具页采用主站设计规范', () => {

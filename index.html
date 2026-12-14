@@ -1836,7 +1836,8 @@ function applyFilters(list,p){
   if(pf==='web')out=out.filter(i=>isWebPlatform(i.platform));
   if(p.get('tab')==='indie')out=out.filter(i=>i.indie);
   if(p.get('category'))out=out.filter(i=>i.categorySlugs.includes(p.get('category')));
-  if(p.get('type'))out=out.filter(i=>i.platform===p.get('type'));
+  /* 类型筛选仅 APP 板块有效：Web 页无此筛选项，若 URL 残留 type=ios 会把 Web 图标全过滤掉 */
+  if(p.get('type')&&pf!=='web')out=out.filter(i=>i.platform===p.get('type'));
   if(p.get('designer'))out=out.filter(i=>i.designerSlug===p.get('designer'));
   if(p.get('developer'))out=out.filter(i=>i.developerSlug===p.get('developer'));
   if(p.get('color'))out=out.filter(i=>matchesColor(i,p.get('color')));
@@ -2136,7 +2137,10 @@ function heroHTML(loading){
 }
 /* ---------- home filter: level 1 dimensions + level 2 options ---------- */
 function homeTab(p){
-  const t=p.get('tab');
+  const t=p.get('tab'),web=p.get('platform')==='web';
+  /* Web 板块隐藏「类型」与「排序」：即使 URL 残留这些参数也一律按「全部」处理，
+     否则 Web 页会出现没有对应 tab 高亮、却渲染子选项的错乱状态。 */
+  if(web)return (t==='category'||t==='color'||t==='designer'||t==='style'||t==='indie')?t:'all';
   if(t==='category'||t==='color'||t==='designer'||t==='style'||t==='indie'||t==='type'||t==='sort')return t;
   if(p.get('category'))return 'category';
   if(p.get('color'))return 'color';
@@ -2156,7 +2160,9 @@ function sectionIcons(p){
 }
 function filterNav(p){
   const tab=homeTab(p),more=p.get('more')==='1';
-  const tabs=[['all','全部图标'],['indie','独立开发者'],['category','分类'],['color','配色'],['style','风格'],['type','类型'],['designer','设计师'],['sort','排序']];
+  /* Web 板块不提供「类型 / 排序」筛选（Web 只有网站一类，排序入口也不需要） */
+  const allTabs=[['all','全部图标'],['indie','独立开发者'],['category','分类'],['color','配色'],['style','风格'],['type','类型'],['designer','设计师'],['sort','排序']];
+  const tabs=p.get('platform')==='web'?allTabs.filter(([k])=>k!=='type'&&k!=='sort'):allTabs;
   const row1=tabs.map(([k,label])=>`<button class="f-pill ${tab===k?'on':''}" data-act="ftab" data-v="${k}">${label}</button>`).join('');
   let row2='';
   if(tab!=='all'&&tab!=='indie'){
