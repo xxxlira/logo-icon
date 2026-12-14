@@ -1834,6 +1834,7 @@ function applyFilters(list,p){
   if(pf==='web')out=out.filter(i=>isWebPlatform(i.platform));
   if(p.get('tab')==='indie')out=out.filter(i=>i.indie);
   if(p.get('category'))out=out.filter(i=>i.categorySlugs.includes(p.get('category')));
+  if(p.get('type'))out=out.filter(i=>i.platform===p.get('type'));
   if(p.get('designer'))out=out.filter(i=>i.designerSlug===p.get('designer'));
   if(p.get('developer'))out=out.filter(i=>i.developerSlug===p.get('developer'));
   if(p.get('color'))out=out.filter(i=>matchesColor(i,p.get('color')));
@@ -1914,7 +1915,12 @@ function orderedIcons(p){
   /* 设计师筛选必须覆盖全部变体，不能只取每应用最新图标 */
   const list=applyFilters(p.get('designer')?allIconRows():browseIcons(),p);
   if(EXPLORE.on)return seededShuffle(list,EXPLORE.seed);
-  /* 默认按图标上传/收录日期倒序；updated 排序只用于独立更新页 */
+  /* 默认按图标上线/收录日期倒序；updated 排序只用于独立更新页 */
+  const order=p.get('order');
+  if(order==='updated-asc')return list.slice().sort((x,y)=>upTime(x.updatedAt)-upTime(y.updatedAt));
+  if(order==='updated-desc')return list.slice().sort((x,y)=>upTime(y.updatedAt)-upTime(x.updatedAt));
+  if(order==='date-asc')return list.slice().sort((x,y)=>upTime(x.uploadedAt)-upTime(y.uploadedAt));
+  if(order==='date-desc')return list.slice().sort((x,y)=>upTime(y.uploadedAt)-upTime(x.uploadedAt));
   if(p.get('sort')==='updated')return list.slice().sort((x,y)=>upTime(y.updatedAt)-upTime(x.updatedAt));
   return list.slice().sort((x,y)=>upTime(y.uploadedAt)-upTime(x.uploadedAt));
 }
@@ -1966,6 +1972,8 @@ function route(){
 function homePath(p){
   const base='/'+urlLang()+(p.get('platform')==='web'?'/web':'/app');
   const tab=p.get('tab');
+  /* type / sort 走查询参数，不进路径：边缘路由只认 category/color/style/designer/indie */
+  if(tab==='type'||tab==='sort')return base;
   /* tab 优先：更新页点「配色」应走 /color?sort=updated，不能被 /updated 吃掉 */
   if(tab&&tab!=='all')return base+'/'+encodeURIComponent(tab);
   if(p.get('sort')==='updated')return base+'/updated';
@@ -1975,15 +1983,17 @@ function platformURL(pf){
   const p=new URLSearchParams();p.set('platform',pf);
   return homeURL(p);
 }
-const HOME_FILTER_KEYS=['tab','category','color','style','designer','developer','more','sort'];
+const HOME_FILTER_KEYS=['tab','category','color','style','designer','developer','more','sort','type','order'];
 function clearHomeFilters(p){HOME_FILTER_KEYS.forEach(k=>p.delete(k))}
-function homeFilterKey(tab){return ({category:'category',color:'color',style:'style',designer:'designer'})[tab]||null}
+function homeFilterKey(tab){return ({category:'category',color:'color',style:'style',designer:'designer',type:'type',sort:'order'})[tab]||null}
 function homeURL(p){
   const q=new URLSearchParams(p);
   q.delete('platform');q.delete('sort');q.delete('tab');q.delete('lang');
   let path=homePath(p);
   const key=({category:'category',color:'color',style:'style',designer:'designer'})[p.get('tab')];
   if(key&&p.get(key)){path+='/'+encodeURIComponent(p.get(key));q.delete(key)}
+  /* type / sort 用查询参数，保留在 q 里；它们不在路径段映射中 */
+  if((p.get('tab')==='type'||p.get('tab')==='sort')&&q.has('tab'))q.delete('tab');
   if(p.get('more')==='1'){path+='/more';q.delete('more')}
   if(p.get('fxdev')){path+='/fxdev';q.delete('fxdev')}
   const s=q.toString();return path+(s?'?'+s:'');
@@ -2119,11 +2129,13 @@ function heroHTML(loading){
 /* ---------- home filter: level 1 dimensions + level 2 options ---------- */
 function homeTab(p){
   const t=p.get('tab');
-  if(t==='category'||t==='color'||t==='designer'||t==='style'||t==='indie')return t;
+  if(t==='category'||t==='color'||t==='designer'||t==='style'||t==='indie'||t==='type'||t==='sort')return t;
   if(p.get('category'))return 'category';
   if(p.get('color'))return 'color';
   if(p.get('designer'))return 'designer';
   if(p.get('style'))return 'style';
+  if(p.get('type'))return 'type';
+  if(p.get('order'))return 'sort';
   return 'all';
 }
 /* 筛选徽标与「全部」只统计当前板块。口径与网格一致：每应用一枚未归档图标，再按 APP / Web 分开。
@@ -2136,7 +2148,7 @@ function sectionIcons(p){
 }
 function filterNav(p){
   const tab=homeTab(p),more=p.get('more')==='1';
-  const tabs=[['all','全部图标'],['indie','独立开发者'],['category','分类'],['color','配色'],['style','风格'],['designer','设计师']];
+  const tabs=[['all','全部图标'],['indie','独立开发者'],['category','分类'],['color','配色'],['style','风格'],['type','类型'],['designer','设计师'],['sort','排序']];
   const row1=tabs.map(([k,label])=>`<button class="f-pill ${tab===k?'on':''}" data-act="ftab" data-v="${k}">${label}</button>`).join('');
   let row2='';
   if(tab!=='all'&&tab!=='indie'){
@@ -2158,18 +2170,35 @@ function filterNav(p){
         .filter(Boolean);
       const none=noStyleCount(icons);
       if(none)all.unshift({v:'__none__',label:'未设置风格',count:none,dot:''});
+    }else if(tab==='type'){
+      /* 类型 = 后台「类型设置」的可见项，按当前板块统计真实数量；
+         无匹配图标的类型不显示。与 app/web 两套口径一致。 */
+      all=ensureTypes().filter(t=>t.visible!==false).slice().sort((a,b)=>(a.order||0)-(b.order||0))
+        .map(t=>{const real=icons.filter(i=>i.platform===t.slug).length;
+          return real>0?{v:t.slug,label:t.zh||t.name,count:real,dot:''}:null;})
+        .filter(Boolean);
+    }else if(tab==='sort'){
+      all=[
+        {v:'updated-desc',label:'更新时间 ↓',count:null,dot:''},
+        {v:'updated-asc',label:'更新时间 ↑',count:null,dot:''},
+        {v:'date-desc',label:'上线时间 ↓',count:null,dot:''},
+        {v:'date-asc',label:'上线时间 ↑',count:null,dot:''},
+      ];
     }else{
-      all=DB.designers.map(d=>({v:d.slug,label:d.name,count:designerCount(d.slug),dot:''}))
+      /* 设计师必须按当前板块（APP / Web）统计：sectionIcons 已按 platform 分离。
+         旧写法 designerCount(d.slug) 用 allIconRows() 全平台，导致 Web 页数字混入 APP 图标。 */
+      all=DB.designers.map(d=>({v:d.slug,label:d.name,count:designerCount(d.slug,icons),dot:''}))
         .filter(o=>o.count>0)
         .sort((a,b)=>b.count-a.count);
     }
     const cur=p.get(key);
-    /* 配色固定使用基础色系且不超过 COLOR_MAX，不受「筛选项展示数量」限制，也不再出现「＋ 更多」 */
-    const list=(tab==='color')?all.slice(0,COLOR_MAX):((lim>0&&!more)?all.slice(0,lim):all);
-    const chips=[`<button class="f-pill ${!cur?'on':''}" data-act="fclear">全部<sup>${icons.length}</sup></button>`];
+    /* 配色/类型/排序不受「筛选项展示数量」限制；排序没有计数不上「全部」按钮 */
+    const full=(tab==='color'||tab==='type'||tab==='sort');
+    const list=full?all:((lim>0&&!more)?all.slice(0,lim):all);
+    const chips=tab==='sort'?[]:[`<button class="f-pill ${!cur?'on':''}" data-act="fclear">全部<sup>${icons.length}</sup></button>`];
     list.forEach(o=>chips.push(
-      `<button class="f-pill ${cur===o.v?'on':''}" data-act="fpick" data-k="${key}" data-t="${tab}" data-v="${esc(o.v)}" title="按${esc(o.label)}筛选">${o.dot?`<i class="f-dot" style="background:${esc(o.dot)}"></i>`:''}${esc(o.label)}<sup>${esc(o.count)}</sup></button>`));
-    if(tab!=='color'&&lim>0&&!more&&all.length>list.length)chips.push(`<button class="f-pill more" data-act="fmore">＋ 更多 (${all.length-list.length})</button>`);
+      `<button class="f-pill ${cur===o.v?'on':''}" data-act="fpick" data-k="${key}" data-t="${tab}" data-v="${esc(o.v)}" title="${tab==='sort'?'按':''}${esc(o.label)}${tab==='sort'?'排序':'筛选'}">${o.dot?`<i class="f-dot" style="background:${esc(o.dot)}"></i>`:''}${esc(o.label)}${o.count!=null?`<sup>${esc(o.count)}</sup>`:''}</button>`));
+    if(!full&&lim>0&&!more&&all.length>list.length)chips.push(`<button class="f-pill more" data-act="fmore">＋ 更多 (${all.length-list.length})</button>`);
     row2=`<div class="f-row sub">${chips.join('')}</div>`;
   }
   return `<nav class="filter-nav"><div class="f-row main">${row1}</div>${row2}</nav>`;
@@ -2734,7 +2763,7 @@ function syncRouteHead(){
     else if(p.get('platform')==='web')title='Web · '+SITE_TITLE;
     const bare=cleanedPathname();
     const pathHasFilter=/\/(category|style|color|designer|indie|updated)(\/|$)/.test(bare);
-    const hasFilter=!!(p.get('category')||p.get('style')||p.get('color')||p.get('designer')||p.get('sort')==='updated'||p.get('tab')==='indie');
+    const hasFilter=!!(p.get('category')||p.get('style')||p.get('color')||p.get('designer')||p.get('type')||p.get('order')||p.get('sort')==='updated'||p.get('tab')==='indie');
     canon=(hasFilter&&!pathHasFilter)?publicHomeURL(p):bare.replace(/\/style\/([^/]+)/,(all,slug)=>'/style/'+(STYLE_LEGACY[decodeURIComponent(slug)]||decodeURIComponent(slug)));
   }else if(path.startsWith('/apps/')){
     const name=decodeURIComponent(path.slice(6)).replace(/\/\d+$/,'');

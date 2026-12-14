@@ -132,31 +132,41 @@ function ld(graph) {
  * 复制 HEX、生成 CSS 变量、按色相近找相似图标、导出调色板 SVG。
  * ------------------------------------------------------------------ */
 const TOOL_CSS = `
-.wrap{max-width:1040px;margin:0 auto;padding:32px 20px 90px}
-h1{font-size:29px;margin:0 0 8px;letter-spacing:-.5px}h2{font-size:16px;margin:0 0 12px}
-.lead{color:var(--muted);margin:0 0 22px;max-width:760px}
-.card{margin-bottom:16px}
-.search{margin-top:4px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:10px;max-height:330px;overflow:auto;margin-top:14px}
-.tile{border:1px solid var(--border);border-radius:10px;padding:7px;cursor:pointer;text-align:center;transition:.15s;background:var(--bg)}
-.tile:hover,.tile.on{border-color:var(--fg);box-shadow:0 3px 12px rgba(0,0,0,.1)}
-.tile img{width:100%;aspect-ratio:1;object-fit:contain;border-radius:7px;background:var(--secondary);display:block}
-.tile b{display:block;font-size:10px;font-weight:500;color:var(--muted);margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.picker{display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start}
-.preview{width:200px;flex:0 0 200px}.preview img{width:200px;height:200px;object-fit:contain;border-radius:16px;border:1px solid var(--border);background:var(--secondary)}
-.preview .nm{font-weight:700;margin-top:10px;font-size:15px}.preview .sm{color:var(--muted);font-size:12px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px 80px}
+.hero{position:relative;max-width:1120px;margin:0 auto;padding:52px 24px 26px;text-align:center}
+.hero h1{font-size:clamp(26px,4vw,42px);line-height:1.18;letter-spacing:-.035em;font-weight:700;margin:0 auto;max-width:760px}
+.hero-sub{margin:14px auto 0;max-width:640px;font-size:14px;line-height:1.6;color:var(--muted)}
+.input:focus{border-color:#9dbbf7;box-shadow:0 0 0 3px rgba(47,109,246,.12)}
+.input::placeholder{color:#b9b9b7}
+.card{margin-bottom:16px;padding:18px 20px}
+.card h2{font-size:14px;font-weight:700;letter-spacing:-.01em;margin:0 0 12px;color:var(--fg)}
+.search{margin:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:10px;max-height:340px;overflow:auto;margin-top:12px}
+.tile{border:1px solid var(--border);border-radius:22.37%;padding:6px;cursor:pointer;text-align:center;transition:transform .15s,border-color .15s,box-shadow .15s;background:var(--bg);aspect-ratio:1}
+.tile:hover{transform:translateY(-3px);box-shadow:0 8px 18px rgba(0,0,0,.1)}
+.tile.on{border-color:var(--fg);box-shadow:0 0 0 2px var(--fg)}
+.tile img{width:100%;height:100%;object-fit:cover;border-radius:18%;display:block}
+.tile b{display:none}
+.picker{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start}
+.preview{width:208px;flex:0 0 208px}
+.preview img{width:208px;height:208px;object-fit:cover;border-radius:22.37%;border:1px solid var(--border);background:var(--secondary)}
+.preview .nm{font-weight:700;margin-top:12px;font-size:15px;letter-spacing:-.01em}
+.preview .sm{color:var(--muted);font-size:12px;margin-top:2px}
 .swatches{flex:1;min-width:280px}
-.sw{width:66px;cursor:pointer;border:1px solid var(--border);border-radius:10px;overflow:hidden;text-align:center}
-.sw i{display:block;height:52px}.sw span{display:block;font-size:10px;padding:5px 2px;color:var(--muted)}
+.sw-row{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 14px}
+.sw{width:72px;cursor:pointer;border:1px solid var(--border);border-radius:10px;overflow:hidden;text-align:center;background:var(--bg);transition:transform .15s}
+.sw:hover{transform:translateY(-2px)}
+.sw i{display:block;height:54px}.sw span{display:block;font-size:10px;padding:6px 2px;color:var(--muted);font-family:ui-monospace,Menlo,monospace}
 textarea{width:100%;min-height:96px;border:1px solid var(--border);border-radius:9px;padding:12px;font-family:ui-monospace,Menlo,monospace;font-size:12px;background:var(--bg);color:var(--fg);resize:vertical}
-.similar{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-.similar a{display:block;width:62px;border:1px solid var(--border);border-radius:9px;padding:5px;text-align:center}
-.similar img{width:100%;aspect-ratio:1;object-fit:contain;border-radius:6px;background:var(--secondary)}
+.similar{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
+.similar a{display:block;width:66px;border:1px solid var(--border);border-radius:16%;padding:5px;text-align:center;background:var(--bg);transition:transform .15s}
+.similar a:hover{transform:translateY(-2px)}
+.similar img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12%}
 .similar span{display:block;font-size:9px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px}
 .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 18px;border-radius:99px;font-size:13px;opacity:0;transition:.2s;pointer-events:none;z-index:9}
 .toast.show{opacity:1}
-footer{color:var(--muted);font-size:12px;text-align:center;padding-top:18px;border-top:1px solid var(--border)}
-@media(max-width:640px){.preview{width:100%;flex:1 1 100%}.preview img{width:100%;height:auto}}
+footer{color:var(--muted);font-size:12px;text-align:center;padding-top:20px;border-top:1px solid var(--border)}
+@media(max-width:640px){.hero{padding:36px 20px 20px}.preview{width:100%;flex:1 1 100%}.preview img{width:100%;height:auto}}
 `;
 
 const TOOL_JS = `
@@ -264,37 +274,39 @@ export function toolPage(db) {
   const description = 'Free online app icon color palette extractor. Pick from 793 real app icons, extract dominant HEX colors with Canvas, copy color codes, generate CSS variables and find similar icons.';
   const canonical = ORIGIN + '/tools/icon-palette-extractor';
   const body = `
+<div class="hero">
+  <h1>App Icon Palette</h1>
+  <p class="hero-sub">从 ${apps.length} 枚真实 App 图标中提取配色 · 本地 Canvas 计算 · 无需上传</p>
+</div>
 <div class="wrap">
-  <h1>App Icon Color Palette Extractor</h1>
-  <p class="lead">从 ${apps.length} 枚真实 App 图标里挑选一枚，用浏览器本地 Canvas 提取主色——无需上传、不联网、不依赖任何外部服务。可复制 HEX、生成 CSS 变量、按配色找相似图标，并导出调色板 SVG。</p>
-
   <div class="card">
-    <h2>1 · 选择一枚图标</h2>
-    <input id="q" class="search" placeholder="搜索应用名，如 FlipaClip、Mastodon、Canva…" autocomplete="off">
+    <h2>选择图标</h2>
+    <input id="q" class="input search" placeholder="搜索应用名…" autocomplete="off">
     <div id="grid" class="grid"></div>
   </div>
 
   <div class="card">
-    <h2>2 · 提取配色</h2>
+    <h2>提取配色</h2>
     <div class="picker">
       <div class="preview" id="preview"><img src="${esc(apps[0] && apps[0].t ? '/' + apps[0].t : '')}" alt="选择一枚图标开始"><div class="nm">尚未选择</div><div class="sm">点击上方任意图标</div></div>
-      <div class="swatches" id="swatches"><p class="small">点击色块可复制 HEX。Canvas 会实时从图片像素提取主色，馆藏标注色板作为兜底。</p></div>
+      <div class="swatches">
+        <div class="sw-row" id="swatches"><span class="pill">点击色块复制 HEX</span></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn sm" id="copyall">复制全部 HEX</button>
+          <button class="btn sm" id="copycss">复制 CSS 变量</button>
+          <button class="btn sm" id="download">导出 SVG</button>
+        </div>
+        <div style="margin-top:12px"><textarea id="cssout" readonly></textarea></div>
+      </div>
     </div>
-    <div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap">
-      <button class="btn sm" id="copyall">复制全部 HEX</button>
-      <button class="btn sm" id="copycss">复制 CSS 变量</button>
-      <button class="btn sm" id="download">导出调色板 SVG</button>
-    </div>
-    <div style="margin-top:14px"><label class="small">CSS 变量</label><textarea id="cssout" readonly></textarea></div>
   </div>
 
   <div class="card">
-    <h2>3 · 配色相近的图标</h2>
-    <p class="small">按主色距离从馆藏中匹配，点击可查看图标详情。</p>
+    <h2>配色相近的图标</h2>
     <div id="similar" class="similar"></div>
   </div>
 
-  <footer>数据来自 logo icon 馆藏（${apps.length} 枚 App 图标）· 全部计算在本地浏览器完成 · © ${SITE}</footer>
+  <footer>数据来自 logo icon 馆藏 · ${apps.length} 枚 App 图标 · 本地计算</footer>
 </div>
 <div class="toast" id="toast"></div>
 `;
