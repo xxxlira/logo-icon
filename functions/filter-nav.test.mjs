@@ -39,6 +39,14 @@ test('更新入口只在更多菜单，无外部更新按钮', () => {
   assert.ok(html.includes('href="#/app/updated"'), '更多菜单内应保留更新记录');
 });
 
+test('排序/类型选项的 data-k 必须是 order/type（误用 designer 会导致空列表）', () => {
+  const mapping = /const key=tab==='category'\?'category':tab==='color'\?'color':tab==='style'\?'style':tab==='type'\?'type':tab==='sort'\?'order':'designer';/.exec(html);
+  assert.ok(mapping, 'key 映射必须包含 type→type、sort→order');
+  assert.ok(html.includes("fpick")); // 确认 fpick 用 el.dataset.k 作为过滤键
+  const fpick = /case 'fpick':\{const p=route\(\)\.p;clearHomeFilters\(p\);p\.set\('tab',el\.dataset\.t\);p\.set\(el\.dataset\.k,v\);/.exec(html);
+  assert.ok(fpick, 'fpick 应以 dataset.k 为参数名');
+});
+
 test('排序/类型 tab 在生成的 URL 中保留 tab 参数（否则排序点了没反应）', () => {
   // 从 index.html 抽取 homePath / homeURL，用桩函数 urlLang 执行
   function extractFn(name, s) {

@@ -2155,7 +2155,9 @@ function filterNav(p){
   if(tab!=='all'&&tab!=='indie'){
     const icons=sectionIcons(p);
     const lim=+DB.settings.homeCategoryCount||0;
-    const key=tab==='category'?'category':tab==='color'?'color':tab==='style'?'style':'designer';
+    /* key = 该 tab 选项对应的 URL 参数名。排序/类型必须用 order/type，
+       否则会误用 designer（旧默认值），点排序变成按 designer=updated-desc 过滤 → 空列表。 */
+    const key=tab==='category'?'category':tab==='color'?'color':tab==='style'?'style':tab==='type'?'type':tab==='sort'?'order':'designer';
     let all=[];
     if(tab==='category'){
       all=ensureCategories().filter(c=>c.visible!==false).slice().sort((a,b)=>(a.order||0)-(b.order||0))
