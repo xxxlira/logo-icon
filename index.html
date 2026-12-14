@@ -1612,14 +1612,17 @@ function armImgWatch(){
   schedule();
 }
 armImgWatch();
-function imgTag(u,cls='',alt='',eager=false){
+/* priority=true 用于首屏图片：直接请求 + 高抓取优先级，让图标更快显现；
+   其余仍走透明占位 + 视口懒加载。eager 保持原语义（详情/弹窗大图立即加载）。 */
+function imgTag(u,cls='',alt='',eager=false,priority=false){
   const fb=placeholderFor(alt||'图标');
   let src=asset(u);
   if(src===PLACEHOLDER)src=fb;
   const local=src.startsWith('data:')||src.startsWith('blob:');
+  const pri=priority?' fetchpriority="high"':'';
   const attrs=`data-fb="${esc(fb)}" data-fx="1" alt="${esc(alt)}" decoding="async" referrerpolicy="no-referrer" onload="imgReady(this)" onerror="imgRetry(this)"`;
-  if(FILE_MODE||eager||local)
-    return `<img src="${esc(src)}" ${attrs} class="imgfx ${esc(cls)}" loading="${eager?'eager':'lazy'}">`;
+  if(FILE_MODE||eager||local||priority)
+    return `<img src="${esc(src)}" ${attrs}${pri} class="imgfx ${esc(cls)}" loading="${(eager||priority)?'eager':'lazy'}">`;
   /* 加载中：透明图 + Static grain 覆盖层点阵；进入视口才请求真实图片 */
   return `<img src="${FX_TRANSPARENT}" data-src="${esc(src)}" ${attrs} class="lazy-img imgfx ${esc(cls)}" loading="lazy">`;
 }
@@ -2225,7 +2228,7 @@ function skeletonGridHTML(){
     Array.from({length:cols},()=>'<span class="tile skeleton-tile" aria-hidden="true"></span>').join('')
   }</div>`).join('');
 }
-function gridHTML(icons,tab){
+function gridHTML(icons,tab,limit){
   if(!icons.length){
     const blank=!DB.apps.length,readonly=document.documentElement.dataset.readonly==='1',syncing=blank&&SITE_DB_LOADING;
     if(tab==='indie'&&!blank)return `<div class="empty"><div class="icons">${Array.from({length:5},()=>'<span class="empty-tile"></span>').join('')}</div>
@@ -2238,14 +2241,59 @@ function gridHTML(icons,tab){
       ${blank&&(readonly||syncing)?'':`<a class="btn sm primary" style="margin-top:16px" href="${blank?'/admin':'#/'}">${blank?'前往管理后台添加图标':esc(t('clearAll'))}</a>`}</div>`;
   }
   const cols=columns(),rows=[];
-  for(let i=0;i<icons.length;i+=cols)rows.push(icons.slice(i,i+cols));
-  return rows.map(r=>`<div class="icon-row" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${r.map(i=>`<a class="tile" href="#${appPath(i.app.slug,i.id,i.platform)}" data-slug="${esc(i.app.slug)}" title="${esc(i.app.name)}">${imgTag(i.url,'',i.app.name)}${i.variantName?`<span class="badge">${esc(i.variantName)}</span>`:''}</a>`).join('')}</div>`).join('');
+  /* 分批渲染：只生成前 limit 个图标节点；eagerRows 行用高优先级立即加载 */
+  const take=Math.max(0,Math.min(limit==null?icons.length:limit,icons.length));
+  for(let i=0;i<take;i+=cols)rows.push(icons.slice(i,i+cols));
+  return rows.map((r,ri)=>`<div class="icon-row" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${r.map(i=>`<a class="tile" href="#${appPath(i.app.slug,i.id,i.platform)}" data-slug="${esc(i.app.slug)}" title="${esc(i.app.name)}">${imgTag(i.url,'',i.app.name,false,ri<2)}${i.variantName?`<span class="badge">${esc(i.variantName)}</span>`:''}</a>`).join('')}</div>`).join('');
 }
 function columns(){const w=window.innerWidth;return w>=1024?8:w>=768?6:w>=640?4:3}
+/* 首屏分批渲染：先出 80 个图标节点（约 10 行），滚动接近底部再追加。
+   793 个节点一次性构建会阻塞主线程，分批后首屏明显更快。 */
+const HOME_BATCH_SIZE=80;
+const HOME_BATCH={limit:HOME_BATCH_SIZE,total:0,io:null,sentinel:null};
+function resetHomeBatch(){HOME_BATCH.limit=HOME_BATCH_SIZE;HOME_BATCH.total=0}
+function appendHomeBatch(){
+  const grid=$('#grid');if(!grid||HOME_BATCH.limit>=HOME_BATCH.total)return;
+  const p=route().p,icons=orderedIcons(p);
+  if(icons.length!==HOME_BATCH.total)return; /* 数据变了，交给 render 重建 */
+  const from=HOME_BATCH.limit,to=Math.min(from+HOME_BATCH_SIZE,icons.length);
+  const cols=columns(),frag=document.createDocumentFragment(),box=document.createElement('div');
+  const rows=[];
+  for(let i=from;i<to;i+=cols)rows.push(icons.slice(i,i+cols));
+  box.innerHTML=rows.map(r=>`<div class="icon-row" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${r.map(i=>`<a class="tile" href="#${appPath(i.app.slug,i.id,i.platform)}" data-slug="${esc(i.app.slug)}" title="${esc(i.app.name)}">${imgTag(i.url,'',i.app.name)}${i.variantName?`<span class="badge">${esc(i.variantName)}</span>`:''}</a>`).join('')}</div>`).join('');
+  while(box.firstChild)frag.appendChild(box.firstChild);
+  const sentinel=HOME_BATCH.sentinel;
+  if(sentinel&&sentinel.parentNode)sentinel.parentNode.insertBefore(frag,sentinel);
+  else grid.appendChild(frag);
+  HOME_BATCH.limit=to;
+  normalizeLinks();observeImages();
+  if(HOME_BATCH.limit>=HOME_BATCH.total&&sentinel&&sentinel.parentNode)sentinel.parentNode.removeChild(sentinel);
+}
+function wireHomeSentinel(){
+  if(HOME_BATCH.io){HOME_BATCH.io.disconnect();HOME_BATCH.io=null}
+  const grid=$('#grid');if(!grid)return;
+  let s=$('#home-sentinel');
+  if(!s){s=document.createElement('div');s.id='home-sentinel';s.style.cssText='height:1px;margin:12px 0';grid.appendChild(s)}
+  HOME_BATCH.sentinel=s;
+  if(!('IntersectionObserver' in window)){
+    window.addEventListener('scroll',()=>{
+      if(!s.isConnected)return;
+      const r=s.getBoundingClientRect();if(r.top<innerHeight+600)appendHomeBatch();
+    },{passive:true});
+    return;
+  }
+  HOME_BATCH.io=new IntersectionObserver(es=>{
+    if(es.some(e=>e.isIntersecting))appendHomeBatch();
+  },{rootMargin:'600px'});
+  HOME_BATCH.io.observe(s);
+}
 function viewHome(){
   const p=route().p,icons=orderedIcons(p);
   const loading=!!(SITE_DB_LOADING&&!DB.apps.length);
-  $('#view').innerHTML=heroHTML(loading)+filterNav(p)+`<div id="grid" class="wall-grid">${loading?skeletonGridHTML():gridHTML(icons,homeTab(p))}</div>`;
+  const tab=homeTab(p);
+  HOME_BATCH.total=icons.length;
+  $('#view').innerHTML=heroHTML(loading)+filterNav(p)+`<div id="grid" class="wall-grid">${loading?skeletonGridHTML():gridHTML(icons,tab,loading?undefined:HOME_BATCH.limit)}</div>`;
+  if(!loading&&icons.length>HOME_BATCH.limit)wireHomeSentinel();
 }
 function updMonthKey(v){
   /* collectionTime 给出的是毫秒；日期字符串仍走 Date.parse。不能把毫秒再交给 Date.parse。 */
@@ -2806,6 +2854,8 @@ function save(){
 }
 function render(opts){
   opts=opts||{};
+  /* 每次重新渲染首页视图（筛选/排序/探索/切页）都从头分批，避免残留旧的已加载数量 */
+  resetHomeBatch();
   const mode=opts.scroll||'top';
   const keepY=window.scrollY||0;
   const restoreY=savedScrollY();
@@ -2867,7 +2917,14 @@ document.addEventListener('click',e=>{
       EXPLORE.reshuffle(); /* 第 53 轮：每次点击都换一批，不再二次点击退回时间序 */
       if(route().path!=='/'){go('/');break}
       const g=$('#grid');
-      if(g){const y=window.scrollY;g.innerHTML=gridHTML(orderedIcons(route().p),homeTab(route().p));normalizeLinks();observeImages();window.scrollTo(0,y)}
+      if(g){
+        const y=window.scrollY,p=route().p,icons=orderedIcons(p);
+        resetHomeBatch();HOME_BATCH.total=icons.length;
+        g.innerHTML=gridHTML(icons,homeTab(p),HOME_BATCH.limit);
+        normalizeLinks();observeImages();
+        if(icons.length>HOME_BATCH.limit)wireHomeSentinel();
+        window.scrollTo(0,y);
+      }
       const b=$('.explore-btn');
       if(b){b.classList.toggle('on',EXPLORE.on);b.setAttribute('aria-pressed',String(EXPLORE.on));
         b.classList.remove('tap');void b.offsetWidth;b.classList.add('tap');
@@ -2919,8 +2976,12 @@ window.addEventListener('resize',()=>{
     if(route().path==='/'){
       const y=window.scrollY||0,g=$('#grid');
       if(g){
-        g.innerHTML=(SITE_DB_LOADING&&!DB.apps.length)?skeletonGridHTML():gridHTML(orderedIcons(route().p),homeTab(route().p));
-        normalizeLinks();window.scrollTo(0,y);
+        const p=route().p,icons=orderedIcons(p);
+        /* 列数变化只重建已有批次，不把 793 个一次性铺开；并重新挂载滚动哨兵 */
+        g.innerHTML=(SITE_DB_LOADING&&!DB.apps.length)?skeletonGridHTML():gridHTML(icons,homeTab(p),Math.min(HOME_BATCH.limit,icons.length));
+        normalizeLinks();observeImages();
+        if(!(SITE_DB_LOADING&&!DB.apps.length)&&icons.length>HOME_BATCH.limit)wireHomeSentinel();
+        window.scrollTo(0,y);
       }
     }
   },180);
