@@ -12,7 +12,14 @@
 - [/icons.json](https://logoicon.cn/icons.json): 全量结构化索引，字段含 palette / styles / styleLabels / monochrome / thumb / hd / url；有产品简介时带 summary
 - [/openapi.json](https://logoicon.cn/openapi.json): REST 检索接口描述
 - [/api/search](https://logoicon.cn/api/search?q=%E9%BB%91%E7%99%BD%E9%85%8D%E8%89%B2): 只读检索，支持 q / style / monochrome / category / limit
+- [/api/mcp](https://logoicon.cn/api/mcp): MCP Server（JSON-RPC 2.0 / Streamable HTTP），AI 助手可直接调用 search_icons 工具；POST initialize / tools/list / tools/call
+- [/openapi.json](https://logoicon.cn/openapi.json): REST 接口机器描述（OpenAPI 3.1）
 - [/sitemap.xml](https://logoicon.cn/sitemap.xml): 首页、关于、图标墙、媒体页、更新列表、分类、风格、全部应用详情
+
+## 工具与榜单页
+
+- [/tools/icon-palette-extractor](https://logoicon.cn/tools/icon-palette-extractor): App 图标配色提取器，Canvas 本地取色、复制 HEX、生成 CSS 变量、按配色找相似图标
+- 分类榜单：/best/{category-slug}-app-icons，例如 [https://logoicon.cn/best/productivity-app-icons](https://logoicon.cn/best/productivity-app-icons)。category-slug 与 /app/category/ 下的一致，每页含该分类全部图标、配色与 ItemList 结构化数据
 
 ## 风格（slug 不变，名称按馆藏画风）
 

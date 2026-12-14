@@ -486,6 +486,14 @@ img.imgfx-in{animation:imgfx-reveal var(--fx-reveal,1800ms) cubic-bezier(.16,1,.
 .lang-opt:hover{background:var(--secondary)}
 .lang-opt.on{font-weight:600;color:var(--accent);background:var(--secondary)}
 .lang-opt.on::after{content:'✓';float:right;font-weight:400;opacity:.85}
+.more-wrap{position:relative;display:inline-flex;align-items:center}
+.more-menu{position:absolute;right:0;top:calc(100% + 10px);min-width:172px;background:var(--bg);border:1px solid var(--border);border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.14);padding:6px;z-index:90}
+.more-menu[hidden]{display:none}
+.more-item{display:flex;align-items:center;width:100%;padding:9px 11px;border-radius:8px;font:inherit;font-size:13px;color:var(--fg);white-space:nowrap}
+.more-item:hover{background:var(--secondary)}
+html[dir=rtl] .more-menu{right:auto;left:0}
+html[dir=rtl] .more-item{justify-content:flex-end}
+html[data-theme="dark"] .more-menu{box-shadow:0 14px 40px rgba(0,0,0,.5)}
 html[dir=rtl] body{direction:rtl}
 html[dir=rtl] .nav-inner,html[dir=rtl] .nav-right,html[dir=rtl] .filter-nav{direction:rtl}
 html[dir=rtl] .lang-menu{right:auto;left:0}
@@ -868,6 +876,12 @@ const I18N = (function () {
       const b = document.querySelector('.lang-btn');
       if (b) b.setAttribute('aria-expanded', 'false');
     }
+    const more = document.querySelector('#more-menu');
+    if (more && !more.hidden && !(e.target.closest && e.target.closest('.more-wrap'))) {
+      more.hidden = true;
+      const mb = document.querySelector('.more-btn');
+      if (mb) mb.setAttribute('aria-expanded', 'false');
+    }
     if (!(e.target.closest && e.target.closest('.nav'))) closeNavMenu();
   });
 
@@ -928,6 +942,10 @@ const I = {
   download:{en:'下载图标',zh:'下载图标'},
   close:{en:'关闭',zh:'关闭'},
   lang:{en:'语言',zh:'语言'},
+  paletteTool:{en:'Palette Tool',zh:'配色工具'},
+  iconGallery:{en:'Icon Gallery',zh:'图标榜单'},
+  more:{en:'More',zh:'更多'},
+  updates:{en:'Updates',zh:'更新记录'},
 };
 /* ---------- editable site content / brand / credentials ---------- */
 const ABOUT_DEFAULT={
@@ -2033,7 +2051,15 @@ function renderNav(){
       </div>
       <div class="nav-right">
         ${I18N.buttonHTML()}
-        <a class="nav-link ${route().path.startsWith('/about')?'active':''}" href="#/about">${esc(t('about'))}</a>
+        <div class="more-wrap">
+          <button class="nav-link more-btn" data-act="moretoggle" aria-haspopup="menu" aria-expanded="false">${esc(t('more'))}</button>
+          <div class="more-menu" id="more-menu" role="menu" hidden>
+            <a class="more-item" href="#/app/updated">${esc(t('updates'))}</a>
+            <a class="more-item" href="#/about">${esc(t('about'))}</a>
+            <a class="more-item" href="/tools/icon-palette-extractor">${esc(t('paletteTool'))}</a>
+            <a class="more-item" href="/best/productivity-app-icons">${esc(t('iconGallery'))}</a>
+          </div>
+        </div>
         <a class="nav-link ${route().path.startsWith('/wall')?'active':''}" href="#/wall">${esc(t('wall'))}</a>
       </div>
     </div>
@@ -2743,6 +2769,7 @@ document.addEventListener('click',e=>{
     case 'navtoggle':{const nav=$('.nav');if(nav){const open=nav.classList.toggle('menu-open');el.setAttribute('aria-expanded',open?'true':'false')}break}
     case 'theme':applyTheme(document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark');break;
     case 'langtoggle':{const m=$('#lang-menu');if(m){m.hidden=!m.hidden;el.setAttribute('aria-expanded',m.hidden?'false':'true')}break}
+    case 'moretoggle':{const m=$('#more-menu');if(m){m.hidden=!m.hidden;el.setAttribute('aria-expanded',m.hidden?'false':'true')}break}
     case 'langset':{
       const code=el.dataset.v,raw=routeRaw(),to=swapLangInPath(raw,code);
       I18N.set(code);

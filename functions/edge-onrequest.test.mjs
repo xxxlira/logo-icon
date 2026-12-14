@@ -82,6 +82,28 @@ test('显示名 301 跳转仍正常', async () => {
   assert.ok(res.headers.get('location').includes('/apps/' + alias.alias[from]));
 });
 
+test('工具页通过边缘函数返回独立 HTML', async () => {
+  const { res, text } = await get('/tools/icon-palette-extractor');
+  assert.equal(res.status, 200);
+  assert.ok(text.includes('<!doctype html>'));
+  assert.ok(text.includes('App Icon Color Palette Extractor'));
+  assert.ok(text.includes('id="tool-data"'));
+  assert.ok(!text.includes('data-manifest="1"'), '不应走 SPA 壳');
+});
+
+test('榜单页通过边缘函数返回独立 HTML', async () => {
+  const { res, text } = await get('/best/productivity-app-icons');
+  assert.equal(res.status, 200);
+  assert.ok(text.includes('Best '));
+  assert.ok(text.includes('ItemList'));
+  assert.ok(!text.includes('data-manifest="1"'));
+});
+
+test('未知榜单分类返回 404', async () => {
+  const { res } = await get('/best/does-not-exist-app-icons');
+  assert.equal(res.status, 404);
+});
+
 test('JSON 馆藏文件仍走原逻辑', async () => {
   const { res, text } = await get('/icons.json');
   assert.equal(res.status, 200);

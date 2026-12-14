@@ -7,6 +7,7 @@
 import { SECURITY_HEADERS, HTML_CACHE, HTML_404_CACHE, CATALOG_FILES } from './lib/http-headers.js';
 import { matchRoute, prepareIndex } from './lib/match-route.js';
 import { resolveSeoMeta, injectSeoMeta } from './lib/seo-meta.js';
+import { resolveGeneratedPage } from './lib/generated-pages.js';
 
 let routeIndex;
 let seoDb;
@@ -160,6 +161,16 @@ export async function onRequest(ctx) {
       headers: security(new Headers({ Allow: 'GET, HEAD', 'Content-Type': 'text/plain; charset=utf-8' })),
     });
   }
+  /* 生成型页面（工具 / 榜单）在路由匹配之前处理：它们是自包含 HTML，
+     不走 SPA 壳，也不做二次 SEO 注入。 */
+  const db = await loadSeoDb(env, url.origin);
+  const generated = resolveGeneratedPage(url.pathname, db);
+  if (generated) {
+    const headers = security(new Headers());
+    headers.set('Content-Type', 'text/html; charset=utf-8');
+    headers.set('Cache-Control', HTML_CACHE);
+    return new Response(request.method === 'HEAD' ? null : generated.html, { status: 200, headers });
+  }
   const index = await loadIndex(env, url.origin);
   const hit = matchRoute(url.pathname, index || { slugs: null });
   if (hit.status === 301 && hit.location) {
@@ -179,7 +190,6 @@ export async function onRequest(ctx) {
   }
   const status = hit.status === 404 ? 404 : 200;
   if (status === 200 && !hit.shell) {
-    const db = await loadSeoDb(env, url.origin);
     const meta = resolveSeoMeta(db, url.pathname);
     if (meta) {
       const text = injectSeoMeta(file.text, meta);

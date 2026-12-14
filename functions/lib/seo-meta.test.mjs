@@ -50,6 +50,14 @@ test('JSON-LD 含 SoftwareApplication 与 ImageObject，正文含色板', () => 
   assert.ok(meta.bodyHtml.includes('Color palette') || meta.bodyHtml.includes('Icon variants'));
 });
 
+test('详情页正文含色板分析、设计点评、版本历史与相似图标内链', () => {
+  const meta = resolveSeoMeta(db, '/apps/' + slug);
+  assert.ok(meta.bodyHtml.includes('Color palette'));
+  assert.ok(meta.bodyHtml.includes('palette combines') || meta.bodyHtml.includes('monochrome palette'));
+  assert.ok(meta.bodyHtml.includes('Designers can use this'));
+  assert.ok(meta.bodyHtml.includes('Related app icons') || meta.bodyHtml.includes('Icon version history'));
+});
+
 test('注入后 head 与 body 的锚点都被替换', () => {
   const meta = resolveSeoMeta(db, '/apps/' + slug);
   const out = injectSeoMeta(shell, meta);

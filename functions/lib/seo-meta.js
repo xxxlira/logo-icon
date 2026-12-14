@@ -118,7 +118,68 @@ function jsonLd(graph) {
   }).replace(/</g, '\\u003c') + '</script>';
 }
 
-function appMeta(entry, canonicalPath) {
+/* 色板语义分析：把 hex 转成人类可读的设计描述，作为真实信息增量。 */
+function colorWords(hex) {
+  const h = String(hex || '').replace('#', '');
+  if (h.length < 6) return '';
+  const r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
+  if (Number.isNaN(r + g + b)) return '';
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  if (mx > 245 && mn > 245) return 'white';
+  if (mx < 20 && mn < 20) return 'black';
+  if (d < 22) return mx > 200 ? 'light gray' : (mx < 70 ? 'near black' : 'gray');
+  if (r === mx && g >= b) return g > r * 0.75 ? 'orange' : 'red';
+  if (g === mx) return b > g * 0.7 ? 'teal' : 'green';
+  return r > b * 0.8 && g > b * 0.8 ? 'purple' : (b > r * 1.2 ? 'blue' : 'violet');
+}
+
+function paletteAnalysis(palette) {
+  if (!palette.length) return '';
+  const words = unique(palette.map(colorWords).filter(Boolean));
+  const monochrome = words.every(w => ['white', 'black', 'gray', 'light gray', 'near black'].includes(w));
+  if (monochrome) return 'This icon uses a monochrome palette built from ' + words.join(', ') + ', a restrained neutral direction common in productivity and utility apps.';
+  return 'The palette combines ' + words.slice(0, 4).join(', ') + ', giving the icon its distinctive visual character.';
+}
+
+function commentary(name, styles, palette, categories) {
+  const bits = [];
+  if (styles.length) bits.push('Stylistically it is ' + styles.join(' and ') + ' in approach');
+  if (palette.length) bits.push('with a ' + palette.length + '-color palette');
+  if (categories.length) bits.push('fitting the ' + categories[0] + ' category');
+  if (!bits.length) return name + ' is part of a curated reference library of real app icon designs.';
+  return name + ' — ' + bits.join(', ') + '. Designers can use this as a reference when exploring icon directions.';
+}
+
+function historySection(entry) {
+  const icons = (entry.icons || []).filter(ic => ic && ic.date);
+  if (icons.length < 2) return '';
+  const sorted = icons.slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const items = sorted.map(ic => '<li>' + htmlEscape(ic.date) + (ic.variantName ? ' — ' + htmlEscape(ic.variantName) : (ic.isHistorical ? ' — historical version' : ' — default version')) + '</li>').join('');
+  return '<p><strong>Icon version history</strong>: ' + icons.length + ' recorded versions, from ' + htmlEscape(sorted[0].date) + ' to ' + htmlEscape(sorted[sorted.length - 1].date) + '.</p><ul>' + items + '</ul>';
+}
+
+function similarSection(db, entry, canonical) {
+  if (!db || !db.apps) return '';
+  const app = entry.app || {};
+  const cats = new Set((app.categories || []).map(c => c && c.slug).filter(Boolean));
+  const slugs = new Set((entry.icons || []).flatMap(ic => Array.isArray(ic.styles) ? ic.styles : (ic.style ? [ic.style] : [])));
+  const scored = [];
+  for (const other of db.apps) {
+    const o = other && other.app;
+    if (!o || !o.slug || o.slug === app.slug) continue;
+    let score = 0;
+    if ((o.categories || []).some(c => cats.has(c.slug))) score += 2;
+    const os = (other.icons || []).flatMap(ic => Array.isArray(ic.styles) ? ic.styles : (ic.style ? [ic.style] : []));
+    if (os.some(s => slugs.has(s))) score += 1;
+    if (score > 0) scored.push({ name: o.name, slug: o.slug, score });
+  }
+  if (!scored.length) return '';
+  scored.sort((a, b) => b.score - a.score);
+  const items = scored.slice(0, 8).map(x => '<li><a href="' + htmlEscape(ORIGIN + '/apps/' + x.slug) + '">' + htmlEscape(x.name) + ' icon</a></li>').join('');
+  return '<p><strong>Related app icons</strong> in the museum:</p><ul>' + items + '</ul>';
+}
+
+function appMeta(entry, canonicalPath, db) {
   const app = entry.app || {};
   const name = clean(app.name) || 'App';
   const developer = clean(app.developer && app.developer.name);
@@ -178,6 +239,8 @@ function appMeta(entry, canonicalPath) {
     ['twitter:image:alt', name + ' app icon'],
   ];
 
+  const analysis = paletteAnalysis(palette);
+  const designComment = commentary(name, styles, palette, categories);
   const facts = [
     developer ? '<p><strong>Developer</strong>: ' + htmlEscape(developer) + '</p>' : '',
     categories.length ? '<p><strong>Category</strong>: ' + htmlEscape(categories.join(', ')) + '</p>' : '',
@@ -185,6 +248,10 @@ function appMeta(entry, canonicalPath) {
     styles.length ? '<p><strong>Style</strong>: ' + htmlEscape(styles.join(', ')) + '</p>' : '',
     palette.length ? '<p><strong>Color palette</strong>: ' + palette.map(c => '<code>' + htmlEscape(c) + '</code>').join(' ') + '</p>' : '',
     '<p><strong>Icon variants</strong>: ' + iconCount + '</p>',
+    analysis ? '<p>' + htmlEscape(analysis) + '</p>' : '',
+    '<p>' + htmlEscape(designComment) + '</p>',
+    historySection(entry),
+    similarSection(db, entry, canonical),
   ].filter(Boolean).join('\n    ');
 
   const links = [
@@ -252,7 +319,7 @@ export function resolveSeoMeta(db, pathname) {
     const entry = findApp(db, rest[1]);
     if (!entry) return null;
     const canonicalPath = '/apps/' + entry.app.slug + (rest[2] && /^[1-9]\d*$/.test(rest[2]) && rest[2] !== '1' ? '/' + rest[2] : '');
-    return appMeta(entry, canonicalPath);
+    return appMeta(entry, canonicalPath, db);
   }
   if ((head === 'app' || head === 'web') && rest[1] === 'category' && rest[2]) {
     return listMeta(db, 'category', rest[2], '/' + parts.join('/'));
