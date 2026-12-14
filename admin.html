@@ -1814,16 +1814,9 @@ function dropzoneHTML(o){
     </div>
   </div>`;
 }
-function syncQuickIcon(input){
-  const f=input.files&&input.files[0]||null;
-  if(ADMIN.iconPreviewURL){URL.revokeObjectURL(ADMIN.iconPreviewURL);ADMIN.iconPreviewURL=null}
-  ADMIN.iconFile=f;
-  if(f)ADMIN.iconPreviewURL=URL.createObjectURL(f);
-}
 function renderDropzone(zone,input){
   if(!zone||!input)return;
-  let show=Array.from(input.files||[]),sticky=false;
-  if(!show.length&&input.id==='qu-file'&&ADMIN.iconFile){show=[ADMIN.iconFile];sticky=true}
+  let show=Array.from(input.files||[]);
   zone.classList.toggle('has-file',show.length>0);
   const box=zone.querySelector('.dropzone-previews');
   const count=zone.querySelector('.dropzone-count');
@@ -1835,9 +1828,7 @@ function renderDropzone(zone,input){
   show.forEach(f=>{
     const img=document.createElement('img');
     let url;
-    if(sticky&&ADMIN.iconPreviewURL)url=ADMIN.iconPreviewURL;
-    else if(!sticky&&input.id==='qu-file'&&f===ADMIN.iconFile&&ADMIN.iconPreviewURL)url=ADMIN.iconPreviewURL;
-    else{url=URL.createObjectURL(f);zone._urls.push(url)}
+    url=URL.createObjectURL(f);zone._urls.push(url)
     img.src=url;img.alt=f.name||'图片预览';
     img.className=kind==='logo'?'dz-logo':(input.multiple?'dz-wide':'dz-icon');
     if(box)box.appendChild(img);
@@ -1859,7 +1850,6 @@ function onDropzoneChange(input){
       try{input.files=fileListFrom(input.multiple?imgs:[imgs[0]])}catch(e){input.value='';toast('无法读取图片')}
     }
   }
-  if(input.id==='qu-file')syncQuickIcon(input);
   renderDropzone(input.closest('.dropzone'),input);
 }
 function appBySlug(s){return DB.apps.find(a=>a.app.slug===s)}
@@ -2192,7 +2182,7 @@ function openRelatedLightbox(url,name){
   </div>`);
   $('#overlay').classList.add('lb-overlay');
 }
-const ADMIN={importResults:[],importQuery:'',importCountry:'cn',importEntity:'software',importBusy:false,importError:'',iconFile:null,newAppFile:null,suggTab:'open',appQuery:'',appIndieOnly:false,appMissing:'',appSort:'desc',appPage:1,appPageSize:10,selectedApps:new Set(),captchaQ:null,iconPreviewURL:null};
+const ADMIN={importResults:[],importQuery:'',importCountry:'cn',importEntity:'software',importBusy:false,importError:'',iconFile:null,newAppFile:null,suggTab:'open',appQuery:'',appIndieOnly:false,appMissing:'',appSort:'desc',appPage:1,appPageSize:10,appView:'list',selectedApps:new Set(),captchaQ:null,iconPreviewURL:null};
 try{const _ps=+localStorage.getItem('iconmuseum_admin_pagesize');if([10,20,50].includes(_ps))ADMIN.appPageSize=_ps}catch(e){}
 const isAdmin=()=>sessionStorage.getItem('iconmuseum_admin')==='1';
 function admIcon(name,cls=''){return `<svg class="adm-ico ${cls}" viewBox="0 0 24 24" aria-hidden="true"><use href="#ki-${esc(name)}"></use></svg>`}
@@ -2218,22 +2208,30 @@ function pendingUpdateReviews(){
     const ic=(a.icons||[])[0]||{};
     const iconDate=ic.date||'';
     if(iconDate&&vd<=iconDate)continue;            // 图标不早于版本，无需提醒
-    out.push({slug:app.slug,name:app.name,vd,iconDate,version:a.latestVersion||''});
+    out.push({slug:app.slug,name:app.name,vd,iconDate,version:a.latestVersion||'',
+      storeUrl:app.storeUrl||'',artwork:a.latestArtworkUrl||''});
   }
   out.sort((x,y)=>y.vd.localeCompare(x.vd));
   return out;
 }
-function updateReviewHTML(){
+function storeLinkLabel(u){return /play\.google\./i.test(u)?'Google Play':/testflight\.apple\.com/i.test(u)?'TestFlight':'App Store'}
+function updateReviewHTML(limit){
   const list=pendingUpdateReviews();
-  if(!list.length)return '';
-  const rows=list.slice(0,12).map(x=>`<li><a href="#/admin/apps/${esc(x.slug)}">${esc(x.name)}</a>
-    <span class="tiny">v${esc(x.version)} · ${esc(x.vd)}${x.iconDate?` · 现图标 ${esc(x.iconDate)}`:''}</span>
-    <button class="btn sm" data-act="appchecked" data-slug="${esc(x.slug)}" title="已确认此版本无需换图">已核查</button></li>`).join('');
-  return `<div class="panel update-review" style="margin-bottom:16px">
+  if(!list.length)return `<div class="panel"><p class="muted">暂无待核查的版本更新。</p></div>`;
+  const max=limit||list.length,rows=list.slice(0,max).map(x=>`<li>
+    <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">
+      <a href="#/admin/apps/${esc(x.slug)}"><b>${esc(x.name)}</b></a>
+      <span class="tiny">v${esc(x.version)} · 新版本 ${esc(x.vd)}${x.iconDate?` · 现图标 ${esc(x.iconDate)}`:''}</span>
+      <span class="row" style="gap:6px;margin-left:auto">
+        ${x.storeUrl?`<a class="btn sm" href="${esc(x.storeUrl)}" target="_blank" rel="noopener" title="前往应用市场查看新图标">↗ ${esc(storeLinkLabel(x.storeUrl))}</a>`:''}
+        <button class="btn sm" data-act="appchecked" data-slug="${esc(x.slug)}" title="已确认此版本无需换图">已核查</button>
+      </span>
+    </div></li>`).join('');
+  return `<div class="panel update-review">
     <div class="row" style="gap:8px;align-items:center"><b>${admIcon('upload')} ${list.length} 个应用可能更新了图标</b></div>
-    <p class="tiny muted" style="margin:4px 0 8px">检测到这些 App 发布了新版本，而馆藏图标可能仍是旧版。点进去核对，确认无需换图后点「已核查」。</p>
-    <ul style="margin:0;padding-left:18px">${rows}</ul>
-    ${list.length>12?`<p class="tiny muted">另有 ${list.length-12} 个，见下方列表。</p>`:''}
+    <p class="tiny muted" style="margin:4px 0 10px">检测到这些 App 发布了新版本，而馆藏图标可能仍是旧版。点应用名核对，点「${esc(list[0]&&list[0].storeUrl?storeLinkLabel(list[0].storeUrl):'App Store')}」前往应用市场查看，确认无需换图后点「已核查」。</p>
+    <ul class="update-list" style="margin:0;padding-left:18px;list-style:none">${rows}</ul>
+    ${max<list.length?`<p class="tiny muted">另有 ${list.length-max} 个，切到「更新提醒」查看全部。</p>`:''}
   </div>`;
 }
 function adminShell(active,body){
@@ -2572,47 +2570,6 @@ async function readImage(file){
     fr.onerror=reject;fr.readAsDataURL(file);
   });
 }
-async function quickUpload(){
-  const raw=$('#qu-app').value.trim(),file=$('#qu-file').files[0]||ADMIN.iconFile;
-  if(!file){toast('请先上传图标文件');return}
-  if(!raw){toast('请填写所属应用');return}
-  const low=raw.toLowerCase();
-  let a=DB.apps.find(x=>x.app.slug===raw)||DB.apps.find(x=>x.app.name.toLowerCase()===low)
-    ||DB.apps.find(x=>x.app.name.toLowerCase().includes(low))||DB.apps.find(x=>x.app.slug.includes(low));
-  if(!a){
-    const slug=slugify(raw)||('app-'+Date.now().toString(36));
-    a={app:{name:raw,slug,storeUrl:'',website:'',developer:{id:uid(),slug:'independent',name:'独立开发者'},categories:[]},
-       icons:[],defaultIconUrl:'',updatedAt:nowISO()};
-    DB.apps.unshift(a);log('上传时自动新建应用：'+raw);
-  }
-  if(!a.app.developer){toast('该应用还没有开发者，请先在「应用信息」中填写');return}
-  const web=cleanUrl($('#qu-web')?.value||'');
-  if(web){
-    a.app.website=web;
-    if(a.app.developer)a.app.developer.website=web;
-    log('更新开发者网站：'+web);
-  }
-  const variant=$('#qu-variant').value.trim(),date=$('#qu-date').value,platform=$('#qu-platform').value;
-  const draw=$('#qu-designer').value.trim();
-  let designer=null;
-  if(draw){
-    const dl=draw.toLowerCase();
-    designer=DB.designers.find(d=>d.slug===draw)||DB.designers.find(d=>d.name.toLowerCase()===dl)
-      ||DB.designers.find(d=>d.name.toLowerCase().includes(dl));
-    if(!designer){
-      designer={id:uid(),slug:safeSlug(draw,'designer'),name:draw,avatarUrl:'',twitter:'',website:'',count:0};
-      DB.designers.unshift(designer);log('新建设计师：'+draw);
-    }
-  }
-  const r=await readImage(file);
-  const newIcon={id:uid(),url:r.dataUrl,hdUrl:r.hdUrl,platform,type:variant?'variant':'default',variantName:variant||null,
-    palette:r.palette,date:date||nowISO().slice(0,10),isHistorical:false,...styleFields(checkedValues('qu-styles')),
-    designer:designer?{id:designer.id,slug:designer.slug,name:designer.name,avatarUrl:designer.avatarUrl,twitter:designer.twitter,website:designer.website}:null};
-  a.icons.push(newIcon);
-  if(!a.defaultIconUrl)a.defaultIconUrl=r.dataUrl;
-  markIconUpdated(a,newIcon);log('为 '+a.app.name+' 上传图标'+(variant?' ('+variant+')':''));save(newIcon);
-  toast('图标已上传 · 配色已自动提取');viewAdminApps();
-}
 function createDesigner(){
   const name=$('#ds-name').value.trim();if(!name){toast("请填写设计师姓名");return}
   const slug=safeSlug(name,'designer');
@@ -2759,21 +2716,13 @@ async function exportDeployHTML(){
 }
 /* ---------- admin: apps list ---------- */
 function captureAppsAside(){
-  if(!$('#import-q')&&!$('#qu-app'))return null;
-  return {
-    iq:$('#import-q')?.value??'',entity:$('#import-entity')?.value||'',country:$('#import-country')?.value||'',
-    quapp:$('#qu-app')?.value??'',quv:$('#qu-variant')?.value??'',qud:$('#qu-date')?.value??'',
-    qup:$('#qu-platform')?.value||'',qudesigner:$('#qu-designer')?.value??'',quweb:$('#qu-web')?.value??'',
-    styles:$('#qu-styles')?checkedValues('qu-styles'):null
-  };
+  if(!$('#import-q'))return null;
+  return {iq:$('#import-q')?.value??'',entity:$('#import-entity')?.value||'',country:$('#import-country')?.value||''};
 }
 function restoreAppsAside(k){
   if(!k)return;
   const set=(id,v)=>{const el=$('#'+id);if(el&&v!=null)el.value=v};
   set('import-q',k.iq);set('import-entity',k.entity);set('import-country',k.country);
-  set('qu-app',k.quapp);set('qu-variant',k.quv);if(k.qud)set('qu-date',k.qud);set('qu-platform',k.qup);
-  set('qu-designer',k.qudesigner);set('qu-web',k.quweb);
-  if(k.styles)$$('#qu-styles input').forEach(el=>{el.checked=k.styles.includes(el.value)});
 }
 /* 列表「更新日期」优先显示应用 updatedAt。只有日期时，用同一天里图标的时分秒区分先后。 */
 function adminUpdateStamp(a){
@@ -2831,6 +2780,36 @@ function sortAdminApps(apps,dir){
   });
 }
 function viewAdminApps(){
+  const pendingCount=pendingUpdateReviews().length;
+  /* 二级导航：应用列表 / App Store 导入 / 更新提醒。删除了原快速上传模块。 */
+  const seg=`<div class="seg" style="margin-bottom:16px">
+    <button class="${ADMIN.appView==='list'?'on':''}" data-act="appview" data-v="list">应用列表</button>
+    <button class="${ADMIN.appView==='import'?'on':''}" data-act="appview" data-v="import">App Store 导入</button>
+    <button class="${ADMIN.appView==='updates'?'on':''}" data-act="appview" data-v="updates">更新提醒${pendingCount?` · ${pendingCount}`:''}</button>
+  </div>`;
+
+  if(ADMIN.appView==='import'){
+    adminShell('/admin/apps',`${adminHead('应用管理',`从 App Store 检索并导入应用。导入后到「应用列表」核对图标与时间信息。`,`<button class="btn primary" data-act="newapp">${admIcon('plus')} 新建应用</button>`)}
+      ${seg}
+      <div class="panel"><h2>从 App Store 导入 <span class="tiny">iPhone App / Mac App</span></h2>
+        <div class="row" style="gap:6px;flex-wrap:wrap">
+          <select class="input" id="import-entity" style="max-width:140px;flex-shrink:0" title="应用平台">${IMPORT_ENTITIES.map(e=>`<option value="${e.code}" ${ADMIN.importEntity===e.code?'selected':''}>${e.label}</option>`).join('')}</select>
+          <select class="input" id="import-country" style="max-width:132px;flex-shrink:0" title="商店地区">${IMPORT_COUNTRIES.map(c=>`<option value="${c.code}" ${ADMIN.importCountry===c.code?'selected':''}>${c.label}</option>`).join('')}</select>
+          <input class="input grow" id="import-q" placeholder="应用名称 / App Store 链接 / App ID" value="${esc(ADMIN.importQuery)}">
+          <button class="btn primary sm" data-act="importsearch">搜索</button>
+        </div>
+        <div id="import-results" style="margin-top:10px">${importResultsHTML()}</div>
+      </div>`);
+    return;
+  }
+  if(ADMIN.appView==='updates'){
+    adminShell('/admin/apps',`${adminHead('应用管理',`检测到 ${pendingCount} 个应用发布了新版本，可能馆藏图标仍是旧版。只提醒，不自动替换。`,`<button class="btn primary" data-act="newapp">${admIcon('plus')} 新建应用</button>`)}
+      ${seg}
+      ${updateReviewHTML()}`);
+    return;
+  }
+
+  /* ---- 应用列表 ---- */
   const q=ADMIN.appQuery.toLowerCase();
   const apps=sortAdminApps(DB.apps.filter(a=>
     (!ADMIN.appIndieOnly||!!a.app.indie)&&
@@ -2855,7 +2834,7 @@ function viewAdminApps(){
   const indieCount=DB.apps.filter(a=>!!a.app.indie).length;
   const filtered=!!(ADMIN.appQuery||ADMIN.appIndieOnly||ADMIN.appMissing);
   const table=shown.length?`<div class="panel table-scroll"><table class="app-table"><thead><tr>
-      <th>图标</th><th>应用</th><th>分类</th><th>图标数</th><th>更新日期</th><th>操作</th></tr></thead><tbody>
+      <th>图标</th><th>应用</th><th>分类</th><th>图标数</th><th>更新时间</th><th>上线时间</th><th>操作</th></tr></thead><tbody>
     ${shown.map(a=>{
       const active=a.icons.filter(i=>!i.archivedAt).length;
       const tip=a.icons.length!==active?` title="含已归档，共 ${a.icons.length} 枚"`:'';
@@ -2865,20 +2844,14 @@ function viewAdminApps(){
       <td><div class="cat-tags">${(a.app.categories||[]).map(c=>`<span class="tag">${esc(catName(c))}</span>`).join('')||'<span class="tiny">—</span>'}</div></td>
       <td${tip}>${active}</td>
       <td>${esc(adminDateText(a.updatedAt||defaultIcon(a)?.date))}</td>
+      <td>${a.globalReleaseDate?esc(a.globalReleaseDate):'<span class="tiny">—</span>'}</td>
       <td><div class="app-ops"><input type="checkbox" class="app-check" data-slug="${esc(a.app.slug)}" title="选择 ${esc(a.app.name)}，用于批量删除" ${ADMIN.selectedApps.has(a.app.slug)?'checked':''}><a class="btn sm" href="#/admin/apps/${esc(a.app.slug)}">编辑</a></div></td></tr>`;
-    }).join('')}
-    </tbody></table></div>
-    <div class="pager"><label class="row" style="gap:6px;align-items:center;white-space:nowrap"><span class="tiny">每页</span>
-      <select class="input" id="app-size"><option value="10" ${size===10?'selected':''}>10</option><option value="20" ${size===20?'selected':''}>20</option><option value="50" ${size===50?'selected':''}>50</option></select><span class="tiny">条</span></label>
-      <span class="pager-info">共 ${apps.length} 条 · 第 ${page} / ${pages} 页${apps.length?`（显示 ${from+1}–${Math.min(from+size,apps.length)}）`:''}</span>
-      <button class="btn sm" data-act="apppage" data-v="prev" ${page<=1?'disabled':''}>上一页</button>
-      ${pageBtns()}
-      <button class="btn sm" data-act="apppage" data-v="next" ${page>=pages?'disabled':''}>下一页</button>
-    </div>`:(filtered
-      ?`<div class="panel admin-empty"><b>没有符合条件的应用</b><p>换一个关键词，或取消「仅看独立开发者」。</p><button class="btn" data-act="appclear">清除筛选</button></div>`
-      :`<div class="panel admin-empty"><b>还没有应用</b><p>新建一个应用，或从下方的 App Store 导入。</p><button class="btn primary" data-act="newapp">新建应用</button></div>`);
-  adminShell('/admin/apps',`${adminHead('应用管理',`共 ${DB.apps.length} 个应用 · ${DB.apps.reduce((n,a)=>n+a.icons.filter(i=>!i.archivedAt).length,0)} 个图标 · ${indieCount} 个独立开发者产品${filtered?` · 筛选出 ${apps.length} 个`:''}。导入和快速上传在列表下方。`,`<button class="btn primary" data-act="newapp">${admIcon('plus')} 新建应用</button>`)}
-    ${updateReviewHTML()}
+    }).join('')}</tbody></table>
+    <div class="pager"><span class="tiny">第 ${page} / ${pages} 页</span>${pageBtns()}</div></div>`
+    :`<div class="panel admin-empty"><b>${filtered?'没有符合条件的应用':'还没有应用'}</b><p>${filtered?'换一个关键词，或取消筛选。':'新建一个应用，或从 App Store 导入。'}</p><button class="btn" data-act="appclear">清除筛选</button></div>`;
+  adminShell('/admin/apps',`${adminHead('应用管理',`共 ${DB.apps.length} 个应用 · ${DB.apps.reduce((n,a)=>n+a.icons.filter(i=>!i.archivedAt).length,0)} 个图标 · ${indieCount} 个独立开发者产品${filtered?` · 筛选出 ${apps.length} 个`:''}。`,`<button class="btn primary" data-act="newapp">${admIcon('plus')} 新建应用</button>`)}
+    ${seg}
+    ${pendingCount?`<div class="panel update-review" style="margin-bottom:14px"><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><b>${admIcon('upload')} ${pendingCount} 个应用可能更新了图标</b><button class="btn sm" data-act="appview" data-v="updates" style="margin-left:auto">查看全部 →</button></div></div>`:''}
     <div class="row spread app-toolbar" style="margin-bottom:14px;gap:10px;flex-wrap:wrap">
       <div class="row" style="gap:10px;flex-wrap:wrap;align-items:center">
         <input class="input" style="max-width:320px" id="app-q" placeholder="搜索应用名称或路径…" value="${esc(ADMIN.appQuery)}">
@@ -2887,38 +2860,16 @@ function viewAdminApps(){
           <option value="" ${ADMIN.appMissing?'':'selected'}>信息完整度：全部</option>
           ${MISSING_FIELDS.map(f=>`<option value="${esc(f.k)}" ${ADMIN.appMissing===f.k?'selected':''}>缺${esc(f.label)}</option>`).join('')}
         </select>
-        <select class="input" id="app-sort" title="按更新日期排序" style="max-width:200px">
-          <option value="desc" ${ADMIN.appSort==='desc'||!ADMIN.appSort?'selected':''}>更新日期 · 新→旧（默认）</option>
-          <option value="asc" ${ADMIN.appSort==='asc'?'selected':''}>更新日期 · 旧→新</option>
+        <select class="input" id="app-sort" title="按更新时间排序" style="max-width:230px">
+          <option value="desc" ${ADMIN.appSort==='desc'||!ADMIN.appSort?'selected':''}>更新时间 · 新→旧（默认）</option>
+          <option value="asc" ${ADMIN.appSort==='asc'?'selected':''}>更新时间 · 旧→新</option>
         </select>
         ${shown.length?`<label class="row" style="gap:6px;align-items:center;white-space:nowrap;font-size:13.5px;cursor:pointer"><input type="checkbox" id="app-all" title="全选 / 取消本页"> 全选本页</label>`:''}
         <span class="tiny" id="app-selinfo">${selCount?`已选 ${selCount} 项（仅当前页）`:''}</span>
       </div>
       <button class="btn sm danger" id="app-del" data-act="appdel" ${selCount?'':'disabled'}>${admIcon('trash')} 删除选中${selCount?' '+selCount+' 项':''}</button>
     </div>
-    ${table}
-    <div class="two-col" style="margin-top:18px">
-      <div class="panel"><h2>从 App Store 导入 <span class="tiny">iPhone App / Mac App</span></h2>
-        <div class="row" style="gap:6px">
-          <select class="input" id="import-entity" style="max-width:140px;flex-shrink:0" title="应用平台">${IMPORT_ENTITIES.map(e=>`<option value="${e.code}" ${ADMIN.importEntity===e.code?'selected':''}>${e.label}</option>`).join('')}</select>
-          <select class="input" id="import-country" style="max-width:132px;flex-shrink:0" title="商店地区">${IMPORT_COUNTRIES.map(c=>`<option value="${c.code}" ${ADMIN.importCountry===c.code?'selected':''}>${c.label}</option>`).join('')}</select>
-          <input class="input grow" id="import-q" placeholder="应用名称 / App Store 链接 / App ID" value="${esc(ADMIN.importQuery)}">
-          <button class="btn primary sm" data-act="importsearch">搜索</button>
-        </div>
-        <div id="import-results" style="margin-top:10px">${importResultsHTML()}</div>
-      </div>
-      <div class="panel"><h2>快速上传 <span class="tiny">给已有应用加图标，或顺手新建</span></h2>
-        <label class="field"><span>所属应用 <span class="hint">输入应用名称或路径标识</span></span><input class="input" id="qu-app" list="qu-app-list" placeholder="例如：Arc Search" autocomplete="off"><datalist id="qu-app-list">${DB.apps.map(a=>`<option value="${esc(a.app.name)}"></option>`).join('')}</datalist></label>
-        ${dropzoneHTML({id:'qu-file',label:'图标文件',hint:'选择后可先预览，提交时才会写入该应用'})}
-        <div class="form-row"><label class="field"><span>变体名称 <span class="hint">选填</span></span><input class="input" id="qu-variant" placeholder="留空表示默认图标"></label>
-        <label class="field"><span>日期</span><input class="input" type="date" id="qu-date" value="${new Date().toISOString().slice(0,10)}"></label></div>
-        <div class="form-row"><label class="field"><span>类型</span><select class="input" id="qu-platform">${typeOptions(defaultTypeSlug())}</select></label>
-        <label class="field"><span>设计师 <span class="hint">留空表示无</span></span><input class="input" id="qu-designer" list="qu-designer-list" placeholder="输入设计师姓名" autocomplete="off"><datalist id="qu-designer-list">${DB.designers.map(d=>`<option value="${esc(d.name)}"></option>`).join('')}</datalist></label></div>
-        <label class="field"><span>开发者网站 <span class="hint">选填</span></span><input class="input" id="qu-web" placeholder="例如 example.com（可省略 https://）"></label>
-        <label class="field"><span>图标风格 <span class="hint">可多选</span></span></label>${styleCheckboxes([],'qu-styles')}
-        <button class="btn primary sm" data-act="quickupload">添加变体 / 上传图标</button>
-      </div>
-    </div>`);
+    ${table}`);
   const qEl=$('#app-q');
   if(qEl)qEl.addEventListener('input',e=>{
     const keep=captureAppsAside();
@@ -2932,7 +2883,6 @@ function viewAdminApps(){
     ADMIN.appIndieOnly=e.target.checked;ADMIN.appPage=1;ADMIN.selectedApps.clear();
     viewAdminApps();restoreAppsAside(keep);
   });
-  mountDropzones();
   updateSelectionUI();
 }
 function updateSelectionUI(){
@@ -3239,7 +3189,10 @@ function saveAppDetails(slug){
   const st=checkedValues('ed-styles');
   a.icons.forEach(ic=>setIconStyles(ic,st));
   const d=$('#ed-date')?.value||'';
-  if(d)applyCollectionDate(a,d);else a.updatedAt=nowISO();
+  if(d)applyCollectionDate(a,d);
+  /* 更新时间口径 = 首次录入或每次编辑保存的时间；只要保存就推进 a.updatedAt，
+     不能因为收录日期没变就不更新（旧逻辑只在无日期时才写，导致编辑不刷新时间）。 */
+  a.updatedAt=nowISO();
   log('更新应用信息：'+a.app.name);save();toast('已保存');viewAdminAppEdit(slug);
 }
 function addIconModal(slug){
@@ -3787,7 +3740,6 @@ document.addEventListener('click',e=>{
     case 'testbanner':showSecBanner('防护策略工作正常：调试 / 自动化检测提示已启用');break
     case 'importsearch':doImportSearch();break;
     case 'doimport':doImport(+el.dataset.i);break;
-    case 'quickupload':quickUpload();break;
     case 'createdesigner':createDesigner();break;
     case 'closemodal':closeModal();break;
     case 'newapp':newAppModal();break;
@@ -3811,6 +3763,9 @@ document.addEventListener('click',e=>{
     case 'apppage':{const v=el.dataset.v;const keep=captureAppsAside();ADMIN.selectedApps.clear();
       if(v==='prev')ADMIN.appPage--;else if(v==='next')ADMIN.appPage++;else ADMIN.appPage=+v||1;
       viewAdminApps();restoreAppsAside(keep);window.scrollTo({top:0,behavior:'smooth'});break}
+    case 'appview':{/* 二级导航切换：应用列表 / App Store 导入 / 更新提醒 */
+      const keep=captureAppsAside();ADMIN.appView=['list','import','updates'].includes(el.dataset.v)?el.dataset.v:'list';
+      viewAdminApps();restoreAppsAside(keep);break}
     case 'appdel':confirmDeleteApps();break;
     case 'appdelconfirm':deleteSelectedApps();break;
     case 'addicon':addIconModal(el.dataset.slug);break;
