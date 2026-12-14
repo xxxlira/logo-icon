@@ -282,11 +282,41 @@ function appMeta(entry, canonicalPath, db) {
   };
 }
 
+/* 配色的稳定 key → 中英名称。与前台 COLOR_GROUPS 的 key 一致，无需依赖 DB。 */
+const COLOR_LABELS = {
+  white: ['白色', 'White'], gray: ['灰色', 'Gray'], black: ['黑色', 'Black'],
+  red: ['红色', 'Red'], orange: ['橙色', 'Orange'], yellow: ['黄色', 'Yellow'],
+  green: ['绿色', 'Green'], teal: ['青色', 'Teal'], blue: ['蓝色', 'Blue'],
+  purple: ['紫色', 'Purple'], pink: ['粉色', 'Pink'],
+};
+function findDesigner(db, slug) {
+  const key = clean(slug).toLowerCase();
+  for (const d of (db && db.designers) || []) {
+    const s = clean(d && (d.slug || d.name)).toLowerCase();
+    if (s === key) return d;
+  }
+  return null;
+}
 function listMeta(db, kind, value, canonicalPath) {
-  const item = kind === 'category' ? findCategory(db, value) : findStyle(db, value);
-  if (!item) return null;
-  const label = clean(item.name) || clean(value);
-  const english = kind === 'style' ? styleName(item.slug) : clean(item.slug);
+  let item = null, label = '', english = '';
+  if (kind === 'category') {
+    item = findCategory(db, value); if (!item) return null;
+    label = clean(item.name) || clean(value); english = clean(item.slug);
+  } else if (kind === 'style') {
+    item = findStyle(db, value); if (!item) return null;
+    label = clean(item.name) || clean(value); english = styleName(item.slug);
+  } else if (kind === 'color') {
+    const pair = COLOR_LABELS[clean(value).toLowerCase()];
+    if (!pair) return null;
+    label = pair[0]; english = pair[1];
+  } else if (kind === 'designer') {
+    item = findDesigner(db, value); if (!item) return null;
+    label = clean(item.name) || clean(value);
+    /* 只有 slug 像真实英文名时才作为副标题；自动生成的 designer-xxx 省略 */
+    const s = clean(item.slug || '');
+    english = s && !/^designer-[0-9a-f]+$/i.test(s) && s.toLowerCase() !== label.toLowerCase() ? s : '';
+  } else return null;
+  if (!label) return null;
   const canonical = ORIGIN + canonicalPath;
   const title = label + (english && english !== label ? ' (' + english + ')' : '') + ' App Icons — Logo Gallery | ' + SITE_NAME;
   const description = 'Browse app icons in ' + label + (english && english !== label ? ' / ' + english : '') + ', with color palettes, styles and HD downloads. A curated reference for app icon design.';
@@ -326,6 +356,12 @@ export function resolveSeoMeta(db, pathname) {
   }
   if ((head === 'app' || head === 'web') && rest[1] === 'style' && rest[2]) {
     return listMeta(db, 'style', rest[2], '/' + parts.join('/'));
+  }
+  if ((head === 'app' || head === 'web') && rest[1] === 'color' && rest[2]) {
+    return listMeta(db, 'color', rest[2], '/' + parts.join('/'));
+  }
+  if ((head === 'app' || head === 'web') && rest[1] === 'designer' && rest[2]) {
+    return listMeta(db, 'designer', rest[2], '/' + parts.join('/'));
   }
   return null;
 }

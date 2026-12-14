@@ -285,6 +285,14 @@ img[data-fb]{background:var(--secondary)}
 .detail .detail-title{font-size:22px;margin:0}
 .detail .detail-summary{font-size:14px;font-weight:400;line-height:1.75;color:#666;margin:8px auto 0;max-width:34em;white-space:pre-wrap;overflow-wrap:anywhere}
 .detail .detail-actions{justify-content:center;margin-top:8px}
+.dl-more{position:relative;display:inline-flex}
+.dl-more>summary{list-style:none;cursor:pointer}
+.dl-more>summary::-webkit-details-marker{display:none}
+.dl-panel{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);z-index:8;width:210px;padding:12px;background:var(--bg);border:1px solid var(--border);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.14)}
+.dl-label{font-size:11px;color:var(--muted);margin:2px 0 6px;font-weight:600}
+.dl-opts{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px}
+.dl-opt{border:1px solid var(--border);background:var(--secondary);color:var(--fg);border-radius:8px;padding:6px 9px;font-size:12px;cursor:pointer;transition:border-color .15s}
+.dl-opt:hover{border-color:var(--fg)}
 @media(max-width:640px){.detail .detail-main{width:112px;height:112px}}
 
 /* ---------- 本地存储容量条 ---------- */
@@ -2417,6 +2425,20 @@ function viewApp(slug){
           ${storeUrl?`<a class="btn sm primary" href="${esc(storeUrl)}" target="_blank" rel="noopener">↗ ${esc(storeLabel)}</a>`:''}
           ${appSite?`<a class="btn sm" href="${esc(appSite)}" target="_blank" rel="noopener">↗ ${esc(t('website'))}</a>`:''}
           <button class="btn sm" data-act="downloadicon" data-u="${esc(ic?.url)}" data-n="${esc(a.app.name)}" title="下载 1024 × 1024 高清图，文件名为应用名称">↓ ${esc(t('download'))}</button>
+          <details class="dl-more">
+            <summary class="btn sm" title="选择尺寸与格式">↓ 更多尺寸 / 格式</summary>
+            <div class="dl-panel">
+              <div class="dl-label">尺寸</div>
+              <div class="dl-opts">
+                ${[1024,512,180,120].map(sz=>`<button class="dl-opt" data-act="downloadicon" data-u="${esc(ic?.url)}" data-n="${esc(a.app.name)}" data-size="${sz}">${sz}px</button>`).join('')}
+              </div>
+              <div class="dl-label">格式</div>
+              <div class="dl-opts">
+                <button class="dl-opt" data-act="downloadicon" data-u="${esc(ic?.url)}" data-n="${esc(a.app.name)}" data-format="webp">WebP</button>
+                <button class="dl-opt" data-act="downloadicon" data-u="${esc(ic?.url)}" data-n="${esc(a.app.name)}" data-format="png">PNG</button>
+              </div>
+            </div>
+          </details>
         </div>
       </div>
     </div>
@@ -2469,10 +2491,13 @@ function safeFileName(name){
   return s||'图标';
 }
 /* 统一下载 1024 × 1024 PNG：渐进 2× 放大 + 高质量插值，居中裁成方形 */
-async function downloadIcon(url,name,hd){
-  const file=safeFileName(name),S=1024;
+/* size 输出边长，format 为 png/webp；默认 1024 png 保持原行为。
+   下载区让用户按需取 512/180/120 等常见尺寸，不必都下 1024 再自己裁。 */
+async function downloadIcon(url,name,hd,size,format){
+  const file=safeFileName(name),S=Math.max(16,Math.min(4096,+size||1024));
+  const fmt=format==='webp'?'webp':'png',mime=fmt==='webp'?'image/webp':'image/png';
   const trigger=(href,note)=>{
-    const a=document.createElement('a');a.href=href;a.download=file+'.png';a.click();toast('已下载 '+file+'.png'+(note||''));
+    const a=document.createElement('a');a.href=href;a.download=file+'.'+fmt;a.click();toast('已下载 '+file+'.'+fmt+(note||''));
   };
   const sources=[];
   if(hd){const h=asset(hd);if(h)sources.push(h)}
@@ -2496,7 +2521,7 @@ async function downloadIcon(url,name,hd){
     }
     const side=Math.min(step.width,step.height);
     ctx.drawImage(step,(step.width-side)/2,(step.height-side)/2,side,side,0,0,S,S);
-    return out.toDataURL('image/png'); /* 外链未开放 CORS 时此处会因画布污染抛错 */
+    return out.toDataURL(mime,fmt==='webp'?0.92:undefined); /* 外链未开放 CORS 时此处会因画布污染抛错 */
   };
   /* 依次尝试：高清原图（跨域/普通）→ 缩略图 → 首字占位图；保证始终产出 1024 × 1024 文件 */
   const tries=[];
@@ -2931,7 +2956,7 @@ document.addEventListener('click',e=>{
         setTimeout(()=>b.classList.remove('tap'),360)}
       break}
     case 'copyhex':copy(el.dataset.c);break;
-    case 'downloadicon':{const ic=currentDetailIcon();downloadIcon(el.dataset.u,el.dataset.n||'图标',ic?.hdUrl);break}
+    case 'downloadicon':{const ic=currentDetailIcon();downloadIcon(el.dataset.u,el.dataset.n||'图标',ic?.hdUrl,el.dataset.size,el.dataset.format);break}
     case 'suggestdesigner':suggestDesignerModal(el.dataset.slug);break;
     case 'appsearch':{closeNavMenu();appSearchModal();break}
     case 'closemodal':closeModal();break;

@@ -164,6 +164,20 @@ export function buildSitemapFiles(db, opt = {}) {
     }
     urls.push({ loc: abs('/zh/app/style/' + s.slug), lastmod: maxDay(times, generated) });
   }
+  /* 配色目录页：key 与前台 COLOR_GROUPS 一致，固定 11 个中频词落地页 */
+  const COLOR_KEYS = ['white', 'gray', 'black', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink'];
+  for (const key of COLOR_KEYS) urls.push({ loc: abs('/zh/app/color/' + key), lastmod: siteDay });
+  /* 设计师目录页：只为馆内有图标的设计师生成，避免空页 */
+  for (const d of (db && db.designers) || []) {
+    const slug = d && (d.slug || d.name);
+    if (!slug) continue;
+    const ss = String(slug).toLowerCase();
+    const used = apps.some(a => (a.icons || []).some(ic => {
+      const x = ic && ic.designer;
+      return x && String(x.slug || x.name || '').toLowerCase() === ss;
+    }));
+    if (used) urls.push({ loc: abs('/zh/app/designer/' + encodeURIComponent(String(slug))), lastmod: siteDay });
+  }
   for (const a of apps) {
     const slug = a && a.app && a.app.slug;
     if (!slug) continue;
