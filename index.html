@@ -1992,8 +1992,9 @@ function homeURL(p){
   let path=homePath(p);
   const key=({category:'category',color:'color',style:'style',designer:'designer'})[p.get('tab')];
   if(key&&p.get(key)){path+='/'+encodeURIComponent(p.get(key));q.delete(key)}
-  /* type / sort 用查询参数，保留在 q 里；它们不在路径段映射中 */
-  if((p.get('tab')==='type'||p.get('tab')==='sort')&&q.has('tab'))q.delete('tab');
+  /* type / sort 不做路径段，tab 必须留在查询参数里，否则 homeTab() 认不出当前
+     tab，筛选栏退回「全部」、排序/类型选项消失（排序点了没反应的根因）。 */
+  if(p.get('tab')==='type'||p.get('tab')==='sort'){q.set('tab',p.get('tab'))}
   if(p.get('more')==='1'){path+='/more';q.delete('more')}
   if(p.get('fxdev')){path+='/fxdev';q.delete('fxdev')}
   const s=q.toString();return path+(s?'?'+s:'');

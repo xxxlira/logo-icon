@@ -39,6 +39,33 @@ test('更新入口只在更多菜单，无外部更新按钮', () => {
   assert.ok(html.includes('href="#/app/updated"'), '更多菜单内应保留更新记录');
 });
 
+test('排序/类型 tab 在生成的 URL 中保留 tab 参数（否则排序点了没反应）', () => {
+  // 从 index.html 抽取 homePath / homeURL，用桩函数 urlLang 执行
+  function extractFn(name, s) {
+    const i = s.indexOf('function ' + name + '(');
+    if (i < 0) throw new Error('缺少函数 ' + name);
+    let d = 0, st = false;
+    for (let j = i; j < s.length; j++) {
+      if (s[j] === '{') { d++; st = true; }
+      else if (s[j] === '}') { d--; if (st && d === 0) return s.slice(i, j + 1); }
+    }
+  }
+  const src = extractFn('homePath', html) + '\n' + extractFn('homeURL', html);
+  const { homeURL } = new Function('urlLang', src + '\nreturn { homeURL };')(() => 'zh');
+
+  const sortUrl = homeURL(new URLSearchParams('tab=sort&order=date-asc&platform=app'));
+  assert.ok(sortUrl.includes('tab=sort'), '排序 URL 必须保留 tab=sort');
+  assert.ok(sortUrl.includes('order=date-asc'), '排序 URL 必须保留 order');
+
+  const typeUrl = homeURL(new URLSearchParams('tab=type&type=ios&platform=app'));
+  assert.ok(typeUrl.includes('tab=type'), '类型 URL 必须保留 tab=type');
+  assert.ok(typeUrl.includes('type=ios'), '类型 URL 必须保留 type');
+
+  // 传统分类 tab 仍走路径，不受影响
+  const catUrl = homeURL(new URLSearchParams('tab=category&category=productivity&platform=app'));
+  assert.ok(catUrl.includes('/category/productivity'), '分类仍走漂亮路径');
+});
+
 test('工具页采用主站设计规范', () => {
   assert.ok(html.length > 0);
   // 工具页在 generated-pages.js 里，单独校验
