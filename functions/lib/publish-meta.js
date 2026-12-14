@@ -169,6 +169,18 @@ export function buildSitemapFiles(db, opt = {}) {
     if (!slug) continue;
     urls.push({ loc: abs('/apps/' + slug), lastmod: maxDay(appTimes(a), generated) });
   }
+  /* 生成型页面：配色工具页 + 26 个分类人气榜（与 /app/category/ 的分类一致）。
+     这些页面由边缘函数即时生成，不来自 site-db 发布流程，这里显式加入 sitemap。 */
+  urls.push({ loc: abs('/tools/icon-palette-extractor'), lastmod: siteDay });
+  for (const c of (db && db.categories) || []) {
+    if (!c || !c.slug) continue;
+    const times = [];
+    for (const a of apps) {
+      const cats = (a.app && a.app.categories) || [];
+      if (cats.some(x => x && x.slug === c.slug)) times.push(...appTimes(a));
+    }
+    urls.push({ loc: abs('/best/' + c.slug + '-app-icons'), lastmod: maxDay(times, generated) });
+  }
   if (urls.length <= limit) return { 'sitemap.xml': urlset(urls) };
   const files = {};
   const parts = [];
