@@ -77,8 +77,8 @@ test('显式排序优先于自由探索洗牌（否则点排序毫无变化）',
   // orderedIcons 中探索判断必须带 !order 条件
   assert.ok(html.includes('if(EXPLORE.on&&!order)return seededShuffle'), '探索不能覆盖显式排序');
   assert.ok(!html.includes('if(EXPLORE.on)return seededShuffle(list,EXPLORE.seed);'), '不应有无条件探索洗牌');
-  // fpick 选排序时主动关闭探索
-  assert.ok(html.includes("el.dataset.k==='order'&&EXPLORE.on)EXPLORE.set(false)"), '选排序应关闭探索');
+  // render 入口统一：只要带 order 就关探索（覆盖 ftab/fpick/fclear/直接打开URL所有路径）
+  assert.ok(html.includes("p.get('order')&&EXPLORE.on)EXPLORE.set(false)"), '排序视图应统一关闭探索');
 });
 
 test('工具页采用主站设计规范', () => {

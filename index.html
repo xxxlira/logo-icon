@@ -2799,6 +2799,9 @@ function render(opts){
   document.body.className='lang-zh';
   closeNavMenu();
   closeModal();
+  /* 只要当前是显式排序视图，就自动关闭「自由探索」——统一在 render 入口处理，
+     覆盖 ftab / fpick / fclear / 直接带 order 打开 URL 等所有路径，避免遗漏。 */
+  if(p.get('order')&&EXPLORE.on)EXPLORE.set(false);
   document.documentElement.classList.remove('admin-mode');
   renderNav();
   if(path==='/')viewHome();
@@ -2869,11 +2872,7 @@ document.addEventListener('click',e=>{
     /* admin */
     case 'ftab':{const p=route().p;clearHomeFilters(p);if(v!=='all')p.set('tab',v);go(homeURL(p));break}
     case 'fclear':{const p=route().p;const key=homeFilterKey(homeTab(p));if(key)p.delete(key);p.delete('more');go(homeURL(p));break}
-    case 'fpick':{const p=route().p;clearHomeFilters(p);
-      /* 显式选择排序时关闭「自由探索」：EXPLORE.on 会让 orderedIcons 直接
-         返回洗牌结果、跳过所有排序，否则点排序看起来毫无变化。 */
-      if(el.dataset.k==='order'&&EXPLORE.on)EXPLORE.set(false);
-      p.set('tab',el.dataset.t);p.set(el.dataset.k,v);go(homeURL(p));break}
+    case 'fpick':{const p=route().p;clearHomeFilters(p);p.set('tab',el.dataset.t);p.set(el.dataset.k,v);go(homeURL(p));break}
     case 'fmore':{const p=route().p;p.set('more','1');go(homeURL(p));break}
   }
 });
