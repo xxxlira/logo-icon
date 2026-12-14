@@ -28,6 +28,28 @@ test('主导航一级保留图标墙，配色工具/图标榜单收进更多菜�
   assert.equal(bestLinks, 1, '图标榜单应只在更多菜单出现一次');
 });
 
+test('更新记录已移出一级导航，收进更多菜单', () => {
+  const renderNav = html.slice(html.indexOf('function renderNav()'), html.indexOf('function closeNavMenu'));
+  const primary = /<div class="nav-primary">([\s\S]*?)<\/div>/.exec(renderNav);
+  assert.ok(primary, '应有 nav-primary');
+  assert.ok(!primary[1].includes('updateBadgeHTML'), '更新记录不应在一级导航');
+  assert.ok(primary[1].includes('APP') && primary[1].includes('Web'), 'APP/Web 应保留在一级');
+  // 更多菜单里保留更新记录（带徽标）
+  assert.ok(renderNav.includes('#/app/updated'), '更新记录应在更多菜单');
+  assert.ok(renderNav.includes('more-badge'), '更新数量徽标应显示在更多菜单');
+});
+
+test('加载动画点阵避开导航栏，且有波点不消失的兜底', () => {
+  // 点阵绘制时按导航矩形跳过
+  assert.ok(html.includes('ax>=navR.left&&ax<=navR.right&&ay>=navR.top&&ay<=navR.bottom'), '点阵应跳过导航区域');
+  // decode 卡住时的超时兜底
+  assert.ok(html.includes('setTimeout(reveal,2500)'), '应有 decode 超时兜底');
+  // 缓存命中直接出图
+  assert.ok(html.includes('imgHasRealImage'), '应有缓存命中检查');
+  // 最后一张图出图后清屏
+  assert.ok(html.includes("!document.querySelector('img.imgfx-on')&&FX_CTX"), '应有清屏兜底');
+});
+
 test('入口链接是真实路径（整页跳转），不是 SPA 哈希路由', () => {
   const tool = /href="(\/tools\/icon-palette-extractor)"/.exec(html);
   assert.ok(tool && tool[1].startsWith('/'), '入口应为真实路径');

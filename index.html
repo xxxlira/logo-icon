@@ -491,6 +491,7 @@ img.imgfx-in{animation:imgfx-reveal var(--fx-reveal,1800ms) cubic-bezier(.16,1,.
 .more-menu[hidden]{display:none}
 .more-item{display:flex;align-items:center;width:100%;padding:9px 11px;border-radius:8px;font:inherit;font-size:13px;color:var(--fg);white-space:nowrap}
 .more-item:hover{background:var(--secondary)}
+.more-badge{margin-left:auto;font-size:11px;font-weight:600;color:var(--accent);background:var(--bg);border:1px solid var(--border);border-radius:999px;padding:1px 7px}
 html[dir=rtl] .more-menu{right:auto;left:0}
 html[dir=rtl] .more-item{justify-content:flex-end}
 html[data-theme="dark"] .more-menu{box-shadow:0 14px 40px rgba(0,0,0,.5)}
@@ -1368,6 +1369,9 @@ function fxDraw(ts){
   const c=FX_CTX;if(!c)return;
   c.clearRect(0,0,innerWidth,innerHeight);
   const t=ts/1000,dur=400/Math.max(.01,FX_CFG.breathing/100);
+  /* 顶部导航是 sticky，点阵画布层级高于它；绘制前先把导航区域裁掉，
+     否则滚动时点阵会盖在导航栏上面（用户可见的层级错乱）。 */
+  const navEl=$('#nav'),navR=navEl?navEl.getBoundingClientRect():null;
   document.querySelectorAll('img.imgfx-on').forEach(img=>{
     const r=img.getBoundingClientRect();
     if(!r.width||!r.height||r.bottom<0||r.top>innerHeight||r.right<0||r.left>innerWidth)return;
@@ -1378,6 +1382,9 @@ function fxDraw(ts){
     c.clip();
     const d=fxDotState(img,r);
     d.items.forEach(dot=>{
+      /* 导航是 sticky 且层级低于画布；落在导航矩形内的点直接跳过，
+         避免滚动时点阵盖在导航栏上。 */
+      if(navR){const ax=r.left+dot.x,ay=r.top+dot.y;if(ax>=navR.left&&ax<=navR.right&&ay>=navR.top&&ay<=navR.bottom)return}
       let p=(ts-dot.s)/dur;
       if(p>=1){dot.v0=dot.v1;dot.v1=Math.random();dot.s=ts;p=0}
       const e=p*p*(3-2*p),rnd=dot.v0+(dot.v1-dot.v0)*e;
@@ -1452,20 +1459,46 @@ function fxStop(img){
   img.classList.remove('imgfx','imgfx-on','lazy-img');
   FX_DOTS.delete(img);
   try{FX_IO.unobserve(img)}catch(e){}
+  /* 最后一张图出图后立刻清一次画布：避免 RAF 已停止时残留点阵不消失
+     （另一台机器/浏览器出现的「波点不消失」即此路径）。 */
+  if(!document.querySelector('img.imgfx-on')&&FX_CTX)FX_CTX.clearRect(0,0,innerWidth,innerHeight);
+}
+/* 图片真正可用 = 已有真实 src 且解码/加载完成。
+   注意 el.complete 对「透明占位图」也为 true，必须排除 data-src 尚未写入的情况。 */
+function imgHasRealImage(el){
+  if(!el||el.dataset.src)return false;
+  const s=el.currentSrc||el.src||'';
+  if(!s||s===FX_TRANSPARENT)return false;
+  return el.complete&&el.naturalWidth>0;
+}
+function revealImg(el){
+  fxStop(el);
+  el.classList.add('imgfx-in');
+  el.classList.remove('imgfx-on');
 }
 function imgReady(el){
   if(el.dataset.fxDone)return;
   if(el.dataset.src)return; /* 透明占位图自身的 load，等真实 src 写入 */
+  /* 缓存命中的图片可能在 onload 绑定前就已加载完，此处必须主动检查，
+     否则 decode() 在某些浏览器会一直 pending，导致点阵永久不消失。 */
+  if(imgHasRealImage(el)){el.dataset.fxDone='1';revealImg(el);return}
   el.dataset.fxDone='1';
-  /* 按 Skill：图片解码完成后才开始出图，不只看网络响应 */
-  const reveal=()=>{fxStop(el);el.classList.add('imgfx-in')};
-  if(el.decode){try{el.decode().then(reveal).catch(reveal)}catch(e){reveal()}}else reveal();
+  let done=false;
+  const reveal=()=>{if(done)return;done=true;revealImg(el)};
+  /* 超时兜底：无论 decode 是否 resolve，最多 2.5s 后强制出图，
+     宁可少一点 Denoise 动画，也不能让访客一直看点阵。 */
+  setTimeout(reveal,2500);
+  if(el.decode){try{el.decode().then(reveal).catch(reveal)}catch(e){reveal()}}
+  else if(el.complete&&el.naturalWidth>0)reveal();
+  /* 若既没 decode 也没完成，等待 load（onload 已绑定）；超时兜底兜底 */
 }
 function observeImages(){
   const list=document.querySelectorAll('img[data-fx]');
   if(!list.length)return;
   list.forEach(img=>{
     if(img.dataset.fxWatched||img.dataset.fxDone||img.classList.contains('imgfx-in'))return;
+    /* 已缓存且加载完成的图片直接出图，不进入点阵动画 */
+    if(imgHasRealImage(img)){img.dataset.fxDone='1';revealImg(img);return}
     img.dataset.fxWatched='1';
     if(!FX_IO){
       img.classList.add('imgfx-on');fxStart();
@@ -2035,7 +2068,6 @@ function themeToggleHTML(){
 
 function renderNav(){
   const r=route(),p=r.p,pf=p.get('platform');
-  const onUpd=updatesNavActive(r.path,p.get('sort'));
   $('#nav').innerHTML=`<header class="nav"><div class="nav-inner">
     <div class="nav-left">
       <span class="brand" aria-label="网站 Logo"><img class="brand-logo" src="${esc(brandLogo())}" alt=""></span>
@@ -2044,7 +2076,6 @@ function renderNav(){
       <div class="nav-primary">
         <a class="nav-link ${appNavActive(pf,r.path,p.get('sort'))?'active':''}" href="#${platformURL('app')}">APP</a>
         <a class="nav-link ${pf==='web'?'active':''}" href="#${platformURL('web')}">Web</a>
-        ${updateBadgeHTML(onUpd)}
       </div>
       <div class="nav-search">
         <button class="nav-search-btn" data-act="appsearch" aria-label="搜索 APP 名称">${searchIconSVG()}<span>搜索 APP 名称…</span></button>
@@ -2054,7 +2085,7 @@ function renderNav(){
         <div class="more-wrap">
           <button class="nav-link more-btn" data-act="moretoggle" aria-haspopup="menu" aria-expanded="false">${esc(t('more'))}</button>
           <div class="more-menu" id="more-menu" role="menu" hidden>
-            <a class="more-item" href="#/app/updated">${esc(t('updates'))}</a>
+            <a class="more-item" href="#/app/updated">${esc(t('updates'))}${(()=>{const n=todayUpdateCount();return typeof n==='number'&&n>0?` <span class="more-badge">+${n}</span>`:''})()}</a>
             <a class="more-item" href="#/about">${esc(t('about'))}</a>
             <a class="more-item" href="/tools/icon-palette-extractor">${esc(t('paletteTool'))}</a>
             <a class="more-item" href="/best/productivity-app-icons">${esc(t('iconGallery'))}</a>
