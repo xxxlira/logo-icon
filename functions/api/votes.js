@@ -26,6 +26,9 @@ const CORS = {
 const BINDING = 'LOGOICON_VOTES';
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,80}$/;
 const UID_RE = /^[a-zA-Z0-9_-]{8,64}$/;
+/* 榜单是全量单页（/best），图标数可达 800+。上限必须覆盖全部图标，
+   否则排序靠后的图标拿不到票数、点赞红心也会丢失（历史 bug：上限 200）。 */
+const MAX_SLUGS = 1000;
 
 function json(obj, status = 200, cache) {
   const h = { 'Content-Type': 'application/json; charset=utf-8', ...SECURITY_HEADERS, ...CORS };
@@ -52,15 +55,18 @@ export async function onRequest(ctx) {
   const url = new URL(request.url);
 
   if (request.method === 'GET') {
-    const slugs = String(url.searchParams.get('slugs') || '').split(',').map(s => s.trim()).filter(s => SLUG_RE.test(s)).slice(0, 200);
+    const allSlugs = String(url.searchParams.get('slugs') || '').split(',').map(s => s.trim()).filter(s => SLUG_RE.test(s));
     const uid = String(url.searchParams.get('uid') || '');
     const validUid = UID_RE.test(uid) ? uid : '';
     if (!kv) {
       return json({ votes: {}, liked: [], configured: false }, 200, 'public, max-age=30');
     }
+    /* liked 用全量 slugs 过滤，不受票数查询上限影响：用户点过赞的图标即使
+       排在 200 名之后，红心也必须保留。票数只统计前 MAX_SLUGS 个，防 URL 过长滥用。 */
+    const liked = validUid ? (await getUserLikes(kv, validUid)).filter(s => allSlugs.includes(s)) : [];
+    const slugs = allSlugs.slice(0, MAX_SLUGS);
     const counts = {};
     await Promise.all(slugs.map(async s => { counts[s] = await getCount(kv, s); }));
-    const liked = validUid ? (await getUserLikes(kv, validUid)).filter(s => slugs.includes(s)) : [];
     return json({ votes: counts, liked, configured: true }, 200, 'public, max-age=30');
   }
 

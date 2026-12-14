@@ -71,6 +71,20 @@ test('一个用户可喜欢多个图标（不限制数量）', async () => {
   assert.deepEqual(new Set(body.liked), new Set(['a-app', 'b-app', 'c-app']));
 });
 
+test('点赞的图标排在 200 名之后仍能显示红心（不被截断）', async () => {
+  const kv = makeKV();
+  await post(kv, { slug: 'late-app-250', uid, op: 'like' });
+  await post(kv, { slug: 'late-app-700', uid, op: 'like' });
+  // 构造 799 个图标，被点赞的两个排在第 250 / 700 位
+  const slugs = Array.from({ length: 799 }, (_, i) => 'icon-' + i);
+  slugs[249] = 'late-app-250';
+  slugs[699] = 'late-app-700';
+  const body = await (await get(kv, 'slugs=' + slugs.join(',') + '&uid=' + uid)).json();
+  assert.ok(body.liked.includes('late-app-250'), '第 250 位的点赞应保留');
+  assert.ok(body.liked.includes('late-app-700'), '第 700 位的点赞应保留');
+  assert.equal(body.liked.length, 2);
+});
+
 test('非法 slug / uid 被拒绝', async () => {
   const kv = makeKV();
   assert.equal((await post(kv, { slug: 'Bad Slug!', uid, op: 'like' })).status, 400);
