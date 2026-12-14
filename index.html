@@ -2367,6 +2367,7 @@ function viewApp(slug){
       <div class="meta-item"><div class="k">${esc(t('category'))}</div><div class="v">${esc(cats)}</div></div>
       <div class="meta-item"><div class="k">风格</div><div class="v">${esc(iconStyles(ic).length?iconStyles(ic).map(styleName).filter(Boolean).join('、')||'—':'—')}</div></div>
       <div class="meta-item"><div class="k">${esc(t('platform'))}</div><div class="v">${esc(typeName(ic?.platform))}</div></div>
+      ${a.globalReleaseDate?`<div class="meta-item"><div class="k">全球上线</div><div class="v">${esc(a.globalReleaseDate)}</div></div>`:''}
       <div class="meta-item"><div class="k">${esc(t('type'))}</div><div class="v">${esc(ic?.variantName||'默认')}${ic?.isHistorical?' · 历史版本':''}</div></div>
       <!-- 日期与更新时间仅保留在数据层，详情页不再展示 -->
     </div>

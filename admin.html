@@ -2203,6 +2203,39 @@ function adminDateText(v){
 function adminHead(title, lead, actions){
   return `<header class="admin-head"><div class="admin-head-text"><h1>${title}</h1>${lead?`<p class="lead">${lead}</p>`:''}</div>${actions?`<div class="admin-head-actions">${actions}</div>`:''}</header>`;
 }
+/* App 版本更新核查提醒。
+   规则：iTunes 回填的 lastVersionReleaseDate 晚于当前图标 date，且未标记「已核查」，
+   说明 App 发了新版本而馆藏图标可能是旧的——列出供人工确认，绝不自动替换图标。
+   用户点「已核查」写入 updateCheckedAt，之后同版本不再提醒。 */
+function pendingUpdateReviews(){
+  const out=[];
+  for(const a of (DB.apps||[])){
+    const app=a.app||{};
+    const vd=a.lastVersionReleaseDate||'';
+    if(!vd)continue;
+    const checked=a.updateCheckedAt||'';
+    if(checked&&vd<=checked)continue;              // 已核查过该版本
+    const ic=(a.icons||[])[0]||{};
+    const iconDate=ic.date||'';
+    if(iconDate&&vd<=iconDate)continue;            // 图标不早于版本，无需提醒
+    out.push({slug:app.slug,name:app.name,vd,iconDate,version:a.latestVersion||''});
+  }
+  out.sort((x,y)=>y.vd.localeCompare(x.vd));
+  return out;
+}
+function updateReviewHTML(){
+  const list=pendingUpdateReviews();
+  if(!list.length)return '';
+  const rows=list.slice(0,12).map(x=>`<li><a href="#/admin/apps/${esc(x.slug)}">${esc(x.name)}</a>
+    <span class="tiny">v${esc(x.version)} · ${esc(x.vd)}${x.iconDate?` · 现图标 ${esc(x.iconDate)}`:''}</span>
+    <button class="btn sm" data-act="appchecked" data-slug="${esc(x.slug)}" title="已确认此版本无需换图">已核查</button></li>`).join('');
+  return `<div class="panel update-review" style="margin-bottom:16px">
+    <div class="row" style="gap:8px;align-items:center"><b>${admIcon('upload')} ${list.length} 个应用可能更新了图标</b></div>
+    <p class="tiny muted" style="margin:4px 0 8px">检测到这些 App 发布了新版本，而馆藏图标可能仍是旧版。点进去核对，确认无需换图后点「已核查」。</p>
+    <ul style="margin:0;padding-left:18px">${rows}</ul>
+    ${list.length>12?`<p class="tiny muted">另有 ${list.length-12} 个，见下方列表。</p>`:''}
+  </div>`;
+}
 function adminShell(active,body){
   document.querySelectorAll('#view .dropzone').forEach(z=>{
     (z._urls||[]).forEach(u=>{try{if(u!==ADMIN.iconPreviewURL)URL.revokeObjectURL(u)}catch(e){}});
@@ -2810,6 +2843,7 @@ function viewAdminApps(){
       ?`<div class="panel admin-empty"><b>没有符合条件的应用</b><p>换一个关键词，或取消「仅看独立开发者」。</p><button class="btn" data-act="appclear">清除筛选</button></div>`
       :`<div class="panel admin-empty"><b>还没有应用</b><p>新建一个应用，或从下方的 App Store 导入。</p><button class="btn primary" data-act="newapp">新建应用</button></div>`);
   adminShell('/admin/apps',`${adminHead('应用管理',`共 ${DB.apps.length} 个应用 · ${DB.apps.reduce((n,a)=>n+a.icons.filter(i=>!i.archivedAt).length,0)} 个图标 · ${indieCount} 个独立开发者产品${filtered?` · 筛选出 ${apps.length} 个`:''}。导入和快速上传在列表下方。`,`<button class="btn primary" data-act="newapp">${admIcon('plus')} 新建应用</button>`)}
+    ${updateReviewHTML()}
     <div class="row spread app-toolbar" style="margin-bottom:14px;gap:10px;flex-wrap:wrap">
       <div class="row" style="gap:10px;flex-wrap:wrap;align-items:center">
         <input class="input" style="max-width:320px" id="app-q" placeholder="搜索应用名称或路径…" value="${esc(ADMIN.appQuery)}">
@@ -3721,6 +3755,12 @@ document.addEventListener('click',e=>{
     case 'newapp':newAppModal();break;
     case 'savenewapp':saveNewApp();break;
     case 'saveapp':saveAppDetails(el.dataset.slug);break;
+    case 'appchecked':{
+      /* 标记该 App 的当前版本已核查：只写 updateCheckedAt，不碰图标与人工标注。
+         之后同版本不再提醒，直到 iTunes 出现更新的 lastVersionReleaseDate。 */
+      const a=(DB.apps||[]).find(x=>x&&x.app&&x.app.slug===el.dataset.slug);
+      if(a){a.updateCheckedAt=a.lastVersionReleaseDate||new Date().toISOString().slice(0,10);save();toast('已标记为核查完成');render()}
+      break}
     case 'riadd':addRelatedImages(el.dataset.slug);break;
     case 'riremove':removeRelatedImage(el.dataset.slug,el.dataset.id);break;
     case 'ridelselected':deleteRelatedImages(el.dataset.slug,$$('#ri-list .ri-check input:checked').map(x=>x.value));break;
