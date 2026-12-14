@@ -53,47 +53,62 @@ test('工具页包含可工作的交互元素', () => {
   assert.ok(p.html.includes('navigator.clipboard'), '缺少复制功能');
 });
 
-test('榜单页：有效分类生成独立页面', () => {
-  const cat = db.categories.find(c => c && c.slug === 'productivity');
-  assert.ok(cat);
-  const p = resolveGeneratedPage('/best/productivity-app-icons', db);
+test('榜单页：/best 生成全量单一榜单', () => {
+  const p = resolveGeneratedPage('/best', db);
   assert.ok(p);
   assert.equal(p.kind, 'best');
-  assert.ok(p.html.includes(cat.name + ' 图标人气榜'));
   assert.ok(p.html.includes('CollectionPage'));
   assert.ok(p.html.includes('ItemList'));
   assert.ok(p.html.includes('BreadcrumbList'));
+  assert.ok(p.html.includes('App Icon Ranking'));
 });
 
-test('榜单页内嵌真实图标数据并含爱心投票逻辑', () => {
-  const expected = db.apps.filter(a => a && a.app && (a.app.categories || []).some(c => String(c.slug).toLowerCase() === 'productivity')).length;
-  const p = resolveGeneratedPage('/best/productivity-app-icons', db);
-  assert.ok(p.html.includes('>' + expected + ' 枚') || p.html.includes(expected + ' 枚'));
+test('榜单页内嵌全部图标数据并含爱心投票逻辑', () => {
+  const p = resolveGeneratedPage('/best', db);
   assert.ok(p.html.includes('id="votewall"'), '缺少榜单容器');
   assert.ok(p.html.includes('/api/votes'), '缺少投票接口调用');
   assert.ok(p.html.includes('heartbtn'), '缺少爱心按钮');
   assert.ok(p.html.includes('logoicon_uid'), '缺少匿名 ID');
   assert.ok(p.html.includes('.sort('), '缺少按票数排序');
-  assert.ok(p.html.includes('/apps/'));
+  // 内嵌数据条数 = 全部 App（无分类筛选）
+  const m = /var ITEMS=(\[[\s\S]*?\]);/.exec(p.html);
+  assert.ok(m, '应内嵌 ITEMS 数据');
+  const data = JSON.parse(m[1]);
+  assert.equal(data.length, db.apps.filter(a => a && a.app && a.app.slug).length);
+});
+
+test('榜单页无筛选、无说明文字、无配色色块', () => {
+  const p = resolveGeneratedPage('/best', db);
+  // 只检查榜单数据项里没有色板字段（导航里的「配色工具」文字不算）
+  const i = p.html.indexOf('var ITEMS=');
+  assert.ok(i >= 0, '应内嵌 ITEMS');
+  const dataText = p.html.slice(i, p.html.indexOf('var uidKey', i));
+  assert.ok(!dataText.includes('"p":') && !dataText.includes('"palette"'), '图标数据项不应含色板字段');
+  assert.ok(!p.html.includes('class="dots"'), '不应有色板色块');
+  assert.ok(!p.html.includes('About this collection'), '不应有说明文字');
+  assert.ok(!p.html.includes('Common styles'), '不应有筛选/风格文字');
+  assert.ok(!p.html.includes('class="stat"'), '不应有统计筛选块');
+  assert.ok(!p.html.includes('id="votehint"'), '不应有说明提示文字');
+  // 保留图标名与爱心
+  assert.ok(p.html.includes('class="appname"'));
+  assert.ok(p.html.includes('class="heartbtn'));
 });
 
 test('榜单页匿名ID去重：一个用户可对多图标点赞但同一图标只一次', () => {
-  const p = resolveGeneratedPage('/best/productivity-app-icons', db);
-  // 前端用 liked 数组 includes 判重，op 区分 like/unlike
+  const p = resolveGeneratedPage('/best', db);
   assert.ok(p.html.includes('liked.indexOf(x.s)>=0'));
   assert.ok(p.html.includes("op=on?'unlike':'like'"));
 });
 
-test('榜单页：未知分类与错误路径不命中', () => {
+test('旧分类榜单路径不再命中', () => {
+  assert.equal(resolveGeneratedPage('/best/productivity-app-icons', db), null);
   assert.equal(resolveGeneratedPage('/best/nonexistent-category-app-icons', db), null);
-  assert.equal(resolveGeneratedPage('/best/productivity', db), null);
   assert.equal(resolveGeneratedPage('/tools/unknown', db), null);
   assert.equal(resolveGeneratedPage('/apps/slug', db), null);
 });
 
-test('尾斜杠归一化命中', () => {
-  assert.ok(resolveGeneratedPage('/tools/icon-palette-extractor/', db));
-  assert.ok(resolveGeneratedPage('/best/productivity-app-icons/', db));
+test('/best 尾斜杠归一化命中', () => {
+  assert.ok(resolveGeneratedPage('/best/', db));
 });
 
 test('HTML 转义正确', () => {

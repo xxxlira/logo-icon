@@ -2088,7 +2088,7 @@ function renderNav(){
             <a class="more-item" href="#/app/updated">${esc(t('updates'))}${(()=>{const n=todayUpdateCount();return typeof n==='number'&&n>0?` <span class="more-badge">+${n}</span>`:''})()}</a>
             <a class="more-item" href="#/about">${esc(t('about'))}</a>
             <a class="more-item" href="/tools/icon-palette-extractor">${esc(t('paletteTool'))}</a>
-            <a class="more-item" href="/best/productivity-app-icons">${esc(t('iconGallery'))}</a>
+            <a class="more-item" href="/best">${esc(t('iconGallery'))}</a>
           </div>
         </div>
         <a class="nav-link ${route().path.startsWith('/wall')?'active':''}" href="#/wall">${esc(t('wall'))}</a>

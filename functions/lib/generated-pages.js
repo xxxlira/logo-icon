@@ -78,7 +78,7 @@ function siteHeader(db, active) {
           '<a class="more-item" href="/#/app/updated">更新记录</a>' +
           '<a class="more-item" href="/#/about">关于</a>' +
           '<a class="more-item' + (active === 'tool' ? ' on' : '') + '" href="/tools/icon-palette-extractor">配色工具</a>' +
-          '<a class="more-item' + (active === 'best' ? ' on' : '') + '" href="/best/productivity-app-icons">图标榜单</a>' +
+          '<a class="more-item' + (active === 'best' ? ' on' : '') + '" href="/best">图标榜单</a>' +
         '</div>' +
       '</div>' +
       link('/#/wall', '图标墙', 'wall') +
@@ -308,42 +308,23 @@ export function toolPage(db) {
 }
 
 /* ------------------------------------------------------------------ *
- * 内容榜单页：/best/{category}-app-icons
- * 用真实馆藏数据生成，含可见正文与 ItemList 结构化数据。
+ * 图标人气榜：单一页面 /best
+ * 全部图标在一个榜单，按爱心数排名；无筛选、无说明文字、无配色色块。
  * ------------------------------------------------------------------ */
-function categoryFromPath(pathname) {
-  const m = /^\/best\/([a-z0-9-]+)-app-icons\/?$/i.exec(pathname || '');
-  return m ? m[1].toLowerCase() : null;
-}
-
-export function bestPage(db, pathname) {
-  const slug = categoryFromPath(pathname);
-  if (!slug) return null;
-  const cat = (db && db.categories || []).find(c => c && String(c.slug).toLowerCase() === slug);
-  if (!cat) return null;
-  const name = cat.name || cat.zh || cat.slug;
-  const entries = (db && db.apps || []).filter(a => a && a.app && (a.app.categories || []).some(c => String(c.slug).toLowerCase() === slug));
-  if (!entries.length) return null;
-
-  // 榜单数据：每个图标的 slug / 名称 / 图片 / 色板，交给前端按票数排序渲染
-  const items = entries.map(e => {
+export function bestPage(db) {
+  const items = (db && db.apps || []).map(e => {
     const a = e.app || {}, ic = (e.icons || [])[0] || {};
     const thumb = String(ic.url || e.defaultIconUrl || '').replace(/^https?:\/\/logoicon\.cn\/?/, '');
-    return { s: a.slug, n: a.name, t: thumb, p: (ic.palette || []).slice(0, 4) };
+    return { s: a.slug, n: a.name, t: thumb };
   }).filter(x => x.s && x.t && !x.t.startsWith('data:'));
 
-  const title = 'Best ' + name + ' App Icons — Voted by Designers | ' + SITE;
-  const description = 'The most-loved ' + name + ' app icons, ranked by the community. Browse real designs, see vote counts and give your favorite icons a heart.';
-  const canonical = ORIGIN + '/best/' + slug + '-app-icons';
+  const title = 'App Icon Ranking — Most Loved Icons | ' + SITE;
+  const description = 'A community-voted ranking of all app icons. Give your favorites a heart and see which designs are most loved.';
+  const canonical = ORIGIN + '/best';
 
   const css = `
-.best-wrap{max-width:1120px;margin:0 auto;padding:32px 20px 80px}
-.best-wrap h1{font-size:29px;margin:0 0 8px;letter-spacing:-.5px}
-.best-wrap h2{font-size:18px;margin:26px 0 6px}
-.lead{color:var(--muted);margin:0 0 4px;max-width:760px}
-.note{color:var(--muted);font-size:12px;margin:0 0 20px}
-.hint{color:var(--muted);font-size:12px;margin:10px 0 18px;min-height:18px}
-.icon-row{display:grid;gap:20px 16px;margin:18px 0}
+.best-wrap{max-width:1120px;margin:0 auto;padding:28px 20px 80px}
+.icon-row{display:grid;gap:20px 16px;margin:0 0 18px}
 .vcard{min-width:0;text-align:center}
 .vlink{display:block;position:relative;aspect-ratio:1;border-radius:22.37%;overflow:hidden;background:var(--secondary);transition:transform .2s ease,box-shadow .2s ease}
 .vlink:hover{transform:translateY(-4px) scale(1.04);box-shadow:0 12px 24px rgba(0,0,0,.13)}
@@ -355,20 +336,13 @@ export function bestPage(db, pathname) {
 .heartbtn.on{border-color:#e0393e;color:#e0393e;background:rgba(224,57,62,.06)}
 .heartbtn svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2}
 .heartbtn.on svg{fill:currentColor}
-.dots{display:flex;gap:3px;justify-content:center;margin-top:7px}
-.dots i{width:12px;height:12px;border-radius:3px;border:1px solid rgba(0,0,0,.06)}
-.empty{padding:40px 0;text-align:center;color:var(--muted)}
-footer{color:var(--muted);font-size:12px;text-align:center;padding-top:22px;border-top:1px solid var(--border);margin-top:30px}
 @media(max-width:640px){.icon-row{gap:16px 12px}.appname{font-size:11px}}
 `;
 
   const js = `
 (function(){
   var ITEMS=${JSON.stringify(items).replace(/</g, '\\u003c')};
-  var CAT=${JSON.stringify(name).replace(/</g, '\\u003c')};
-  var COLS=6;
-  var uidKey='logoicon_uid';
-  var uid;
+  var uidKey='logoicon_uid',uid;
   try{uid=localStorage.getItem(uidKey)}catch(e){}
   if(!uid||!/^[a-zA-Z0-9_-]{8,64}$/.test(uid)){
     uid='u_'+(Date.now().toString(36))+'_'+(Math.random().toString(36).slice(2,12));
@@ -377,7 +351,7 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding-top:22px;bord
   var votes={},liked=[];
   function cols(){var w=window.innerWidth;if(w<480)return 3;if(w<760)return 4;if(w<1100)return 5;return 6}
   function heartSvg(){return '<svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>'}
-  function esc(s){var d=document.createElement('div');d.textContent=s==null?'':s;return d.innerHTML}
+  function escText(s){var d=document.createElement('div');d.textContent=s==null?'':s;return d.innerHTML}
   function render(){
     var list=ITEMS.slice().map(function(x){return {x:x,v:votes[x.s]||0,on:liked.indexOf(x.s)>=0}});
     list.sort(function(a,b){return b.v-a.v});
@@ -386,31 +360,23 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding-top:22px;bord
       html+='<div class="icon-row" style="grid-template-columns:repeat('+c+',minmax(0,1fr))">';
       for(var j=i;j<Math.min(i+c,list.length);j++){
         var o=list[j],x=o.x;
-        html+='<div class="vcard"><a class="vlink" href="/apps/'+encodeURIComponent(x.s)+'" title="'+esc(x.n)+'">'+
-          '<img loading="lazy" src="/'+esc(x.t)+'" alt="'+esc(x.n)+' icon">'+
+        html+='<div class="vcard"><a class="vlink" href="/apps/'+encodeURIComponent(x.s)+'" title="'+escText(x.n)+'">'+
+          '<img loading="lazy" src="/'+escText(x.t)+'" alt="'+escText(x.n)+' icon">'+
           (j<3&&o.v>0?'<span class="rank">#'+(j+1)+'</span>':'')+'</a>'+
-          '<a class="appname" href="/apps/'+encodeURIComponent(x.s)+'">'+esc(x.n)+'</a>'+
-          '<button class="heartbtn'+(o.on?' on':'')+'" data-s="'+esc(x.s)+'" aria-pressed="'+o.on+'">'+heartSvg()+'<span>'+o.v+'</span></button>'+
-          '<div class="dots">'+(x.p||[]).map(function(col){return '<i style="background:'+esc(col)+'" title="'+esc(col)+'"></i>'}).join('')+'</div>'+
+          '<a class="appname" href="/apps/'+encodeURIComponent(x.s)+'">'+escText(x.n)+'</a>'+
+          '<button class="heartbtn'+(o.on?' on':'')+'" data-s="'+escText(x.s)+'" aria-pressed="'+o.on+'">'+heartSvg()+'<span>'+o.v+'</span></button>'+
           '</div>';
       }
       html+='</div>';
     }
-    var host=document.getElementById('votewall');
-    host.innerHTML=list.length?html:'<div class="empty">暂无图标</div>';
+    document.getElementById('votewall').innerHTML=list.length?html:'<div style="text-align:center;color:var(--muted);padding:40px 0">暂无图标</div>';
   }
   function load(){
     var slugs=ITEMS.map(function(x){return x.s}).join(',');
     fetch('/api/votes?slugs='+encodeURIComponent(slugs)+'&uid='+encodeURIComponent(uid))
-      .then(function(r){return r.json()})
-      .then(function(d){
-        votes=d.votes||{};liked=d.liked||[];
-        var hint=document.getElementById('votehint');
-        if(d.configured===false){hint.textContent='提示：排行榜存储尚未配置，爱心暂不累计。';}
-        else{hint.textContent='共 '+ITEMS.length+' 枚图标 · 按爱心数排名 · 每枚图标每人只能点一次';}
-        render();
-      })
-      .catch(function(){render()});
+      .then(function(r){return r.json()}).then(function(d){
+        votes=d.votes||{};liked=d.liked||[];render();
+      }).catch(function(){render()});
   }
   document.getElementById('votewall').addEventListener('click',function(e){
     var btn=e.target.closest('.heartbtn');if(!btn)return;
@@ -422,11 +388,7 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding-top:22px;bord
     fetch('/api/votes',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({slug:slug,uid:uid,op:op})})
       .then(function(r){return r.json()})
-      .then(function(d){
-        if(d&&typeof d.count==='number')votes[slug]=d.count;
-        if(d&&d.configured===false){var h=document.getElementById('votehint');h.textContent='提示：排行榜存储尚未配置，爱心暂不累计。'}
-        render();
-      })
+      .then(function(d){if(d&&typeof d.count==='number')votes[slug]=d.count;render()})
       .catch(function(){});
   });
   window.addEventListener('resize',render);
@@ -434,26 +396,16 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding-top:22px;bord
 })();
 `;
 
-  const body = `
-<style>${css}</style>
-<div class="best-wrap">
-  <h1>${esc(name)} 图标人气榜</h1>
-  <p class="lead">给喜欢的图标点一颗爱心，榜单按爱心数实时排名。同一个图标你只能点一次，但可以喜欢任意多个图标。</p>
-  <p class="hint" id="votehint">正在加载排名…</p>
-  <div id="votewall"></div>
-  <footer>数据来源：logo icon 馆藏 · ${items.length} 枚${esc(name)}图标 · © ${SITE}</footer>
-</div>
-`;
-
-  const itemList = entries.slice(0, 100).map((e, i) => ({
-    '@type': 'ListItem', position: i + 1,
-    name: (e.app && e.app.name) || '', url: ORIGIN + '/apps/' + (e.app && e.app.slug),
+  const body = '<style>' + css + '</style><div class="best-wrap"><div id="votewall"></div></div>';
+  const itemList = items.slice(0, 100).map((e, i) => ({
+    '@type': 'ListItem', position: i + 1, name: e.n, url: ORIGIN + '/apps/' + e.s,
   }));
   const ldJson = ld([
-    { '@type': 'CollectionPage', '@id': canonical + '#page', name: title, url: canonical, description, mainEntity: { '@type': 'ItemList', numberOfItems: entries.length, itemListElement: itemList } },
+    { '@type': 'CollectionPage', '@id': canonical + '#page', name: title, url: canonical, description,
+      mainEntity: { '@type': 'ItemList', numberOfItems: items.length, itemListElement: itemList } },
     { '@type': 'BreadcrumbList', itemListElement: [
       { '@type': 'ListItem', position: 1, name: SITE, item: ORIGIN + '/' },
-      { '@type': 'ListItem', position: 2, name: name + ' icon ranking', item: canonical },
+      { '@type': 'ListItem', position: 2, name: 'Icon Ranking', item: canonical },
     ] },
   ]);
   return page(title, description, canonical, body, ldJson, '<script>' + js + '</script>', db, 'best');
@@ -465,9 +417,6 @@ export function resolveGeneratedPage(pathname, db) {
   if (p === '/tools/icon-palette-extractor' || p === '/tools/icon-palette-extractor/') {
     return { html: toolPage(db), kind: 'tool', path: p };
   }
-  if (p.startsWith('/best/')) {
-    const html = bestPage(db, p);
-    if (html) return { html, kind: 'best', path: p };
-  }
+  if (p === '/best') return { html: bestPage(db), kind: 'best', path: p };
   return null;
 }

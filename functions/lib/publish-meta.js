@@ -169,18 +169,9 @@ export function buildSitemapFiles(db, opt = {}) {
     if (!slug) continue;
     urls.push({ loc: abs('/apps/' + slug), lastmod: maxDay(appTimes(a), generated) });
   }
-  /* 生成型页面：配色工具页 + 26 个分类人气榜（与 /app/category/ 的分类一致）。
-     这些页面由边缘函数即时生成，不来自 site-db 发布流程，这里显式加入 sitemap。 */
+  /* 生成型页面：配色工具页 + 单一全量人气榜（/best），由边缘函数即时生成。 */
   urls.push({ loc: abs('/tools/icon-palette-extractor'), lastmod: siteDay });
-  for (const c of (db && db.categories) || []) {
-    if (!c || !c.slug) continue;
-    const times = [];
-    for (const a of apps) {
-      const cats = (a.app && a.app.categories) || [];
-      if (cats.some(x => x && x.slug === c.slug)) times.push(...appTimes(a));
-    }
-    urls.push({ loc: abs('/best/' + c.slug + '-app-icons'), lastmod: maxDay(times, generated) });
-  }
+  urls.push({ loc: abs('/best'), lastmod: siteDay });
   if (urls.length <= limit) return { 'sitemap.xml': urlset(urls) };
   const files = {};
   const parts = [];
@@ -243,7 +234,7 @@ export function buildLlmsTxt(db, iconsIndex) {
 ## 工具与榜单页
 
 - [/tools/icon-palette-extractor](${ORIGIN}/tools/icon-palette-extractor): App 图标配色提取器，Canvas 本地取色、复制 HEX、生成 CSS 变量、按配色找相似图标
-- 分类榜单：/best/{category-slug}-app-icons，例如 [${ORIGIN}/best/productivity-app-icons](${ORIGIN}/best/productivity-app-icons)。category-slug 与 /app/category/ 下的一致，每页含该分类全部图标、配色与 ItemList 结构化数据
+- [/best](${ORIGIN}/best): 全量 App 图标人气榜，社区按爱心数投票排名，含全部图标与 ItemList 结构化数据
 
 ## 风格（slug 不变，名称按馆藏画风）
 
