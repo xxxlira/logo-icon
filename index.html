@@ -1914,9 +1914,10 @@ function updateBadgeHTML(active){
 function orderedIcons(p){
   /* 设计师筛选必须覆盖全部变体，不能只取每应用最新图标 */
   const list=applyFilters(p.get('designer')?allIconRows():browseIcons(),p);
-  if(EXPLORE.on)return seededShuffle(list,EXPLORE.seed);
   /* 默认按图标上线/收录日期倒序；updated 排序只用于独立更新页 */
   const order=p.get('order');
+  /* 用户显式选了排序时，排序优先于「自由探索」洗牌，否则点排序毫无变化。 */
+  if(EXPLORE.on&&!order)return seededShuffle(list,EXPLORE.seed);
   if(order==='updated-asc')return list.slice().sort((x,y)=>upTime(x.updatedAt)-upTime(y.updatedAt));
   if(order==='updated-desc')return list.slice().sort((x,y)=>upTime(y.updatedAt)-upTime(x.updatedAt));
   if(order==='date-asc')return list.slice().sort((x,y)=>upTime(x.uploadedAt)-upTime(y.uploadedAt));
@@ -2868,7 +2869,11 @@ document.addEventListener('click',e=>{
     /* admin */
     case 'ftab':{const p=route().p;clearHomeFilters(p);if(v!=='all')p.set('tab',v);go(homeURL(p));break}
     case 'fclear':{const p=route().p;const key=homeFilterKey(homeTab(p));if(key)p.delete(key);p.delete('more');go(homeURL(p));break}
-    case 'fpick':{const p=route().p;clearHomeFilters(p);p.set('tab',el.dataset.t);p.set(el.dataset.k,v);go(homeURL(p));break}
+    case 'fpick':{const p=route().p;clearHomeFilters(p);
+      /* 显式选择排序时关闭「自由探索」：EXPLORE.on 会让 orderedIcons 直接
+         返回洗牌结果、跳过所有排序，否则点排序看起来毫无变化。 */
+      if(el.dataset.k==='order'&&EXPLORE.on)EXPLORE.set(false);
+      p.set('tab',el.dataset.t);p.set(el.dataset.k,v);go(homeURL(p));break}
     case 'fmore':{const p=route().p;p.set('more','1');go(homeURL(p));break}
   }
 });

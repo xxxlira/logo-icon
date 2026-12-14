@@ -43,8 +43,7 @@ test('排序/类型选项的 data-k 必须是 order/type（误用 designer 会�
   const mapping = /const key=tab==='category'\?'category':tab==='color'\?'color':tab==='style'\?'style':tab==='type'\?'type':tab==='sort'\?'order':'designer';/.exec(html);
   assert.ok(mapping, 'key 映射必须包含 type→type、sort→order');
   assert.ok(html.includes("fpick")); // 确认 fpick 用 el.dataset.k 作为过滤键
-  const fpick = /case 'fpick':\{const p=route\(\)\.p;clearHomeFilters\(p\);p\.set\('tab',el\.dataset\.t\);p\.set\(el\.dataset\.k,v\);/.exec(html);
-  assert.ok(fpick, 'fpick 应以 dataset.k 为参数名');
+  assert.ok(html.includes("p.set('tab',el.dataset.t);p.set(el.dataset.k,v)"), 'fpick 应以 dataset.k 为参数名');
 });
 
 test('排序/类型 tab 在生成的 URL 中保留 tab 参数（否则排序点了没反应）', () => {
@@ -72,6 +71,14 @@ test('排序/类型 tab 在生成的 URL 中保留 tab 参数（否则排序点�
   // 传统分类 tab 仍走路径，不受影响
   const catUrl = homeURL(new URLSearchParams('tab=category&category=productivity&platform=app'));
   assert.ok(catUrl.includes('/category/productivity'), '分类仍走漂亮路径');
+});
+
+test('显式排序优先于自由探索洗牌（否则点排序毫无变化）', () => {
+  // orderedIcons 中探索判断必须带 !order 条件
+  assert.ok(html.includes('if(EXPLORE.on&&!order)return seededShuffle'), '探索不能覆盖显式排序');
+  assert.ok(!html.includes('if(EXPLORE.on)return seededShuffle(list,EXPLORE.seed);'), '不应有无条件探索洗牌');
+  // fpick 选排序时主动关闭探索
+  assert.ok(html.includes("el.dataset.k==='order'&&EXPLORE.on)EXPLORE.set(false)"), '选排序应关闭探索');
 });
 
 test('工具页采用主站设计规范', () => {
