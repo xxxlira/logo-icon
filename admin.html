@@ -2565,7 +2565,8 @@ async function doImport(i){
     const slug0=safeSlug(r.name,'app');let slug=slug0,n=2;
     while(appBySlug(slug))slug=slug0+'-'+(n++);
     /* 三个时间口径分开写：
-       - collectedAt（收录日期）/ updatedAt（编辑日期）= 导入当天，即首次收录日；
+       - collectedAt（收录日期）= 导入当天日期；updatedAt（编辑日期）= 当前精确时间 nowISO()
+         （只写日期会让新应用在按更新时间排序时落在当天最后）；
        - globalReleaseDate（全球最早上线）= iTunes releaseDate；
        - 图标 date（图标上线日，首页排序用）仍是 iTunes 当前版本发布日，保持线上排序口径不变。
        开发者网站取 iTunes sellerUrl；版本元数据一并回填，供更新提醒使用。 */
@@ -2576,7 +2577,7 @@ async function doImport(i){
       categories:[importCategory(r.genre)]},
       icons:[{id:uid(),url:enc.url,hdUrl:enc.hdUrl,platform:importPlatformSlug(r.entity),type:'default',
         variantName:null,palette:enc.palette,date,isHistorical:false,styles:[],style:null,designer:null}],
-      defaultIconUrl:enc.url,collectedAt:today,updatedAt:today,
+      defaultIconUrl:enc.url,collectedAt:today,updatedAt:nowISO(),
       globalReleaseDate:r.globalDate||'',lastVersionReleaseDate:r.versionDate||'',latestVersion:r.version||''});
     log('从 App Store 导入：'+r.name);save();r.exists=true;r.slug=slug;
     toast('已导入 '+r.name+'（含 1024px 高清图标）',3200);
@@ -2798,6 +2799,12 @@ function adminUpdateStamp(a){
   /* 最后一次编辑：应用 updatedAt 与所有图标 updatedAt 取最大值，
      变体编辑也能把整个应用排到前面。都没有时间时退回默认图标的收录日期。 */
   let best=Date.parse((a&&a.updatedAt)||'')||0;
+  /* 历史数据里 updatedAt 可能只有日期（如 2026-12-15），Date.parse 会当成当天零点，
+     导致当天新录入的应用排在最后。纯日期视为当天末尾，让它按预期排前面。 */
+  if(/^\d{4}-\d{2}-\d{2}$/.test(String(a&&a.updatedAt||'').trim())){
+    const end=Date.parse(String(a.updatedAt).trim()+'T23:59:59.999Z');
+    if(!isNaN(end))best=end;
+  }
   for(const ic of ((a&&a.icons)||[])){
     const t=Date.parse((ic&&ic.updatedAt)||'');
     if(!isNaN(t)&&t>best)best=t;
@@ -3035,9 +3042,10 @@ async function saveNewApp(){
   const app={name,slug,storeUrl:cleanUrl($('#na-store').value),website:cleanUrl($('#na-web').value),developer:dev?{id:uid(),slug:safeSlug(dev,'developer'),name:dev}:null,categories:cats,indie:!!$('#na-indie')?.checked};
   assignSummary(app,sum.value);
   /* collectedAt = 首次收录日期（新建当天），此后作为收录日期的固定口径，不随图标 date 变化；
-     updatedAt 初始也记为该时间，保存编辑时再推进为真实最后编辑时间。 */
+     updatedAt 记为当前精确时间 nowISO()——若只写日期字符串（当天零点），
+     按更新时间排序时新录入应用会排到当天最后，故必须用带时分秒的时间戳。 */
   DB.apps.unshift({app,
-    icons:[{id:uid(),url,hdUrl:hd,platform:$('#na-type')?.value||defaultTypeSlug(),type:'default',variantName:null,palette:pal,date,isHistorical:false,...styleFields(checkedValues('na-styles')),designer:null}],defaultIconUrl:url,collectedAt:date,globalReleaseDate:globalDate,updatedAt:date});
+    icons:[{id:uid(),url,hdUrl:hd,platform:$('#na-type')?.value||defaultTypeSlug(),type:'default',variantName:null,palette:pal,date,isHistorical:false,...styleFields(checkedValues('na-styles')),designer:null}],defaultIconUrl:url,collectedAt:date,globalReleaseDate:globalDate,updatedAt:nowISO()});
   log('新建应用：'+name);save(DB.apps[0].icons[0]);closeModal();toast('应用已创建');go('/admin/apps/'+slug);
 }
 

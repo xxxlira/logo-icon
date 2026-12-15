@@ -48,7 +48,7 @@ test('App Store 导入自动填充上线日/官网/更新时间', () => {
   assert.ok(admin.includes('latestVersion:r.version'), '版本号回填');
   // 写入：收录日期/编辑日期=今天，官网取自导入结果，图标上线日仍是版本发布日
   assert.ok(admin.includes('website:r.website||\'\''), '导入写入官网');
-  assert.ok(admin.includes('collectedAt:today,updatedAt:today'), '收录与更新时间为导入当天');
+  assert.ok(admin.includes('collectedAt:today,updatedAt:nowISO()'), '收录日期为当天、更新时间为精确时间');
   assert.ok(admin.includes('globalReleaseDate:r.globalDate'), '导入写入全球上线日');
 });
 
@@ -116,4 +116,21 @@ test('后台日期默认值统一用 UTC+8 的 updToday，无裸 UTC 日期', ()
   assert.ok(admin.includes('function updToday(){return new Date(Date.now()+8*3600*1000)'),
     'updToday 应为 UTC+8');
   assert.ok(admin.includes('value="${updToday()}"'), '新建/添加图标默认日期用 updToday');
+});
+
+test('最新录入应用排最前：纯日期 updatedAt 视为当天末尾，新建写入精确时间', () => {
+  // 写入端：新建/导入用 nowISO()（带时分秒），不再用纯日期
+  assert.ok(admin.includes('collectedAt:date,globalReleaseDate:globalDate,updatedAt:nowISO()'),
+    '新建应用 updatedAt 应为精确时间');
+  assert.ok(admin.includes('collectedAt:today,updatedAt:nowISO()'), '导入应用 updatedAt 应为精确时间');
+  // 读取端：历史纯日期 updatedAt 兜底为当天末尾，排当天最前
+  assert.ok(admin.includes("'T23:59:59.999Z'"), '纯日期应视为当天末尾');
+  // 真正执行 adminUpdateStamp 验证排序
+  const fnSrc = admin.match(/function adminUpdateStamp\(a\)\{[\s\S]*?\n\}/)[0];
+  const ctx = { defaultIcon: () => ({}) };
+  vm.createContext(ctx);
+  vm.runInContext(fnSrc + '\nthis.f = adminUpdateStamp;', ctx);
+  const tNewOnly = ctx.f({ updatedAt: '2026-12-15', icons: [] });
+  const tEdited = ctx.f({ updatedAt: '2026-12-15T08:30:00.000Z', icons: [] });
+  assert.ok(tNewOnly > tEdited, '纯日期(新录入)应排在当天精确时间编辑之前');
 });
