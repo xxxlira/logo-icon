@@ -1138,26 +1138,35 @@ async function alignPublishedImages(){
   if(n)try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}
 }
 async function probeCMS(){
-  /* 区分「没有后端」「网络失败」「已连接」三种结果：没部署 Functions 时
-     /api/cms 返回 404 HTML；网络失败则抛错或超时。旧版一律当成 false，
-     而启动顺序是 render() → probeCMS()，所以探测期间后台直接渲染 404，
-     跨境链路下用户会看到几秒「页面不存在」，探测失败时更是永久 404。 */
+  /* 区分「没有后端」「网络失败」「已连接」三种结果。跨境链路偶发超时（实测 3 次里
+     有 1 次 40s 无响应），单次探测会卡在「正在连接在线管理」。改为网络失败/超时
+     自动重试 2 次（共 3 次）、单次超时缩短到 12s、间隔 1-2s 退避；
+     404/无后端是确定性结果，不重试。 */
   CLOUD.probe='pending';CLOUD.probeError='';
-  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),CMS_GET_TIMEOUT);
-  try{
-    const r=await fetch(cmsURL('session'),{cache:'no-store',credentials:'same-origin',signal:ctl.signal});
-    if(r.status===404||r.status===405){CLOUD.probe='none';return false}
-    if(!r.ok||!/\bjson\b/i.test(r.headers.get('content-type')||''))
-      throw new Error('接口未返回 JSON（HTTP '+r.status+'）');
-    const s=await r.json();
-    if(!s||!s.cms||!s.configured){CLOUD.probe='none';return false}
-    CLOUD.available=true;CLOUD.authed=!!s.authed;CLOUD.probe='ok';
-    document.documentElement.dataset.onlineCms='1';
-    return true;
-  }catch(e){
-    CLOUD.probe='fail';CLOUD.probeError=readableNetError(e);
-    return false;
-  }finally{clearTimeout(timer)}
+  const PROBE_TIMEOUT=12000,PROBE_TRIES=3;
+  let lastErr=null;
+  for(let attempt=0;attempt<PROBE_TRIES;attempt++){
+    const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),PROBE_TIMEOUT);
+    try{
+      const r=await fetch(cmsURL('session')+(attempt?'&pb='+attempt:''),
+        {cache:'no-store',credentials:'same-origin',signal:ctl.signal});
+      if(r.status===404||r.status===405){CLOUD.probe='none';return false}
+      if(!r.ok||!/\bjson\b/i.test(r.headers.get('content-type')||''))
+        throw new Error('接口未返回 JSON（HTTP '+r.status+'）');
+      const s=await r.json();
+      if(!s||!s.cms||!s.configured){CLOUD.probe='none';return false}
+      CLOUD.available=true;CLOUD.authed=!!s.authed;CLOUD.probe='ok';
+      document.documentElement.dataset.onlineCms='1';
+      return true;
+    }catch(e){
+      lastErr=e;
+      /* 只有网络类错误才重试；接口明确拒绝就别浪费时间 */
+      if(/接口未返回 JSON/.test(String(e&&e.message)))break;
+      if(attempt<PROBE_TRIES-1)await new Promise(r=>setTimeout(r,1000*(attempt+1)));
+    }finally{clearTimeout(timer)}
+  }
+  CLOUD.probe='fail';CLOUD.probeError=readableNetError(lastErr||'连接超时');
+  return false;
 }
 function publicDB(){
   const p=Object.assign({},DB,{version:5,generatedAt:new Date().toISOString()});
