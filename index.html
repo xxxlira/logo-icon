@@ -1748,8 +1748,14 @@ function currentDetailIcon(){
   const raw=decodeURIComponent(path.slice(6)).replace(/\/\d+$/,'');
   const a=appBySlug(raw)||DB.apps.find(x=>urlName(x.app.name).toLowerCase()===urlName(raw).toLowerCase());if(!a)return null;
   const all=a.icons.filter(i=>!i.archivedAt);
-  const n=Number(p.get('icon'));
-  return (n>0?all[n-1]:null)||all.find(i=>i.id===p.get('icon'))||defaultIcon(a)||all[0]||null;
+  const iv=p.get('icon');
+  if(iv){
+    const byId=all.find(i=>i.id===iv);          /* ?icon=<id> 精确定位，优先 */
+    if(byId)return byId;
+    const n=Number(iv);
+    if(n>0&&all[n-1])return all[n-1];           /* 兼容旧的 /{n} 序号链接 */
+  }
+  return defaultIcon(a)||all[0]||null;
 }
 function defaultIcon(a){return a.icons.find(i=>i.type==='default'&&!i.archivedAt)||a.icons.find(i=>!i.archivedAt)||a.icons[0]}
 /* 第 65 轮：图标时间权重。updatedAt 精确到秒，date 只有日期（按当天末），
@@ -2116,18 +2122,24 @@ function urlName(name){
     .replace(/[\s|｜:：&＆,，、/／+＋()（）\[\]【】!！'’"“”•·]/g,'-')
     .replace(/-{2,}/g,'-').replace(/^-+|-+$/g,'');
 }
-/* 对外详情地址只用稳定 slug。默认图标不带序号；第 2 枚起才是 /apps/{slug}/{n}。 */
+/* 对外详情地址只用稳定 slug。默认图标不带参数；其它变体用 ?icon=<id>。
+   曾用「数组序号 /apps/{slug}/{n}」，但当默认图标不是数组第 1 枚时
+   （如 type=default 排第 2），第 1 枚变体会生成无序号地址 = 默认地址，
+   点击后 URL 不变、无法切换。改用 icon id 精确定位，与 currentDetailIcon 的
+   ?icon=<id> 分支一致；旧的 /{n} 链接在 route()/currentDetailIcon 里仍兼容。 */
 function appPath(slugOrName,icon){
   const a=appBySlug(slugOrName)
     ||DB.apps.find(x=>String(x.app.slug).toLowerCase()===String(slugOrName||'').toLowerCase())
     ||DB.apps.find(x=>x.app.name===slugOrName)
     ||DB.apps.find(x=>urlName(x.app.name).toLowerCase()===urlName(slugOrName).toLowerCase());
   const slug=a?.app?.slug||String(slugOrName||'');
-  const all=(a?.icons||[]).filter(i=>!i.archivedAt);
-  let idx=0;
-  if(icon)idx=all.findIndex(i=>i.id===icon)+1;
-  if(idx>1)return '/apps/'+encodeURIComponent(slug)+'/'+idx;
-  return '/apps/'+encodeURIComponent(slug);
+  const base='/apps/'+encodeURIComponent(slug);
+  if(!icon||!a)return base;
+  const target=(a.icons||[]).find(i=>i.id===icon&&!i.archivedAt);
+  if(!target)return base;
+  /* 默认图标走干净地址，其余用 id 精确定位 */
+  if(target.id===defaultIcon(a)?.id)return base;
+  return base+'?icon='+encodeURIComponent(icon);
 }
 function go(to){
   to=to||'/';

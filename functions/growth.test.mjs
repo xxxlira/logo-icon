@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import vm from 'node:vm';
 import { resolveSeoMeta } from './lib/seo-meta.js';
 import { buildSitemapFiles } from './lib/publish-meta.js';
 
@@ -63,4 +64,45 @@ test('按钮为 token 化拟物组件：五变体/五材质层/两尺寸', () =>
   assert.ok(index.includes('.btn:disabled{opacity:.45'), 'disabled 态');
   // 所有长度按 u 缩放（高度/圆角/内边距）
   assert.ok(index.includes('height:calc(40*var(--u))') && index.includes('border-radius:calc(10*var(--u))'), '尺寸按 u 缩放');
+});
+
+test('详情页变体可切换：默认图标非数组首枚时 URL 仍唯一', () => {
+  // 取一个「默认图标不是 icons[0]」的应用构造场景
+  const app = db.apps.find(a => {
+    const d = a.icons.find(i => i.type === 'default' && !i.archivedAt);
+    return d && a.icons[0] && a.icons[0].id !== d.id;
+  });
+  assert.ok(app, '测试库应存在默认图标非首枚的应用');
+  const def = app.icons.find(i => i.type === 'default' && !i.archivedAt);
+  const other = app.icons[0];
+
+  // 从 index.html 提取相关函数，注入 DB 与参数化 route()
+  function fn(name) {
+    const i = index.indexOf('function ' + name + '(');
+    const st = index.indexOf('{', i); let d = 0;
+    for (let j = st; j < index.length; j++) {
+      if (index[j] === '{') d++;
+      else if (index[j] === '}') { d--; if (d === 0) return index.slice(i, j + 1); }
+    }
+  }
+  const slug = app.app.slug;
+  const ctx = { URLSearchParams };
+  vm.createContext(ctx);
+  vm.runInContext(
+    'const DB=' + JSON.stringify(db) + ';\n' +
+    'let __q="";\n' +
+    'function route(){return {path:"/apps/'+slug+'",p:new URLSearchParams(__q)}}\n' +
+    'function __setQ(s){__q=s}\n' +
+    [fn('appBySlug'), fn('urlName'), fn('defaultIcon'), fn('appPath'), fn('currentDetailIcon')].join('\n') +
+    '\nthis.api={appPath,currentDetailIcon,__setQ};', ctx);
+  const { appPath, currentDetailIcon, __setQ } = ctx.api;
+  const urlDef = appPath(slug, def.id);
+  const urlOther = appPath(slug, other.id);
+  assert.notEqual(urlDef, urlOther, '默认图标与其它变体的 URL 必须不同，否则点击无反应');
+  assert.equal(urlDef, '/apps/' + encodeURIComponent(slug), '默认图标走干净地址');
+  assert.ok(urlOther.includes('icon=' + other.id), '非默认变体用 icon id 定位');
+  __setQ('icon=' + encodeURIComponent(other.id));
+  assert.equal(currentDetailIcon()?.id, other.id, '带 id 参数应解析到该变体');
+  __setQ('');
+  assert.equal(currentDetailIcon()?.id, def.id, '无参数应解析到默认图标');
 });
