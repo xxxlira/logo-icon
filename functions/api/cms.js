@@ -198,8 +198,15 @@ async function gh(path, env, opt = {}) {
 
 async function readRepoFile(path, env) {
   const d = await gh('/repos/' + REPO + '/contents/' + path + '?ref=' + BRANCH, env);
-  if (!d || !d.content) throw new Error('读取 ' + path + ' 失败');
-  return b64ToUtf8(d.content);
+  if (!d) throw new Error('读取 ' + path + ' 失败');
+  /* GitHub Contents API 对 >1MB 文件返回 content 为空字符串（如内嵌快照后的
+     index.html 约 1.25MB），此时必须用 Git Blobs API 按 sha 取完整内容。 */
+  if (d.content) return b64ToUtf8(d.content);
+  if (d.sha) {
+    const blob = await gh('/repos/' + REPO + '/git/blobs/' + d.sha, env);
+    if (blob && blob.content) return b64ToUtf8(blob.content);
+  }
+  throw new Error('读取 ' + path + ' 失败');
 }
 
 /* 边缘缓存：让公开读取不把 GitHub API 额度耗尽；保存时会主动清除 */

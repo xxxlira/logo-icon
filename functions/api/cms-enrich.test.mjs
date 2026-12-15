@@ -59,3 +59,41 @@ test('读取现有库失败时优雅降级，不阻断发布', async () => {
 test('发布流程确实调用了继承函数', () => {
   assert.ok(src.includes('norm.apps = await inheritEnrichmentMeta(norm.apps, env)'), '发布前应继承采集字段');
 });
+
+test('readRepoFile 对 >1MB 文件回退到 Git Blobs API', async () => {
+  const fn = extractFn('readRepoFile', src);
+  // mock：内容 API 返回空 content + sha，Blobs API 返回完整 base64 内容
+  const calls = [];
+  const mockGh = async (path) => {
+    calls.push(path);
+    if (path.includes('/contents/'))
+      return { sha: 'abc123', content: '', size: 1300000 };  // GitHub 大文件行为
+    if (path.includes('/git/blobs/abc123'))
+      return { content: Buffer.from('完整内容').toString('base64') };
+    throw new Error('unexpected path ' + path);
+  };
+  const f = new Function('gh', 'REPO', 'BRANCH', 'b64ToUtf8',
+    fn + '\nreturn { readRepoFile };')(
+    mockGh, 'owner/repo', 'main',
+    (s) => Buffer.from(s, 'base64').toString('utf8')
+  );
+  const out = await f.readRepoFile('index.html', {});
+  assert.equal(out, '完整内容', '应从 Blobs API 读到完整内容');
+  assert.equal(calls.length, 2, '应先试 Contents 再走 Blobs');
+  assert.ok(calls[1].includes('/git/blobs/abc123'), '第二次应使用 sha 走 blobs');
+});
+
+test('readRepoFile 普通文件直接用 Contents 的 content', async () => {
+  const fn = extractFn('readRepoFile', src);
+  const calls = [];
+  const mockGh = async (path) => {
+    calls.push(path);
+    return { content: Buffer.from('小文件').toString('base64') };
+  };
+  const f = new Function('gh', 'REPO', 'BRANCH', 'b64ToUtf8',
+    fn + '\nreturn { readRepoFile };')(
+    mockGh, 'owner/repo', 'main', (s) => Buffer.from(s, 'base64').toString('utf8')
+  );
+  assert.equal(await f.readRepoFile('manifest.json', {}), '小文件');
+  assert.equal(calls.length, 1, '普通文件不应额外调用 blobs');
+});
