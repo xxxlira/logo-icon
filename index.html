@@ -3110,15 +3110,37 @@ window.addEventListener('resize',()=>{
     }
   },180);
 });
+/* 首屏渲染失败兜底：旧版把 render() 的异常静默吞掉，导致 #view 空白=整页纯白。
+   现在失败时渲染可见的错误卡片（含重试按钮），不再白屏。 */
+function showFatalError(err){
+  try{
+    const v=document.getElementById('view');if(!v)return;
+    const msg=(err&&err.message)?String(err.message).slice(0,300):'未知错误';
+    v.innerHTML='<div class="page center" style="padding:60px 20px;max-width:640px;margin:0 auto;text-align:center">'
+      +'<div style="font-size:22px;font-weight:600;margin-bottom:14px">页面加载遇到问题</div>'
+      +'<p class="muted" style="font-size:14px;line-height:1.7;margin-bottom:8px">页面渲染时发生错误，内容暂时无法显示。请点下方按钮重试；若反复出现，请清除本站浏览器缓存后刷新。</p>'
+      +'<pre style="text-align:left;white-space:pre-wrap;word-break:break-word;background:var(--secondary);border-radius:10px;padding:12px;font-size:12px;color:var(--muted);margin:16px 0">'+esc(msg)+'</pre>'
+      +'<button class="btn primary" onclick="location.reload()">重新加载</button></div>';
+  }catch(e){}
+}
+function safeRender(){
+  try{render();return true}
+  catch(e){try{console.error('render 失败:',e)}catch(_){};showFatalError(e);return false}
+}
 (async()=>{
   applySecurity();
   SITE_DB_LOADING=true;
-  try{render()}catch(e){}
+  safeRender();
   try{
     const changed=await loadExternalSiteDB();
-    if(changed){applySecurity();try{render()}catch(e){}}
+    if(changed){applySecurity();safeRender()}
   }catch(e){}
 })();
+/* 全局错误兜底：任何未捕获的脚本错误都在页面可见，避免静默白屏 */
+window.addEventListener('error',e=>{
+  const v=document.getElementById('view');
+  if(v && !v.innerHTML.trim())showFatalError(e.error||e.message||'脚本错误');
+});
 </script>
 </body>
 </html>
