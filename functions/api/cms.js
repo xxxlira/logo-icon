@@ -782,10 +782,10 @@ function buildDBSnapshot(p) {
 }
 function patchShellHTML(html, p) {
   if (!SNAP_RE.test(html)) return null;
-  /* 首屏基线策略：#site-db 内嵌快照保持仓库里的固定一份（当前 801 应用），发布新应用时
-     不再重写它 —— 发布只更新 site-db.json + 图标，HTML 保持轻量、构建更快。
-     访客打开先看内嵌基线秒开，再由外链 site-db.json（no-store + 随机 cache-bust）
-     静默补上最新应用；已修复旧缓存卡住的问题。brand-logo / 版本号 meta 仍随发布更新。 */
+  /* 纯外链策略：#site-db 保持仓库里的 null（不内嵌数据）。曾短暂内嵌 801 应用快照，
+     使 HTML 从 340KB 涨到 1.18MB，慢网络下浏览器标签长时间转圈，已移除。
+     发布只更新 site-db.json + 图标；访客由外链 site-db.json（no-store + 随机 cache-bust）
+     拉取数据并写回 localStorage，已修复旧缓存卡住问题。brand-logo / 版本号 meta 仍随发布更新。 */
   let out = html;
   const logo = String((p.settings && p.settings.brandLogo) || '');
   if (logo && out.includes('name="brand-logo"')) {
