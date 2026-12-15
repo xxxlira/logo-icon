@@ -1,13 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import vm from 'node:vm';
 
 const index = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-const rowsBlock = index.match(/const I18N_ROWS = \[([\s\S]*?)\];\n/)[1];
+const rowsDecl = index.match(/const I18N_ROWS = \[[\s\S]*?\];/)[0];
+const rowsBlock = rowsDecl.slice(rowsDecl.indexOf('[') + 1, rowsDecl.lastIndexOf(']'));
 const rows = [...rowsBlock.matchAll(/\[((?:"(?:[^"\\]|\\.)*",){14}"(?:[^"\\]|\\.)*")\]/g)]
   .map(m => [...m[1].matchAll(/"((?:[^"\\]|\\.)*)"/g)].map(x => x[1]));
 const keys = new Set(rows.map(r => r[0]));
 const LANGS = ['zh-CN','zh-TW','en','ja','ko','es','fr','de','pt','ru','it','nl','tr','ar','hi'];
+
+/* 关键：必须真正执行数组声明。行间漏逗号会让 ["a"]["b"] 变成属性访问，
+   正则看不出问题，但浏览器运行时报 "Cannot read properties of undefined" → 白屏。 */
+test('I18N_ROWS 是可执行的合法数组（防漏逗号导致白屏）', () => {
+  const ctx = {};
+  vm.createContext(ctx);
+  assert.doesNotThrow(() => vm.runInContext(rowsDecl + '\nthis.rows = I18N_ROWS;', ctx));
+  const live = ctx.rows;
+  assert.ok(Array.isArray(live), 'I18N_ROWS 必须是数组');
+  assert.ok(live.length >= 180, `数组行数异常: ${live.length}`);
+  assert.ok(live.every(r => Array.isArray(r) && r.length === 15), '每行必须 15 列');
+  assert.equal(typeof live.find(r => r[0] === '配色工具')?.[14], 'string', '配色工具行可正常读取');
+});
 
 test('I18N_ROWS 每行 15 列且无重复 key', () => {
   assert.ok(rows.length >= 180, '映射表应覆盖足够文案');
