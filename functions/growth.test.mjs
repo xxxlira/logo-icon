@@ -39,5 +39,28 @@ test('详情页下载矩阵支持多尺寸与格式', () => {
   assert.ok(index.includes('data-size="${sz}"'), '应有尺寸按钮');
   assert.ok(index.includes('data-format="webp"') && index.includes('data-format="png"'), '应有格式按钮');
   assert.ok(index.includes('dl-panel'), '应有下载面板');
-  assert.ok(index.includes('el.dataset.size,el.dataset.format'), '点击应传递参数');
+  assert.ok(index.includes("case 'dlformat'"), '应有格式选择联动');
+  assert.ok(index.includes('panel.querySelector(\'[data-act="dlformat"].on\')?.dataset.format'), '下载时读取当前选中格式');
+  assert.ok(!index.includes('更多尺寸 / 格式'), '旧的两个按钮文案应移除');
+});
+
+test('按钮为 token 化拟物组件：五变体/五材质层/两尺寸', () => {
+  // size unit 用 --u 表达，md=1px / lg=16/14 / sm=12/14
+  assert.ok(index.includes('--u:1px; --label:14px'), 'md 基准 u=1px');
+  assert.ok(index.includes('.btn.lg{--u:1.142857143px;--label:16px}'), 'lg 尺寸存在');
+  assert.ok(index.includes('.btn.sm{--u:.857142857px;--label:12px;'), 'sm 兼容尺寸存在');
+  // 五变体
+  for (const v of ['primary','secondary','tertiary','ghost','text'])
+    assert.ok(index.includes('.btn.'+v+'{'), '应有 '+v+' 变体');
+  // 五材质层：face/edge/highlight/shade/drop 全部 token 化
+  assert.ok(index.includes('linear-gradient(180deg,var(--face-a),var(--face-b))'), 'face 渐变');
+  assert.ok(index.includes('--edge:') && index.includes('--hi:') && index.includes('--lo:'), 'edge/高光/暗部 token');
+  assert.ok(index.includes('--drop-1:') && index.includes('--drop-2:'), '双层投影 token');
+  // 状态：pressed 用等量 inset 层 + translateY，focus-visible，disabled
+  assert.ok(index.includes('.btn:active{transform:translateY(var(--u))'), 'pressed 位移');
+  assert.ok(index.includes('var(--press-hi),var(--press-line)'), 'pressed 等量 inset 层');
+  assert.ok(index.includes('.btn:focus-visible{outline:'), 'focus-visible 焦点态');
+  assert.ok(index.includes('.btn:disabled{opacity:.45'), 'disabled 态');
+  // 所有长度按 u 缩放（高度/圆角/内边距）
+  assert.ok(index.includes('height:calc(40*var(--u))') && index.includes('border-radius:calc(10*var(--u))'), '尺寸按 u 缩放');
 });
