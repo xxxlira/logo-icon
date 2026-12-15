@@ -109,3 +109,11 @@ test('编辑日期按北京时间显示（UTC+8，含跨天）', () => {
   assert.equal(ctx.f('2026-12-14T23:30:00.000Z'), '2026-12-15 07:30', '跨天正确');
   assert.equal(ctx.f('2026-12-15T16:05:00.000Z'), '2026-12-16 00:05', '跨天到次日');
 });
+
+test('后台日期默认值统一用 UTC+8 的 updToday，无裸 UTC 日期', () => {
+  assert.equal((admin.match(/new Date\(\)\.toISOString\(\)\.slice\(0,10\)/g)||[]).length, 0,
+    '不应有裸 UTC 日期（凌晨会算成昨天）');
+  assert.ok(admin.includes('function updToday(){return new Date(Date.now()+8*3600*1000)'),
+    'updToday 应为 UTC+8');
+  assert.ok(admin.includes('value="${updToday()}"'), '新建/添加图标默认日期用 updToday');
+});

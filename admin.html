@@ -2569,7 +2569,7 @@ async function doImport(i){
        - globalReleaseDate（全球最早上线）= iTunes releaseDate；
        - 图标 date（图标上线日，首页排序用）仍是 iTunes 当前版本发布日，保持线上排序口径不变。
        开发者网站取 iTunes sellerUrl；版本元数据一并回填，供更新提醒使用。 */
-    const today=new Date().toISOString().slice(0,10);
+    const today=updToday();
     const date=r.date||today;
     DB.apps.unshift({app:{name:r.name,slug,storeUrl:r.storeUrl,website:r.website||'',
       developer:{id:uid(),slug:safeSlug(r.developer,'developer'),name:r.developer},
@@ -3012,7 +3012,7 @@ function newAppModal(){
     <label class="field"><span>开发者网站</span><input class="input" id="na-web" placeholder="例如 example.com（可省略 https://）"></label>
     <label class="field"><span>产品简介</span><textarea class="input" id="na-summary" rows="3" placeholder="一两句话，留空则前台不显示"></textarea></label>
     ${dropzoneHTML({id:'na-file',label:'图标文件',hint:'可不选。选中后先预览，创建时才会压缩并提取配色'})}
-    <label class="field"><span>收录日期 <span class="hint">默认今天，即首次收录日期</span></span><input class="input" type="date" id="na-date" value="${new Date().toISOString().slice(0,10)}"></label>
+    <label class="field"><span>收录日期 <span class="hint">默认今天，即首次收录日期</span></span><input class="input" type="date" id="na-date" value="${updToday()}"></label>
     <label class="field"><span>全球最早上线日期 <span class="hint">App 首次上架日期，可留空</span></span><input class="input" type="date" id="na-global"></label>
     <label class="field"><span>图标风格 <span class="hint">可多选</span></span></label>${styleCheckboxes([],'na-styles')}
     <label class="field"><span>类型 <span class="hint">选项在「类型设置」中维护</span></span><select class="input" id="na-type">${typeOptions(defaultTypeSlug())}</select></label>
@@ -3030,7 +3030,7 @@ async function saveNewApp(){
   const sum=summaryFromInput($('#na-summary'));
   if(sum.error){toast(sum.error);return}
   const cats=$$('#na-cats input:checked').map(i=>{const c=ensureCategories().find(x=>x.slug===i.value);return c?{id:c.id,slug:c.slug,name:c.zh||catName(c),icon:c.icon}:null}).filter(Boolean);
-  const date=$('#na-date').value||new Date().toISOString().slice(0,10);
+  const date=$('#na-date').value||updToday();
   const globalDate=$('#na-global')?.value||'';
   const app={name,slug,storeUrl:cleanUrl($('#na-store').value),website:cleanUrl($('#na-web').value),developer:dev?{id:uid(),slug:safeSlug(dev,'developer'),name:dev}:null,categories:cats,indie:!!$('#na-indie')?.checked};
   assignSummary(app,sum.value);
@@ -3284,7 +3284,7 @@ function addIconModal(slug){
     <p class="small muted">上传图片后会自动提取配色。</p>
     ${dropzoneHTML({id:'ai-file',label:'图标文件',hint:'选中后先预览，添加时才会压缩并提取配色'})}
     <div class="form-row"><label class="field"><span>变体名称 <span class="hint">例如：节日限定</span></span><input class="input" id="ai-variant" placeholder="留空表示默认图标"></label>
-    <label class="field"><span>日期</span><input class="input" type="date" id="ai-date" value="${new Date().toISOString().slice(0,10)}"></label></div>
+    <label class="field"><span>日期</span><input class="input" type="date" id="ai-date" value="${updToday()}"></label></div>
     <div class="form-row"><label class="field"><span>类型</span><select class="input" id="ai-platform">${typeOptions(defaultTypeSlug())}</select></label>
     <label class="field"><span>设计师</span><select class="input" id="ai-designer"><option value="">无</option>${selectOptions(DB.designers,'','name','slug')}</select></label></div>
     <label class="field"><span>图标风格 <span class="hint">可多选</span></span></label>${styleCheckboxes([],'ai-styles')}
@@ -3832,7 +3832,7 @@ document.addEventListener('click',e=>{
       /* 标记该 App 的当前版本已核查：只写 updateCheckedAt，不碰图标与人工标注。
          之后同版本不再提醒，直到 iTunes 出现更新的 lastVersionReleaseDate。 */
       const a=(DB.apps||[]).find(x=>x&&x.app&&x.app.slug===el.dataset.slug);
-      if(a){a.updateCheckedAt=a.lastVersionReleaseDate||new Date().toISOString().slice(0,10);save();toast('已标记为核查完成');render()}
+      if(a){a.updateCheckedAt=a.lastVersionReleaseDate||updToday();save();toast('已标记为核查完成');render()}
       break}
     case 'riadd':addRelatedImages(el.dataset.slug);break;
     case 'riremove':removeRelatedImage(el.dataset.slug,el.dataset.id);break;
