@@ -793,8 +793,15 @@ function patchShellHTML(html, p) {
       (all, open, close) => open + logo.replace(/"/g, '&quot;') + close);
   }
   if (!p.publishId || !out.includes('name="site-db-version"')) return out;
-  return out.replace(/(<meta name="site-db-version" content=")[^"]*(")/,
+  out = out.replace(/(<meta name="site-db-version" content=")[^"]*(")/,
     (all, open, close) => open + p.publishId + close);
+  /* preload 的 href 必须与 version meta 同步，否则浏览器预加载一份、fetch 又请求另一份，
+     慢链路上等于下载两次。发布时把 ?v= 换成同款 publishId。 */
+  if (out.includes('data-db-preload')) {
+    out = out.replace(/(<link rel="preload" href="\/site-db\.json\?v=)[^"]*(" as="fetch")/,
+      (all, open, close) => open + p.publishId + close);
+  }
+  return out;
 }
 
 /* 前台和后台是两份入口。发布时两边的版本号和 Logo 一起改，避免后台回退读到旧目录。 */
