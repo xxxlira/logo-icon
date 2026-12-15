@@ -207,6 +207,12 @@ html.admin-mode body{background:#f6f6f5}
 .admin-shell textarea.input{min-height:88px;resize:vertical;line-height:1.65}
 .admin-shell .btn{font-size:14px;padding:9px 15px}
 .admin-shell .btn.sm{font-size:13.5px;padding:7px 12px}
+/* 二级导航胶囊：应用列表 / App Store 导入 / 更新提醒（与建议审核 tab 共用） */
+.admin-shell .seg{display:inline-flex;align-items:center;gap:3px;padding:4px;background:var(--secondary);border:1px solid var(--border);border-radius:999px;flex-wrap:wrap}
+.admin-shell .seg button{border:0;background:transparent;color:var(--adm-muted);font-size:14px;font-weight:600;line-height:1.4;padding:8px 18px;border-radius:999px;white-space:nowrap;transition:background .15s,color .15s,box-shadow .15s}
+.admin-shell .seg button:hover{color:var(--fg);background:rgba(255,255,255,.7)}
+.admin-shell .seg button.on{background:#fff;color:var(--fg);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.admin-shell .seg button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
 .admin-shell .tiny{font-size:12.5px}
 .admin-shell .small{font-size:13.5px}
 .admin-shell .divider{margin:18px 0}
@@ -218,6 +224,13 @@ html.admin-mode body{background:#f6f6f5}
 .icon-edit.archived{opacity:.55}
 .icon-edit-preview{flex:none}
 .icon-edit img,.icon-edit-preview img{width:72px;height:72px;border-radius:22.37%;object-fit:cover;background:var(--secondary)}
+.icon-view{position:relative;display:block;padding:0;border:0;background:transparent;line-height:0;cursor:zoom-in;transition:transform .15s}
+.icon-view:hover{transform:scale(1.04)}
+.icon-view:focus-visible{outline:2px solid var(--fg);outline-offset:3px;border-radius:22.37%}
+.icon-view-zoom{position:absolute;right:-4px;bottom:-4px;width:24px;height:24px;border-radius:50%;background:var(--fg);color:#fff;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .15s;line-height:1}
+.icon-view:hover .icon-view-zoom,.icon-view:focus-visible .icon-view-zoom{opacity:1}
+.icon-view-zoom .adm-ico{width:13px;height:13px}
+.icon-lightbox .ri-stage img{max-width:min(90vw,900px);max-height:82vh;width:auto;height:auto;object-fit:contain}
 .icon-edit-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
 .icon-edit-tags,.icon-edit-actions,.icon-edit-pal{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .icon-edit-meta{color:var(--adm-muted);font-size:13.5px;line-height:1.5}
@@ -2182,6 +2195,20 @@ function openRelatedLightbox(url,name){
   </div>`);
   $('#overlay').classList.add('lb-overlay');
 }
+/* 图标高清大图灯箱：优先展示 1024px 高清原图（hdUrl），没有则退回缩略图。
+   复用相关图片的灯箱样式；标注当前是高清还是缩略图，避免误导。 */
+function openIconLightbox(slug,iconId){
+  const a=appBySlug(slug),ic=a?.icons.find(x=>String(x.id)===String(iconId));
+  if(!a||!ic)return;
+  const hi=!!ic.hdUrl,full=ic.hdUrl||ic.url;
+  const variant=ic.variantName?` · ${ic.variantName}`:'';
+  openModal(`<div class="lightbox ri-lightbox icon-lightbox" role="dialog" aria-modal="true" aria-label="${esc(a.app.name)} 图标大图">
+    <button class="lb-close" data-act="closemodal" aria-label="关闭">×</button>
+    <div class="ri-stage">${imgTag(full,'',a.app.name,true)}</div>
+    <div class="lb-bar"><div class="lb-meta"><b>${esc(a.app.name)}</b><span>${hi?'高清原图 1024px':'缩略图（该图标暂无高清原图）'}${variant} · 点击空白处或按 Esc 关闭</span></div></div>
+  </div>`);
+  $('#overlay').classList.add('lb-overlay');
+}
 const ADMIN={importResults:[],importQuery:'',importCountry:'cn',importEntity:'software',importBusy:false,importError:'',iconFile:null,newAppFile:null,suggTab:'open',appQuery:'',appIndieOnly:false,appMissing:'',appSort:'desc',appPage:1,appPageSize:10,appView:'list',selectedApps:new Set(),captchaQ:null,iconPreviewURL:null};
 try{const _ps=+localStorage.getItem('iconmuseum_admin_pagesize');if([10,20,50].includes(_ps))ADMIN.appPageSize=_ps}catch(e){}
 const isAdmin=()=>sessionStorage.getItem('iconmuseum_admin')==='1';
@@ -3122,7 +3149,7 @@ function iconEditHTML(a,i){
   const dupShared=!!i.url&&a.icons.some(x=>x!==i&&String(x.url||'')===String(i.url||''));
   const kind={default:'默认',variant:'变体',historical:'历史版本'}[i.type]||i.type;
   return `<div class="icon-edit ${i.archivedAt?'archived':''}" data-icon="${esc(i.id)}">
-    <div class="icon-edit-preview">${imgTag(i.url,'',a.app.name)}</div>
+    <button type="button" class="icon-edit-preview icon-view" data-act="iconview" data-slug="${esc(a.app.slug)}" data-icon="${esc(i.id)}" title="点击查看高清大图" aria-label="查看 ${esc(a.app.name)} 高清大图">${imgTag(i.url,'',a.app.name)}<span class="icon-view-zoom">${admIcon('search','sm')}</span></button>
     <div class="icon-edit-body">
       <div class="icon-edit-tags">
         <span class="tag" title="类型">${esc(typeName(i.platform))}</span>
@@ -3798,6 +3825,7 @@ document.addEventListener('click',e=>{
     case 'updateicon':updateIconFile(el.dataset.slug,el.dataset.icon);break;
     case 'saveupdateicon':saveUpdateIcon(el.dataset.slug,el.dataset.icon);break;
     case 'iconupdate':iconUpdate(el.dataset.slug,el.dataset.icon);break;
+    case 'iconview':openIconLightbox(el.dataset.slug,el.dataset.icon);break;
     case 'saveiconupdate':saveIconUpdate(el.dataset.slug,el.dataset.icon);break;
     case 'archiveicon':archiveIcon(el.dataset.slug,el.dataset.icon);break;
     case 'suggtab':ADMIN.suggTab=v;render();break;

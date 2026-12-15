@@ -22,6 +22,23 @@ test('应用管理改为二级导航：列表/导入/更新提醒', () => {
   assert.ok(admin.includes("ADMIN.appView==='updates'"), '更新视图分支');
 });
 
+test('二级导航 seg 使用圆角胶囊与规范字号', () => {
+  assert.ok(admin.includes('.admin-shell .seg{'), '应有 seg 样式定义');
+  assert.ok(admin.includes('border-radius:999px'), '胶囊圆角');
+  assert.ok(admin.includes('.admin-shell .seg button{'), '应有 seg 按钮样式');
+  assert.ok(/\.admin-shell \.seg button\{[^}]*font-size:14px/.test(admin), '字号 14px');
+  assert.ok(/\.admin-shell \.seg button\.on\{[^}]*background:#fff/.test(admin), '选中态白底');
+});
+
+test('图标预览可点击全屏查看高清大图', () => {
+  assert.ok(admin.includes('data-act="iconview"'), '图标预览应有查看动作');
+  assert.ok(admin.includes('function openIconLightbox'), '应有图标大图灯箱函数');
+  assert.ok(admin.includes("case 'iconview':openIconLightbox"), '应绑定查看事件');
+  assert.ok(admin.includes('ic.hdUrl||ic.url'), '大图优先用高清原图');
+  assert.ok(admin.includes('高清原图 1024px'), '应标注高清来源');
+  assert.ok(admin.includes('.icon-view-zoom'), '应有可点击查看的角标提示');
+});
+
 test('更新提醒含一键前往应用市场按钮', () => {
   assert.ok(admin.includes('storeLinkLabel'), '应按域名生成市场名称');
   assert.ok(admin.includes('target="_blank" rel="noopener"'), '市场链接新窗口打开');
