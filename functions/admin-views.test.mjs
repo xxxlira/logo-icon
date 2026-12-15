@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import vm from 'node:vm';
 
 const admin = fs.readFileSync(new URL('../admin.html', import.meta.url), 'utf8');
 const index = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
@@ -96,4 +97,15 @@ test('独立开发者勾选位于基本信息栏目开发者字段下', () => {
 test('前台与后台市场链接文案一致', () => {
   assert.ok(index.includes("play\\.google\\.") && index.includes('Google Play'));
   assert.ok(admin.includes("play\\.google\\.") && admin.includes('Google Play'));
+});
+
+
+test('编辑日期按北京时间显示（UTC+8，含跨天）', () => {
+  const fnSrc = admin.match(/function adminDateTimeText\(v\)\{[\s\S]*?\n\}/)[0];
+  const ctx = { adminDateText: (s) => String(s).slice(0, 10) };
+  vm.createContext(ctx);
+  vm.runInContext(fnSrc + '\nthis.f = adminDateTimeText;', ctx);
+  assert.equal(ctx.f('2026-12-15T05:50:27.944Z'), '2026-12-15 13:50', '05:50Z 应显示 13:50');
+  assert.equal(ctx.f('2026-12-14T23:30:00.000Z'), '2026-12-15 07:30', '跨天正确');
+  assert.equal(ctx.f('2026-12-15T16:05:00.000Z'), '2026-12-16 00:05', '跨天到次日');
 });
