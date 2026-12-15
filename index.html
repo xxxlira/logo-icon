@@ -1357,7 +1357,11 @@ async function loadExternalSiteDB(){
   const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),60000);
   try{
     const v=document.querySelector('meta[name="site-db-version"]')?.content||'';
-    const r=await fetch('site-db.json'+(v?'?v='+encodeURIComponent(v):''),{cache:'force-cache',signal:ctl.signal});
+    /* 不用 force-cache：它会让浏览器永久命中旧响应（如手机长期停在 161 个应用的旧快照），
+       即使 meta 版本没变也会拿到过期数据。改走默认缓存策略，遵循 CDN 的 s-maxage=600，
+       并加 cache-bust 随机参数确保每次都回源核对版本。 */
+    const bust=(v?v+'-':'')+Date.now().toString(36);
+    const r=await fetch('site-db.json?v='+encodeURIComponent(bust),{cache:'no-store',signal:ctl.signal});
     if(!r.ok)return false;
     const m=await r.json();
     if(!m||!Array.isArray(m.apps)||!m.apps.length)return false;
@@ -1365,10 +1369,16 @@ async function loadExternalSiteDB(){
     const lt=Date.parse(DB?.generatedAt||'')||0;
     const hasLocal=!!(DB&&Array.isArray(DB.apps)&&DB.apps.length);
     if(draftInfo())return false;
-    if(hasLocal&&lt>=mt)return false;
+    /* 只要线上数据比本地新（generatedAt 更大）就覆盖；相等时也覆盖——
+       因为本地可能是被 force-cache 卡住的残缺旧快照（应用数少于线上）。 */
+    if(hasLocal&&lt>mt)return false;
+    if(hasLocal&&lt===mt&&(DB.apps||[]).length>=(m.apps||[]).length)return false;
     DB=dbFromManifest(m);
     ensureCategories();ensureStyles();ensureTypes();normalizeDBCategories();
     if(DB.settings.homeCategoryCount===undefined)DB.settings.homeCategoryCount=8;
+    /* 覆盖成功后写回 localStorage：否则访客（尤其手机）每次打开都从旧的残缺快照
+       重新起步，一旦 fetch 又被缓存卡住就永远停在旧数据量。写回后一次更新即持久生效。 */
+    try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}
     return true;
   }catch(e){return false}
   finally{clearTimeout(timer);SITE_DB_LOADING=false}
