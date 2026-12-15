@@ -775,9 +775,11 @@ function buildDBSnapshot(p) {
 }
 function patchShellHTML(html, p) {
   if (!SNAP_RE.test(html)) return null;
-  /* 内嵌最新馆藏快照：访客打开 HTML 即有完整数据，零二次请求、不受 site-db.json 缓存影响
-     （曾导致手机长期停在 161 应用的旧快照）。site-db.json 仍写，作后台静默更新兜底。 */
-  let out = html.replace(SNAP_RE, (all, open, close) => open + buildDBSnapshot(p) + close);
+  /* 首屏基线策略：#site-db 内嵌快照保持仓库里的固定一份（当前 801 应用），发布新应用时
+     不再重写它 —— 发布只更新 site-db.json + 图标，HTML 保持轻量、构建更快。
+     访客打开先看内嵌基线秒开，再由外链 site-db.json（no-store + 随机 cache-bust）
+     静默补上最新应用；已修复旧缓存卡住的问题。brand-logo / 版本号 meta 仍随发布更新。 */
+  let out = html;
   const logo = String((p.settings && p.settings.brandLogo) || '');
   if (logo && out.includes('name="brand-logo"')) {
     out = out.replace(/(<meta name="brand-logo" content=")[^"]*(")/,
