@@ -39,6 +39,18 @@ test('图标预览可点击全屏查看高清大图', () => {
   assert.ok(admin.includes('.icon-view-zoom'), '应有可点击查看的角标提示');
 });
 
+test('App Store 导入自动填充上线日/官网/更新时间', () => {
+  // 搜索结果映射：分开保留 iTunes 的三个字段
+  assert.ok(admin.includes('globalDate:String(x.releaseDate||\'\')'), '全球最早上线取 releaseDate');
+  assert.ok(admin.includes('website:cleanUrl(x.sellerUrl'), '开发者官网取 sellerUrl');
+  assert.ok(admin.includes('lastVersionReleaseDate:r.versionDate'), '版本日期回填供更新提醒');
+  assert.ok(admin.includes('latestVersion:r.version'), '版本号回填');
+  // 写入：收录日期/编辑日期=今天，官网取自导入结果，图标上线日仍是版本发布日
+  assert.ok(admin.includes('website:r.website||\'\''), '导入写入官网');
+  assert.ok(admin.includes('collectedAt:today,updatedAt:today'), '收录与更新时间为导入当天');
+  assert.ok(admin.includes('globalReleaseDate:r.globalDate'), '导入写入全球上线日');
+});
+
 test('更新提醒含一键前往应用市场按钮', () => {
   assert.ok(admin.includes('storeLinkLabel'), '应按域名生成市场名称');
   assert.ok(admin.includes('target="_blank" rel="noopener"'), '市场链接新窗口打开');

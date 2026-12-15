@@ -2467,7 +2467,14 @@ async function doImportSearch(){
         developer:String(x.sellerName||x.artistName||'—'),genre,
         genreZh:ITUNES_GENRE_ZH[genre]||genre||'未分类',
         artwork:String(x.artworkUrl512||x.artworkUrl100||''),storeUrl,
+        /* 三个日期/网站口径分开，导入时各归其位：
+           date=图标上线日（当前版本发布日）、globalDate=全球最早上线（releaseDate）、
+           versionDate=当前版本日、version=版本号、website=开发者官网（sellerUrl）。 */
         date:String(x.currentVersionReleaseDate||x.releaseDate||'').slice(0,10),
+        globalDate:String(x.releaseDate||'').slice(0,10),
+        versionDate:String(x.currentVersionReleaseDate||'').slice(0,10),
+        version:String(x.version||''),
+        website:cleanUrl(x.sellerUrl||''),
         country,entity,exists:isImported(x.trackId,x.trackName,storeUrl),busy:false};
     });
     if(!ADMIN.importResults.length){
@@ -2540,13 +2547,20 @@ async function doImport(i){
     const enc=encodeImportedIcon(await imageFromBlob(await fetchArtworkBlob(r.artwork)));
     const slug0=safeSlug(r.name,'app');let slug=slug0,n=2;
     while(appBySlug(slug))slug=slug0+'-'+(n++);
-    const date=r.date||new Date().toISOString().slice(0,10);
-    DB.apps.unshift({app:{name:r.name,slug,storeUrl:r.storeUrl,website:'',
+    /* 三个时间口径分开写：
+       - collectedAt（收录日期）/ updatedAt（编辑日期）= 导入当天，即首次收录日；
+       - globalReleaseDate（全球最早上线）= iTunes releaseDate；
+       - 图标 date（图标上线日，首页排序用）仍是 iTunes 当前版本发布日，保持线上排序口径不变。
+       开发者网站取 iTunes sellerUrl；版本元数据一并回填，供更新提醒使用。 */
+    const today=new Date().toISOString().slice(0,10);
+    const date=r.date||today;
+    DB.apps.unshift({app:{name:r.name,slug,storeUrl:r.storeUrl,website:r.website||'',
       developer:{id:uid(),slug:safeSlug(r.developer,'developer'),name:r.developer},
       categories:[importCategory(r.genre)]},
       icons:[{id:uid(),url:enc.url,hdUrl:enc.hdUrl,platform:importPlatformSlug(r.entity),type:'default',
         variantName:null,palette:enc.palette,date,isHistorical:false,styles:[],style:null,designer:null}],
-      defaultIconUrl:enc.url,updatedAt:date});
+      defaultIconUrl:enc.url,collectedAt:today,updatedAt:today,
+      globalReleaseDate:r.globalDate||'',lastVersionReleaseDate:r.versionDate||'',latestVersion:r.version||''});
     log('从 App Store 导入：'+r.name);save();r.exists=true;r.slug=slug;
     toast('已导入 '+r.name+'（含 1024px 高清图标）',3200);
     viewAdminApps();
@@ -3023,12 +3037,12 @@ function viewAdminAppEdit(slug){
           <label class="field"><span>应用名称</span><input class="input" id="ed-name" value="${esc(a.app.name)}"></label>
           <label class="field"><span>路径标识</span><input class="input" id="ed-slug" value="${esc(a.app.slug)}" disabled></label>
           <label class="field"><span>开发者</span><input class="input" id="ed-dev" value="${esc(a.app.developer?.name||'')}" placeholder="添加图标前必须先填写开发者"></label>
-          <label class="sec-toggle" style="margin-top:2px;margin-bottom:16px"><input type="checkbox" id="ed-indie" ${a.app.indie?'checked':''}><span><b>独立开发者产品</b><div class="d">勾选后，该应用会出现在首页「独立开发者」分区；取消则移出。</div></span></label>
+          <label class="sec-toggle" style="margin-top:2px;margin-bottom:16px"><input type="checkbox" id="ed-indie" ${a.app.indie?'checked':''}><span><b>独立开发者产品</b></span></label>
           <div class="form-row">
-            <label class="field"><span>收录日期 <span class="hint">首次收录本应用的日期，可修改</span></span><input class="input" type="date" id="ed-date" value="${esc(collectedDateOf(a))}"></label>
-            <label class="field"><span>全球最早上线日期 <span class="hint">App 首次上架日期，可修改</span></span><input class="input" type="date" id="ed-global" value="${esc(a.globalReleaseDate||'')}"></label>
+            <label class="field"><span>收录日期</span><input class="input" type="date" id="ed-date" value="${esc(collectedDateOf(a))}"></label>
+            <label class="field"><span>全球最早上线日期</span><input class="input" type="date" id="ed-global" value="${esc(a.globalReleaseDate||'')}"></label>
           </div>
-          <label class="field"><span>编辑日期 <span class="hint">自动记录最近一次保存的时间，不可手动修改</span></span><input class="input" id="ed-updated" value="${esc(adminDateTimeText(a.updatedAt))}" readonly></label>
+          <label class="field"><span>编辑日期</span><input class="input" id="ed-updated" value="${esc(adminDateTimeText(a.updatedAt))}" readonly></label>
         </div>
         <div class="panel"><h2>链接与产品简介</h2>
           <label class="field"><span>App Store 链接</span><input class="input" id="ed-store" value="${esc(a.app.storeUrl||'')}"></label>
