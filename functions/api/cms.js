@@ -756,19 +756,28 @@ function buildManifest(p) {
   return m;
 }
 
+/* script#site-db 内的 JSON 必须转义这些字符，否则 </script>、控制字符会截断节点 */
+function safeInlineJSON(obj) {
+  return JSON.stringify(obj)
+    .replace(/&/g, '\\u0026').replace(/</g, '\\u003c').replace(/>/g, '\\u003e')
+    .replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')
+    .replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t');
+}
+
 function buildDBSnapshot(p) {
   p = normalizePayload(p);
-  return JSON.stringify({
+  return safeInlineJSON({
     generatedAt: p.generatedAt, apps: p.apps, designers: p.designers,
     categories: p.categories, styles: p.styles, types: p.types, about: p.about,
     settings: p.settings, security: p.security, version: 5,
     ...(p.publishId ? { publishId: p.publishId } : {}),
-  }).replace(/</g, '\\u003c');
+  });
 }
 function patchShellHTML(html, p) {
   if (!SNAP_RE.test(html)) return null;
-  /* 数据库在 site-db.json。版本号让访客请求带新 query，绕开边缘上的旧目录。 */
-  let out = html.replace(SNAP_RE, (all, open, close) => open + 'null' + close);
+  /* 内嵌最新馆藏快照：访客打开 HTML 即有完整数据，零二次请求、不受 site-db.json 缓存影响
+     （曾导致手机长期停在 161 应用的旧快照）。site-db.json 仍写，作后台静默更新兜底。 */
+  let out = html.replace(SNAP_RE, (all, open, close) => open + buildDBSnapshot(p) + close);
   const logo = String((p.settings && p.settings.brandLogo) || '');
   if (logo && out.includes('name="brand-logo"')) {
     out = out.replace(/(<meta name="brand-logo" content=")[^"]*(")/,
