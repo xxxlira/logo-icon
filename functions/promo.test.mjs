@@ -46,7 +46,10 @@ test('发布链路：promoImages 拆成 promo/ 静态文件', () => {
 test('后端：App Store 宣传图抓取 API 需鉴权', () => {
   assert.ok(cms.includes("action === 'promofetch'"), 'action 存在');
   assert.ok(cms.includes('async function fetchAppPromoUrls'), '抓取函数');
-  assert.ok(cms.includes('/1290x0bb.'), '请求高清版');
+  assert.ok(cms.includes('/1290x2796bb.webp'), '请求高清版(宽x高都得给)');
+  assert.ok(!cms.includes('/1290x0bb.'), '不能用 1290x0（Apple CDN 返回400）');
+  assert.ok(cms.includes('PurpleSource'), '只取真实宣传图');
+  assert.ok(cms.includes("src.replace(/\\/\\d+x\\d+[^/]*$/, '')"), '按base去重');
   const seg = cms.slice(cms.indexOf("action === 'promofetch'"), cms.indexOf("action === 'promofetch'") + 500);
   assert.ok(seg.includes('authed(request, env)'), '需登录');
 });

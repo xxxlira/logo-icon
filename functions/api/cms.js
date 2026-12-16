@@ -917,17 +917,17 @@ async function fetchAppPromoUrls(storeUrl) {
   if (!res.ok) return null;
   const html = await res.text();
   const raw = html.match(/https:\/\/is\d+-ssl\.mzstatic\.com\/image\/thumb\/[^"' )\\]+\.(?:png|jpg|jpeg|webp)/g) || [];
+  /* 关键：只取 PurpleSource 真实截图（排除 Placeholder / AppIcon / 广告素材），
+     同一张图在页面里有十几个尺寸变体，必须按 base 路径去重，否则会拿到小图或重复图。
+     Apple CDN 的尺寸后缀必须「宽x高」都给（如 1290x2796bb.webp），写 1290x0 会返回 400。 */
   const seen = new Set(); const out = [];
   for (const src of raw) {
+    if (!/PurpleSource/i.test(src)) continue;
     if (/AppIcon|Placeholder|pr_source|profile/i.test(src)) continue;
-    const dm = src.match(/\/(\d+)x(\d+)bb\./);
-    let w = 0, h = 0;
-    if (dm) { w = +dm[1]; h = +dm[2]; }
-    /* 统一请求 1290 宽的高清版（CDN 不会上采样，超过原生分辨率会回退） */
-    const hi = src.replace(/\/\d+x\d+bb\./, '/1290x0bb.');
-    const key = hi.split('/image/thumb/')[1] || hi;
-    if (seen.has(key)) continue; seen.add(key);
-    out.push({ url: hi, w, h });
+    const base = src.replace(/\/\d+x\d+[^/]*$/, '');
+    if (seen.has(base)) continue; seen.add(base);
+    /* 请求 iPhone 竖屏高清版；CDN 不会上采样，超过原生分辨率自动回退 */
+    out.push({ url: base + '/1290x2796bb.webp', w: 1290, h: 2796 });
     if (out.length >= 12) break;
   }
   return out;
