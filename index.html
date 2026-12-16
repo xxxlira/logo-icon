@@ -324,8 +324,8 @@ header.nav{position:relative;background:#fff;border-bottom:1px solid #e6e6e6}
 .pcard img{display:block;width:100%;height:294px;object-fit:cover;object-position:top;pointer-events:none;border-radius:14px}
 .pnum{position:absolute;top:9px;right:9px;background:rgba(0,0,0,.42);color:#fff;font-size:11px;line-height:1;padding:4px 8px;border-radius:99px}
 .promo-sbar{height:24px;display:flex;align-items:center;margin-top:10px;cursor:pointer}
-.promo-thumb{height:8px;background:var(--border);border-radius:99px;position:relative;flex-shrink:0;transition:background .15s}
-.promo-sbar:hover .promo-thumb{background:var(--muted-foreground)}
+.promo-thumb{height:8px;background:var(--border);border-radius:99px;position:relative;flex-shrink:0}
+.promo-lb-img{max-width:100%;max-height:78vh;width:auto;height:auto;object-fit:contain;display:block;margin:0 auto;border-radius:var(--radius);opacity:1;transition:opacity .22s ease}
 .promo-lb-prev,.promo-lb-next{position:absolute;top:50%;transform:translateY(-50%);width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff;font-size:24px;cursor:pointer;line-height:1;z-index:2}
 .promo-lb-prev{left:24px}.promo-lb-next{right:24px}
 .promo-lb-prev:disabled,.promo-lb-next:disabled{opacity:.3;cursor:default}
@@ -2543,23 +2543,47 @@ function openRelatedLightbox(url,name){
   </div>`);
   $('#overlay').classList.add('lb-overlay');
 }
-/* 宣传图灯箱：全屏查看 + 左右切换 */
-let PROMO_LB={list:[],i:0};
+/* 宣传图灯箱：全屏查看 + 左右切换。
+   只在首次打开时建 DOM；左右切换仅替换图片 src，
+   并「预加载完再淡入」，避免重建 DOM 造成的白屏闪烁。 */
+let PROMO_LB={list:[],i:0,name:''};
 function openPromoLightbox(list,i,name){
   PROMO_LB={list,i,name:name||''};
-  renderPromoLightbox();
-}
-function renderPromoLightbox(){
-  const {list,i,name}=PROMO_LB;if(!list.length)return;
-  const x=list[i];
+  if($('#layer .promo-lightbox')){renderPromoLightbox();return}
+  const n=list.length;
   openModal(`<div class="lightbox promo-lightbox" role="dialog" aria-modal="true" aria-label="${esc(name)} 应用市场宣传图">
     <button class="lb-close" data-act="closemodal" aria-label="关闭">×</button>
-    <button class="promo-lb-prev" data-act="promolb" data-v="-1" aria-label="上一张" ${list.length<2?'disabled':''}>‹</button>
-    <div class="ri-stage">${imgTag(x.url,'',name,true)}</div>
-    <button class="promo-lb-next" data-act="promolb" data-v="1" aria-label="下一张" ${list.length<2?'disabled':''}>›</button>
-    <div class="lb-bar"><div class="lb-meta"><b>${esc(name)}</b><span>${i+1} / ${list.length} · 应用市场宣传图</span></div></div>
+    <button class="promo-lb-prev" data-act="promolb" data-v="-1" aria-label="上一张" ${n<2?'disabled':''}>‹</button>
+    <div class="ri-stage"><img class="promo-lb-img" src="" alt="${esc(name)} 应用市场宣传图"></div>
+    <button class="promo-lb-next" data-act="promolb" data-v="1" aria-label="下一张" ${n<2?'disabled':''}>›</button>
+    <div class="lb-bar"><div class="lb-meta"><b>${esc(name)}</b><span class="promo-lb-count"></span></div></div>
   </div>`);
   $('#overlay').classList.add('lb-overlay');
+  renderPromoLightbox(true);
+}
+function renderPromoLightbox(first){
+  const {list,i,name}=PROMO_LB;if(!list.length)return;
+  const box=$('#layer .promo-lightbox');if(!box)return;
+  const img=box.querySelector('.promo-lb-img');
+  const cnt=box.querySelector('.promo-lb-count');
+  if(cnt)cnt.textContent=(i+1)+' / '+list.length+' · 应用市场宣传图';
+  const src=asset(list[i].url);
+  /* 已经显示同一张就不重复加载 */
+  if(img&&img.dataset.src===src)return;
+  const show=()=>{
+    if(!box.isConnected)return;
+    img.src=src;img.dataset.src=src;
+    requestAnimationFrame(()=>{img.style.opacity='1'});
+  };
+  if(img){
+    if(first){img.style.opacity='0';const pre=new Image();pre.onload=show;pre.onerror=show;pre.src=src;if(pre.complete)show()}
+    else{
+      /* 切换：先淡出，预加载下一张后再淡入，全程保留舞台不闪白 */
+      img.style.opacity='0';
+      const pre=new Image();pre.onload=show;pre.onerror=show;pre.src=src;
+      if(pre.complete)setTimeout(show,30);
+    }
+  }
 }
 function developerKey(d){
   const s=d?.slug||d?.id||d?.name;return s?String(s).toLowerCase().trim():'';

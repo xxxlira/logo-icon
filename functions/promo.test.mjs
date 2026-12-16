@@ -22,6 +22,16 @@ test('前台：宣传图空时不渲染 + 进度条 + 灯箱', () => {
   assert.ok(index.includes("case 'promolb'"), '灯箱左右切换');
 });
 
+test('前台：进度条不 hover 变色，灯箱切换不闪白', () => {
+  assert.ok(!index.includes('.promo-sbar:hover .promo-thumb'), '进度条无 hover 变色');
+  assert.ok(index.includes('function renderPromoLightbox(first)'), '灯箱分为首次/切换');
+  assert.ok(index.includes("if($('#layer .promo-lightbox')){renderPromoLightbox();return}"), '切换不重建DOM');
+  assert.ok(index.includes('class="promo-lb-img"'), '独立图片元素');
+  assert.ok(index.includes("img.style.opacity='0'") && index.includes("img.style.opacity='1'"), '淡入淡出过渡');
+  assert.ok(index.includes('.promo-lb-img{') && index.includes('transition:opacity'), 'CSS过渡');
+  assert.ok(index.includes('pre.onload=show'), '预加载后再显示');
+});
+
 test('前台：设计师框左侧两行+右侧官网按钮', () => {
   assert.ok(index.includes('class="ds-copy"') && index.includes('class="ds-name"') && index.includes('class="ds-id"'), '左侧两行');
   assert.ok(index.includes('class="site-btn"') && index.includes('↗ 官网'), '官网按钮');
