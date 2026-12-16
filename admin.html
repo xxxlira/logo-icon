@@ -916,6 +916,8 @@ function hasIconDataURL(db){
         if(String(ic[f]||'').startsWith('data:image/'))return true;
       for(const ri of ((a.app||{}).relatedImages)||[])
         if(String(ri.url||'').startsWith('data:image/'))return true;
+      for(const pm of ((a.app||{}).promoImages)||[])
+        if(String(pm.url||'').startsWith('data:image/'))return true;
     }
   }catch(e){}
   return false;
@@ -1005,6 +1007,8 @@ function countDataURL(db){
         if(String(ic[f]||'').startsWith('data:image/'))n++;
       for(const ri of ((a.app||{}).relatedImages)||[])
         if(String(ri.url||'').startsWith('data:image/'))n++;
+      for(const pm of ((a.app||{}).promoImages)||[])
+        if(String(pm.url||'').startsWith('data:image/'))n++;
       if(String(a.defaultIconUrl||'').startsWith('data:image/'))n++;
     }
   }catch(e){}
@@ -1082,6 +1086,7 @@ function applyPublishRefs(refs){
       const a=DB.apps[r.ai];if(!a)continue;
       let obj=null,f=r.field;
       if(f==='related')obj=((a.app||{}).relatedImages||[])[r.ri];
+      else if(f==='promo')obj=((a.app||{}).promoImages||[])[r.ri];
       else if(f==='defaultIconUrl')obj=a;
       else obj=(a.icons||[])[r.ii];
       if(obj&&typeof obj[f]==='string'&&obj[f].startsWith('data:')){obj[f]=r.path;n++}
@@ -1133,6 +1138,10 @@ async function alignPublishedImages(){
     const cl=((c.app||{}).relatedImages)||[];
     (((a.app||{}).relatedImages)||[]).forEach((ri,i)=>{
       if(isData(ri.url)&&SITE.test((cl[i]||{}).url)){ri.url=cl[i].url;n++}
+    });
+    const cpm=((c.app||{}).promoImages)||[];
+    (((a.app||{}).promoImages)||[]).forEach((pm,i)=>{
+      if(isData(pm.url)&&SITE.test((cpm[i]||{}).url)){pm.url=cpm[i].url;n++}
     });
   }
   if(n)try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}
@@ -2194,6 +2203,127 @@ function assignSummary(app,value){
   if(value)app.summary=value;
   else delete app.summary;
 }
+/* ---- 应用市场宣传图：独立字段 app.promoImages，与 relatedImages 分开 ---- */
+function promoImagesOf(a){
+  const v=a?.app?.promoImages;
+  return Array.isArray(v)?v.filter(x=>x&&x.url):[];
+}
+function promoImagesAdminHTML(a,slug){
+  const imgs=promoImagesOf(a);
+  if(!imgs.length)return '<div class="admin-empty" style="grid-column:1/-1"><b>还没有宣传图</b><p>添加后，前台详情页会在相关图片上方出现横排展示。</p></div>';
+  return imgs.map((x,i)=>`<div class="ri-item">
+    <div class="ri-thumb-wrap"><img class="ri-thumb" src="${esc(asset(x.url))}" data-fb="${esc(placeholderFor(a.app.name))}" alt="宣传图 ${i+1}" onerror="imgRetry(this)" referrerpolicy="no-referrer">
+      <label class="ri-check" title="勾选后可批量删除"><input type="checkbox" value="${esc(x.id||'')}"></label></div>
+    <div class="ri-foot"><span class="tiny muted">${x.w&&x.h?`${x.w}×${x.h}`:'图片'}</span>
+      <span class="row" style="gap:3px">
+        <button class="btn sm" data-act="pmmove" data-slug="${esc(slug)}" data-id="${esc(x.id||'')}" data-v="-1" title="前移" ${i===0?'disabled':''}>←</button>
+        <button class="btn sm" data-act="pmmove" data-slug="${esc(slug)}" data-id="${esc(x.id||'')}" data-v="1" title="后移" ${i===imgs.length-1?'disabled':''}>→</button>
+        <button class="btn sm danger" data-act="pmremove" data-slug="${esc(slug)}" data-id="${esc(x.id||'')}" title="删除这张">删除</button>
+      </span></div>
+  </div>`).join('');
+}
+/* 宣传图上传：竖屏优先，最长边压到 1400px */
+async function readPromoImage(file){
+  return new Promise((resolve,reject)=>{
+    const fr=new FileReader();
+    fr.onload=()=>{
+      const im=new Image();
+      im.onload=()=>{
+        const W=im.naturalWidth||1,H=im.naturalHeight||1,tr=Math.min(1,1400/Math.max(W,H));
+        const c=document.createElement('canvas');c.width=Math.max(1,Math.round(W*tr));c.height=Math.max(1,Math.round(H*tr));
+        const x=c.getContext('2d');x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';
+        x.drawImage(im,0,0,c.width,c.height);
+        let url;try{url=c.toDataURL('image/webp',.85)}catch(e){}
+        if(!url||!url.startsWith('data:image/webp'))url=c.toDataURL('image/png');
+        resolve({url,w:W,h:H});
+      };
+      im.onerror=reject;im.src=fr.result;
+    };
+    fr.onerror=reject;fr.readAsDataURL(file);
+  });
+}
+async function addPromoImages(slug){
+  const a=appBySlug(slug);if(!a)return;
+  const list=promoImagesOf(a);
+  const files=Array.from($('#pm-file')?.files||[]),raw=($('#pm-url')?.value||'').trim();
+  if(!files.length&&!raw){toast('请选择图片文件或填写图片地址');return}
+  let n=0;
+  for(const f of files){try{const r=await readPromoImage(f);list.push({id:uid(),url:r.url,w:r.w,h:r.h});n++}catch(e){}}
+  if(raw){
+    if(isSitePath(raw)){list.push({id:uid(),url:raw,w:0,h:0});n++}
+    else{const u=cleanUrl(raw);if(u){let w=0,h=0;try{const im=await new Promise((res,rej)=>{const x=new Image();x.onload=()=>res(x);x.onerror=rej;x.src=u});w=im.naturalWidth||0;h=im.naturalHeight||0}catch(e){}list.push({id:uid(),url:u,w,h});n++}}
+  }
+  if(!n){toast('没有可用的图片');return}
+  a.app.promoImages=list;a.updatedAt=nowISO();
+  log('为 '+a.app.name+' 添加 '+n+' 张宣传图');save();toast('已添加 '+n+' 张宣传图');viewAdminAppEdit(slug);
+}
+/* 从 App Store 自动拉取高清宣传图：服务端抓官方页拿 CDN 地址，前端 canvas 下载压缩 */
+async function fetchPromoFromStore(slug){
+  const a=appBySlug(slug);if(!a)return;
+  const store=a.app.storeUrl||'';
+  if(!/apps\.apple\.com/i.test(store)){toast('该应用没有有效的 App Store 链接');return}
+  toast('正在从 App Store 获取宣传图…');
+  let urls=[];
+  try{
+    const r=await fetch('/api/cms?action=promofetch&storeUrl='+encodeURIComponent(store));
+    const j=await r.json();
+    if(!r.ok||!j.urls){toast(j.error||'获取失败');return}
+    urls=j.urls;
+  }catch(e){toast('网络错误，请重试');return}
+  if(!urls.length){toast('未找到宣传图');return}
+  /* 逐张下载并按最长边 1400px 压缩成 webp（外链图片需 canvas 兜底） */
+  const list=promoImagesOf(a);let n=0;
+  for(const item of urls){
+    try{
+      const r=await readPromoImageUrl(item.url);
+      if(r){list.push({id:uid(),url:r.url,w:r.w,h:r.h});n++}
+    }catch(e){}
+  }
+  if(!n){toast('宣传图下载失败，请手动添加');return}
+  a.app.promoImages=list;a.updatedAt=nowISO();
+  log('从 App Store 拉取 '+n+' 张宣传图：'+a.app.name);save();viewAdminAppEdit(slug);
+  toast('已拉取 '+n+' 张宣传图');
+}
+/* 从外链 URL 下载图片并压缩（canvas 失败则回退直接存外链） */
+function readPromoImageUrl(src){
+  return new Promise((resolve,reject)=>{
+    const im=new Image();im.crossOrigin='anonymous';
+    im.onload=()=>{
+      const W=im.naturalWidth||1,H=im.naturalHeight||1,tr=Math.min(1,1400/Math.max(W,H));
+      const c=document.createElement('canvas');c.width=Math.max(1,Math.round(W*tr));c.height=Math.max(1,Math.round(H*tr));
+      const x=c.getContext('2d');x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';
+      x.drawImage(im,0,0,c.width,c.height);
+      let url;try{url=c.toDataURL('image/webp',.85)}catch(e){}
+      resolve(url&&url.startsWith('data:image/webp')?{url,w:W,h:H}:{url:src,w:W,h:H});
+    };
+    im.onerror=()=>resolve({url:src,w:0,h:0}); /* CORS 失败就存外链 */
+    im.src=src;
+  });
+}
+function removePromoImage(slug,id){
+  const a=appBySlug(slug);if(!a)return;
+  a.app.promoImages=promoImagesOf(a).filter(x=>x.id!==id);a.updatedAt=nowISO();save();viewAdminAppEdit(slug);
+}
+function deletePromoSelected(slug){
+  const a=appBySlug(slug);if(!a)return;
+  const box=$('#pm-list');if(!box)return;
+  const ids=new Set(Array.from(box.querySelectorAll('input[type=checkbox]:checked')).map(x=>x.value));
+  if(!ids.size){toast('请先勾选要删除的图');return}
+  a.app.promoImages=promoImagesOf(a).filter(x=>!ids.has(x.id||''));a.updatedAt=nowISO();save();viewAdminAppEdit(slug);toast('已删除 '+ids.size+' 张');
+}
+function deletePromoAll(slug){
+  const a=appBySlug(slug);if(!a)return;
+  if(!promoImagesOf(a).length){toast('没有宣传图');return}
+  if(!confirm('确定清空该应用的全部宣传图？'))return;
+  a.app.promoImages=[];a.updatedAt=nowISO();save();viewAdminAppEdit(slug);toast('已清空宣传图');
+}
+function movePromoImage(slug,id,dir){
+  const a=appBySlug(slug);if(!a)return;
+  const list=promoImagesOf(a),i=list.findIndex(x=>(x.id||'')===id),j=i+dir;
+  if(i<0||j<0||j>=list.length)return;
+  [list[i],list[j]]=[list[j],list[i]];
+  a.app.promoImages=list;a.updatedAt=nowISO();save();viewAdminAppEdit(slug);
+}
 function relatedImagesOf(a){
   const v=a?.app?.relatedImages;
   return Array.isArray(v)?v.filter(x=>x&&x.url):[];
@@ -2733,6 +2863,16 @@ async function exportSitePackage(){
       });
       out.app=Object.assign({},a.app,{relatedImages:rels});
     }
+    if((a.app.promoImages||[]).length){
+      const pm=a.app.promoImages.map(x=>{
+        const o=Object.assign({},x),b=dataUrlBytes(o.url);
+        if(!b)return o;
+        const ext=/^data:image\/png/i.test(o.url)?'png':(/^data:image\/jpe?g/i.test(o.url)?'jpg':'webp');
+        const path='promo/'+zipName(a.app.slug)+'-'+zipName(o.id||uid())+'.'+ext;
+        put(path,b);o.url=path;return o;
+      });
+      out.app=Object.assign({},a.app,{promoImages:pm});
+    }
     return out;
   });
   const manifest={generatedAt:payload.generatedAt,apps:payload.apps,designers:payload.designers,
@@ -2760,7 +2900,7 @@ async function exportSitePackage(){
 /* ---------- 生成可部署页面：把当前馆藏内嵌成默认数据 ---------- */
 async function exportDeployHTML(){
   /* 站点包模式下图片是独立文件，直接内嵌 DB 会产出破图页面，引导改用站点包导出 */
-  if(DB.apps.some(a=>a.icons.some(i=>isSitePath(i.url)||isSitePath(i.hdUrl))||relatedImagesOf(a).some(x=>isSitePath(x.url)))){
+  if(DB.apps.some(a=>a.icons.some(i=>isSitePath(i.url)||isSitePath(i.hdUrl))||relatedImagesOf(a).some(x=>isSitePath(x.url))||promoImagesOf(a).some(x=>isSitePath(x.url)))){
     toast('当前为站点包模式：请使用「导出站点包」，单文件页面会丢失图片');return;
   }
   let root;
@@ -3085,6 +3225,22 @@ function viewAdminAppEdit(slug){
         <div style="max-height:720px;overflow:auto;padding-right:4px">${a.icons.map(i=>iconEditHTML(a,i)).join('')||'<div class="blank-note">还没有图标。</div>'}</div>
         <button class="btn sm" style="margin-top:10px" data-act="addicon" data-slug="${esc(slug)}">＋ 添加图标</button>
       </div>
+    </div>
+    <div class="panel" style="margin-top:4px"><h2>应用市场宣传图 <span class="tiny">前台详情页「相关图片」上方横排展示 · 无图时整块不显示</span></h2>
+      <p class="small">App Store 的高清宣传截图。竖屏横排可滑动，点击放大。与「相关图片」是两个独立模块。上传图最长边压到 1400px，发布后存成独立图片文件。</p>
+      ${dropzoneHTML({id:'pm-file',label:'宣传图文件',multiple:true,kind:'wide',hint:'可一次拖入或选择多张。点「添加」后才会写入，最长边压到 1400px'})}
+      <div class="ri-toolbar">
+        <div class="ri-toolbar-add">
+          <input class="input ri-url" id="pm-url" placeholder="或填图片地址（https://… 或 promo/…）">
+          <button class="btn primary sm" data-act="pmadd" data-slug="${esc(slug)}">添加</button>
+          <button class="btn sm" data-act="pmfetch" data-slug="${esc(slug)}" title="从 App Store 自动下载高清宣传图">↓ 从 App Store 拉取</button>
+        </div>
+        <div class="ri-toolbar-end">
+          <button class="btn sm danger" data-act="pmdelselected" data-slug="${esc(slug)}">删除选中</button>
+          <button class="btn sm danger" data-act="pmdelall" data-slug="${esc(slug)}">清空全部</button>
+        </div>
+      </div>
+      <div class="ri-admin" id="pm-list">${promoImagesAdminHTML(a,slug)}</div>
     </div>
     <div class="panel" style="margin-top:4px"><h2>相关图片 <span class="tiny">前台详情页「全部变体」下方展示 · 无图时整块不显示</span></h2>
       <p class="small">展示设计师发布在网上的设计稿、过程图。支持任意宽高比。上传图最长边压到 1000px，发布后会存成独立图片文件。</p>
@@ -3851,6 +4007,13 @@ document.addEventListener('click',e=>{
     case 'rimove':moveRelatedImage(el.dataset.slug,el.dataset.id,+el.dataset.v);break;
     case 'riview':{const ap=appBySlug(el.dataset.slug),im=relatedImagesOf(ap).find(x=>x.id===el.dataset.id);
       if(im)openRelatedLightbox(im.url,ap.app.name);break}
+    /* 应用市场宣传图 */
+    case 'pmadd':addPromoImages(el.dataset.slug);break;
+    case 'pmremove':removePromoImage(el.dataset.slug,el.dataset.id);break;
+    case 'pmdelselected':deletePromoSelected(el.dataset.slug);break;
+    case 'pmdelall':deletePromoAll(el.dataset.slug);break;
+    case 'pmmove':movePromoImage(el.dataset.slug,el.dataset.id,+el.dataset.v);break;
+    case 'pmfetch':fetchPromoFromStore(el.dataset.slug);break;
     case 'apppage':{const v=el.dataset.v;const keep=captureAppsAside();ADMIN.selectedApps.clear();
       if(v==='prev')ADMIN.appPage--;else if(v==='next')ADMIN.appPage++;else ADMIN.appPage=+v||1;
       viewAdminApps();restoreAppsAside(keep);window.scrollTo({top:0,behavior:'smooth'});break}

@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+const index = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const admin = fs.readFileSync(new URL('../admin.html', import.meta.url), 'utf8');
+const cms = fs.readFileSync(new URL('./api/cms.js', import.meta.url), 'utf8');
+
+test('前台：宣传图模块独立于相关图片，插在相关图片上方', () => {
+  assert.ok(index.includes('function promoImagesOf(a)'), '独立读取函数');
+  assert.ok(index.includes('function promoImagesSection(a)'), '独立渲染函数');
+  const view = index.slice(index.indexOf('function viewApp(slug)'), index.indexOf('/* 点击详情页主图'));
+  assert.ok(view.indexOf('promoImagesSection(a)') < view.indexOf('relatedImagesSection(a)'), '宣传图在相关图片前');
+});
+
+test('前台：宣传图空时不渲染 + 进度条 + 灯箱', () => {
+  assert.ok(index.includes('if(!imgs.length)return \'\''), '空则不显示');
+  assert.ok(index.includes('class="promo-track"') && index.includes('class="promo-thumb"'), '横排+进度条');
+  assert.ok(index.includes('height:8px') && index.includes('border-radius:99px'), '进度条8px大圆角');
+  assert.ok(index.includes('function wirePromoStrip()'), '进度条交互');
+  assert.ok(index.includes('function openPromoLightbox'), '灯箱');
+  assert.ok(index.includes("case 'promolb'"), '灯箱左右切换');
+});
+
+test('前台：设计师框左侧两行+右侧官网按钮', () => {
+  assert.ok(index.includes('class="ds-copy"') && index.includes('class="ds-name"') && index.includes('class="ds-id"'), '左侧两行');
+  assert.ok(index.includes('class="site-btn"') && index.includes('↗ 官网'), '官网按钮');
+  assert.ok(!index.includes('社交平台ID：'), '去掉旧前缀');
+});
+
+test('后台：宣传图上传管理独立于相关图片', () => {
+  assert.ok(admin.includes('function promoImagesOf(a)') && admin.includes('function promoImagesAdminHTML'), '后台独立管理');
+  assert.ok(admin.includes("id:\'pm-file\'"), '独立上传控件');
+  assert.ok(admin.includes('data-act="pmadd"') && admin.includes('data-act="pmfetch"'), '添加+拉取按钮');
+  assert.ok(admin.includes('function addPromoImages') && admin.includes('function fetchPromoFromStore'), '上传与拉取函数');
+  assert.ok(admin.includes("a.app.promoImages=list"), '写入独立字段');
+});
+
+test('发布链路：promoImages 拆成 promo/ 静态文件', () => {
+  assert.ok(admin.includes("'promo/'+zipName(a.app.slug)"), '后台导出拆文件');
+  assert.ok(cms.includes("push('promo/' + name"), 'CMS 保存拆文件');
+  assert.ok(cms.includes('(icons|thumbs|related|promo)'), 'CMS 白名单含 promo');
+  assert.ok(cms.includes("field: 'promo'"), '引用映射');
+});
+
+test('后端：App Store 宣传图抓取 API 需鉴权', () => {
+  assert.ok(cms.includes("action === 'promofetch'"), 'action 存在');
+  assert.ok(cms.includes('async function fetchAppPromoUrls'), '抓取函数');
+  assert.ok(cms.includes('/1290x0bb.'), '请求高清版');
+  const seg = cms.slice(cms.indexOf("action === 'promofetch'"), cms.indexOf("action === 'promofetch'") + 500);
+  assert.ok(seg.includes('authed(request, env)'), '需登录');
+});

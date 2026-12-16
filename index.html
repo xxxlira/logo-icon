@@ -313,8 +313,29 @@ header.nav{position:relative;background:#fff;border-bottom:1px solid #e6e6e6}
 .link-btn:hover{color:var(--fg)}
 .related{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-top:14px}
 @media(max-width:640px){.related{grid-template-columns:repeat(4,1fr)}}
+/* 应用市场宣传图：横排竖屏卡片 + 底部可拖动进度条 */
+.promo-block{margin-top:26px}
+.promo-block h2{display:flex;align-items:center;gap:8px}
+.promo-block .cnt{font-size:12px;color:var(--muted-foreground);font-weight:400}
+.promo-track{display:flex;gap:12px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 6px;scroll-snap-type:x proximity;cursor:grab;user-select:none}
+.promo-track::-webkit-scrollbar{display:none}
+.promo-track.dragging{cursor:grabbing;scroll-snap-type:none}
+.pcard{position:relative;flex:0 0 auto;width:150px;scroll-snap-align:start;border-radius:14px;overflow:hidden;background:var(--secondary);padding:0;border:1px solid var(--border);cursor:zoom-in;line-height:0}
+.pcard img{display:block;width:100%;height:294px;object-fit:cover;object-position:top;pointer-events:none;border-radius:14px}
+.pnum{position:absolute;top:9px;right:9px;background:rgba(0,0,0,.42);color:#fff;font-size:11px;line-height:1;padding:4px 8px;border-radius:99px}
+.promo-sbar{height:24px;display:flex;align-items:center;margin-top:10px;cursor:pointer}
+.promo-thumb{height:8px;background:var(--border);border-radius:99px;position:relative;flex-shrink:0;transition:background .15s}
+.promo-sbar:hover .promo-thumb{background:var(--muted-foreground)}
+.promo-lb-prev,.promo-lb-next{position:absolute;top:50%;transform:translateY(-50%);width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff;font-size:24px;cursor:pointer;line-height:1;z-index:2}
+.promo-lb-prev{left:24px}.promo-lb-next{right:24px}
+.promo-lb-prev:disabled,.promo-lb-next:disabled{opacity:.3;cursor:default}
 .designer-box{margin-top:24px;border:1px dashed var(--border);border-radius:12px;padding:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .ds-avatar{width:38px;height:38px;border-radius:50%;object-fit:cover;flex-shrink:0;background:var(--secondary)}
+.ds-copy{display:flex;flex-direction:column;gap:2px;line-height:1.45}
+.ds-name{font-weight:600;font-size:14px}
+.ds-id{color:var(--muted-foreground);font-size:12.5px}
+.site-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);background:var(--secondary);color:var(--foreground);border-radius:10px;padding:7px 14px;font-size:12.5px;text-decoration:none;white-space:nowrap;transition:background .15s,border-color .15s}
+.site-btn:hover{background:var(--muted);border-color:var(--muted-foreground)}
 img[data-fb]{background:var(--secondary)}
 
 /* ---------- 详情页排版优化：最小字号、行距、区块留白与文字对比度 ---------- */
@@ -2488,6 +2509,19 @@ function viewUpdated(){
     <div class="updated-page">${body||'<div class="empty">暂无更新记录</div>'}</div>`;
 }
 /* ---------- app detail ---------- */
+/* 应用市场宣传图（App Store 截图）：独立字段 app.promoImages = [{id,url,w,h}]，
+   与 relatedImages 完全分开。竖屏横排卡片 + 底部可拖动进度条 + 点击放大。 */
+function promoImagesOf(a){
+  const v=a?.app?.promoImages;
+  return Array.isArray(v)?v.filter(x=>x&&x.url):[];
+}
+function promoImagesSection(a){
+  const imgs=promoImagesOf(a);if(!imgs.length)return '';
+  const cards=imgs.map((x,i)=>`<button class="pcard" data-act="promoview" data-slug="${esc(a.app.slug)}" data-id="${esc(x.id||'')}" aria-label="查看第 ${i+1} 张宣传图"><img src="${esc(asset(x.url))}" alt="${esc(a.app.name)} 应用市场宣传图 ${i+1}" loading="lazy" draggable="false" data-fb="${esc(placeholderFor(a.app.name))}" onerror="imgRetry(this)" referrerpolicy="no-referrer"><span class="pnum">${i+1}/${imgs.length}</span></button>`).join('');
+  return `<div class="promo-block"><h2>应用市场宣传图 <span class="cnt">· ${imgs.length} 张</span></h2>
+    <div class="promo-track" data-promo="${esc(a.app.slug)}">${cards}</div>
+    <div class="promo-sbar"><div class="promo-thumb"></div></div></div>`;
+}
 /* 相关图片（设计稿/过程图）：数据挂在 app.relatedImages = [{id,url,w,h}] */
 function relatedImagesOf(a){
   const v=a?.app?.relatedImages;
@@ -2506,6 +2540,24 @@ function openRelatedLightbox(url,name){
     <button class="lb-close" data-act="closemodal" aria-label="关闭">×</button>
     <div class="ri-stage">${imgTag(url,'',name,true)}</div>
     <div class="lb-bar"><div class="lb-meta"><b>${esc(name)}</b><span>相关图片 · 点击空白处或按 Esc 关闭</span></div></div>
+  </div>`);
+  $('#overlay').classList.add('lb-overlay');
+}
+/* 宣传图灯箱：全屏查看 + 左右切换 */
+let PROMO_LB={list:[],i:0};
+function openPromoLightbox(list,i,name){
+  PROMO_LB={list,i,name:name||''};
+  renderPromoLightbox();
+}
+function renderPromoLightbox(){
+  const {list,i,name}=PROMO_LB;if(!list.length)return;
+  const x=list[i];
+  openModal(`<div class="lightbox promo-lightbox" role="dialog" aria-modal="true" aria-label="${esc(name)} 应用市场宣传图">
+    <button class="lb-close" data-act="closemodal" aria-label="关闭">×</button>
+    <button class="promo-lb-prev" data-act="promolb" data-v="-1" aria-label="上一张" ${list.length<2?'disabled':''}>‹</button>
+    <div class="ri-stage">${imgTag(x.url,'',name,true)}</div>
+    <button class="promo-lb-next" data-act="promolb" data-v="1" aria-label="下一张" ${list.length<2?'disabled':''}>›</button>
+    <div class="lb-bar"><div class="lb-meta"><b>${esc(name)}</b><span>${i+1} / ${list.length} · 应用市场宣传图</span></div></div>
   </div>`);
   $('#overlay').classList.add('lb-overlay');
 }
@@ -2564,6 +2616,7 @@ function viewApp(slug){
     <div class="divider"></div>
     <h2>${bi('allVariants')}</h2>
     <div class="variant-row">${all.map(i=>`<a class="variant ${i.id===ic?.id?'active':''}" href="#${appPath(slug,i.id)}" title="${esc(i.variantName||'默认')}" data-updated="${esc(fmtUpd(i.updatedAt||a.updatedAt))}">${imgTag(i.url,'',a.app.name)}</a>`).join('')}</div>
+    ${promoImagesSection(a)}
     ${relatedImagesSection(a)}
     <div class="meta-grid">
       <div class="meta-item"><div class="k">${esc(t('developer'))}</div><div class="v">${esc(a.app.developer?.name||'—')}</div></div>
@@ -2580,9 +2633,10 @@ function viewApp(slug){
     ${designer?.name?`<div class="designer-box">
       <div class="row" style="gap:12px;align-items:center">
         ${designer.avatarUrl?imgTag(designer.avatarUrl,'ds-avatar',designer.name,true):''}
-        <div><div style="font-weight:600">${esc(designer.name)} <span class="tiny muted">设计师</span></div>
-          <div class="small muted">${designer.twitter?'社交平台ID：'+esc(designer.twitter):'已登记设计师'}${dsSite?` · <a href="${esc(dsSite)}" title="${esc(dsSite)}" target="_blank" rel="noopener" style="text-decoration:underline">个人网站 ↗</a>`:''}</div></div>
+        <div class="ds-copy"><div class="ds-name">${esc(designer.name)}</div>
+          <div class="ds-id">${designer.twitter?esc(designer.twitter):'已登记设计师'}</div></div>
       </div>
+      ${dsSite?`<a class="site-btn" href="${esc(dsSite)}" title="${esc(dsSite)}" target="_blank" rel="noopener">↗ 官网</a>`:''}
     </div>`:`<div class="designer-box">
       <div><div style="font-weight:600">${bi('knowDesigner')}</div><div class="small muted">${bi('getInTouch')}</div></div>
       <button class="btn sm" data-act="suggestdesigner" data-slug="${esc(slug)}">✎ ${esc(t('suggestDesigner'))}</button>
@@ -2594,6 +2648,31 @@ function viewApp(slug){
   const dm=$('#detail-main'),openLb=()=>openIconLightbox(ic?.url,a.app.name,ic?.hdUrl);
   dm.addEventListener('click',openLb);
   dm.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openLb()}});
+  wirePromoStrip();
+}
+/* 宣传图横排：进度条与滚动双向绑定、拖动卡片、点击放大 */
+function wirePromoStrip(){
+  const track=$('.promo-track'),bar=$('.promo-sbar');if(!track||!bar)return;
+  const thumb=bar.querySelector('.promo-thumb');if(!thumb)return;
+  const upd=()=>{
+    const ratio=track.clientWidth/(track.scrollWidth||1),w=Math.max(40,ratio*bar.clientWidth);
+    thumb.style.width=w+'px';
+    const ms=track.scrollWidth-track.clientWidth,mt=bar.clientWidth-w;
+    thumb.style.left=(ms>0?(track.scrollLeft/ms)*mt:0)+'px';
+  };
+  track.addEventListener('scroll',upd,{passive:true});
+  window.addEventListener('resize',upd);
+  setTimeout(upd,60);
+  let ds=false,sx=0,sl=0;
+  thumb.addEventListener('mousedown',e=>{ds=true;sx=e.clientX;sl=parseFloat(thumb.style.left)||0;e.preventDefault()});
+  document.addEventListener('mousemove',e=>{if(!ds)return;const mt=bar.clientWidth-thumb.offsetWidth;let l=Math.max(0,Math.min(mt,sl+(e.clientX-sx)));thumb.style.left=l+'px';const ms=track.scrollWidth-track.clientWidth;track.scrollLeft=(l/mt)*ms});
+  document.addEventListener('mouseup',()=>ds=false);
+  bar.addEventListener('click',e=>{if(e.target===thumb)return;const r=bar.getBoundingClientRect(),mt=bar.clientWidth-thumb.offsetWidth;let l=Math.max(0,Math.min(mt,e.clientX-r.left-thumb.offsetWidth/2));const ms=track.scrollWidth-track.clientWidth;track.scrollLeft=(l/mt)*ms});
+  let dn=false,px=0,ps=0,mv=false;
+  track.addEventListener('mousedown',e=>{dn=true;mv=false;px=e.pageX;ps=track.scrollLeft;track.classList.add('dragging')});
+  document.addEventListener('mousemove',e=>{if(!dn)return;const dx=e.pageX-px;if(Math.abs(dx)>4)mv=true;track.scrollLeft=ps-dx});
+  document.addEventListener('mouseup',()=>{dn=false;track.classList.remove('dragging')});
+  track._promoMoved=()=>mv;
 }
 /* 点击详情页主图：弹窗放大预览，并可直接下载 1024 × 1024 高清图 */
 function openIconLightbox(url,name,hd){
@@ -3095,6 +3174,10 @@ document.addEventListener('click',e=>{
     case 'wallreset':window._wall?.reset();break;
     case 'riview':{const ap=appBySlug(el.dataset.slug),im=relatedImagesOf(ap).find(x=>x.id===el.dataset.id);
       if(im)openRelatedLightbox(im.url,ap.app.name);break}
+    case 'promoview':{const ap=appBySlug(el.dataset.slug),list=promoImagesOf(ap),i=list.findIndex(x=>(x.id||'')===el.dataset.id);
+      const track=el.closest('.promo-track');if(track&&track._promoMoved&&track._promoMoved())break;
+      if(i>=0)openPromoLightbox(list,i,ap.app.name);break}
+    case 'promolb':{const n=+el.dataset.v||0,total=PROMO_LB.list.length;if(total){PROMO_LB.i=(PROMO_LB.i+n+total)%total;renderPromoLightbox()}break}
     /* admin */
     case 'ftab':{const p=route().p;clearHomeFilters(p);if(v!=='all')p.set('tab',v);go(homeURL(p));break}
     case 'fclear':{const p=route().p;const key=homeFilterKey(homeTab(p));if(key)p.delete(key);p.delete('more');go(homeURL(p));break}

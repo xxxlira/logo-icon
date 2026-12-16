@@ -265,7 +265,7 @@ async function dedupeExistingImages(p, env) {
     const tree = await gh('/repos/' + REPO + '/git/trees/' + BRANCH + '?recursive=1', env);
     const bySha = new Map();
     for (const it of (tree && tree.tree) || []) {
-      if (it && it.type === 'blob' && /^(icons|thumbs|related)\//.test(it.path || '') && !bySha.has(it.sha)) {
+      if (it && it.type === 'blob' && /^(icons|thumbs|related|promo)\//.test(it.path || '') && !bySha.has(it.sha)) {
         bySha.set(it.sha, it.path);
       }
     }
@@ -381,7 +381,7 @@ function mergeIncremental(draft, baseline, deletions, draftSince) {
      只复用草稿开始前（或无可信时间时）的旧 dataURL，草稿期间真正改动的新图照常上传。 */
   const draftTs = Date.parse(draftSince || '') || 0;
   const staleCut = draftTs || baseTs;
-  const isSitePath = v => /^(\.\/)?(icons|thumbs|related)\//.test(String(v || ''));
+  const isSitePath = v => /^(\.\/)?(icons|thumbs|related|promo)\//.test(String(v || ''));
   const staleField = (curObj, field, oldV, at) => String((curObj || {})[field] || '').startsWith('data:image/') &&
     isSitePath(oldV) && (!staleCut || ((at === undefined ? ts(curObj) : at) <= staleCut));
   const reuseAppMedia = (d, b) => {
@@ -538,6 +538,21 @@ function extractImages(p) {
       const path = push('related/' + name, d.b64, { ai, ri, field: 'related' });
       remember(d.b64, path);
       r.url = path;
+    }
+    /* 详情页「应用市场宣传图」：与相关图片独立的字段，同样拆成独立文件 */
+    const pms = a.app && Array.isArray(a.app.promoImages) ? a.app.promoImages : [];
+    for (let pi = 0; pi < pms.length; pi++) {
+      const p = pms[pi];
+      const v = p && p.url;
+      if (typeof v !== 'string' || !v.startsWith('data:')) continue;
+      const d = parseDataURL(v);
+      if (!d) continue;
+      const pid = String(p.id || '').replace(/[^a-z0-9-]/gi, '').slice(-24) || 'img';
+      const name = slug + '-' + pid + '.' + d.ext;
+      if (!SAFE_NAME.test(name)) throw new Error('宣传图文件名不合法：' + name);
+      const path = push('promo/' + name, d.b64, { ai, ri: pi, field: 'promo' });
+      remember(d.b64, path);
+      p.url = path;
     }
     /* defaultIconUrl 常是图标 url 的同一张 dataURL（旧版本 / App Store 导入），
        过去会整段留在清单与内嵌快照里（60+ 应用约 300KB 冗余），并且每次保存都重传。
@@ -827,7 +842,7 @@ async function buildShellFiles(p, env) {
 /* 清单里仍被引用到的站内图片路径（icons / thumbs / related） */
 function referencedImagePaths(m) {
   const set = new Set();
-  const SITE_IMG = /^(\.\/)?(icons|thumbs|related)\//;
+  const SITE_IMG = /^(\.\/)?(icons|thumbs|related|promo)\//;
   for (const a of (m && Array.isArray(m.apps) ? m.apps : [])) {
     for (const ic of (a.icons || [])) {
       for (const f of ['url', 'hdUrl']) {
@@ -887,6 +902,37 @@ async function atomicCommit(items, env, message) {
 
 /* ---------------------------------------------------------------- 路由 */
 
+/* 从 App Store 页面提取官方宣传图 CDN 地址（高分辨率，非 lookup 的空 screenshotUrls）。
+   返回一组 {url, w, h}：按 URL 里的 WxH 命名判断分辨率，无法判断则探测一张。 */
+async function fetchAppPromoUrls(storeUrl) {
+  let u;
+  try { u = new URL(String(storeUrl || '')); } catch (e) { return null; }
+  if (!/^(www\.)?apps\.apple\.com$/.test(u.hostname)) return null;
+  const idm = u.pathname.match(/\/id(\d+)/);
+  if (!idm) return null;
+  const cc = (u.pathname.split('/')[1] || 'us').toLowerCase();
+  const country = /^[a-z]{2}$/.test(cc) ? cc : 'us';
+  const pageUrl = `https://apps.apple.com/${country}/app/id${idm[1]}`;
+  const res = await fetch(pageUrl, { headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15' } });
+  if (!res.ok) return null;
+  const html = await res.text();
+  const raw = html.match(/https:\/\/is\d+-ssl\.mzstatic\.com\/image\/thumb\/[^"' )\\]+\.(?:png|jpg|jpeg|webp)/g) || [];
+  const seen = new Set(); const out = [];
+  for (const src of raw) {
+    if (/AppIcon|Placeholder|pr_source|profile/i.test(src)) continue;
+    const dm = src.match(/\/(\d+)x(\d+)bb\./);
+    let w = 0, h = 0;
+    if (dm) { w = +dm[1]; h = +dm[2]; }
+    /* 统一请求 1290 宽的高清版（CDN 不会上采样，超过原生分辨率会回退） */
+    const hi = src.replace(/\/\d+x\d+bb\./, '/1290x0bb.');
+    const key = hi.split('/image/thumb/')[1] || hi;
+    if (seen.has(key)) continue; seen.add(key);
+    out.push({ url: hi, w, h });
+    if (out.length >= 12) break;
+  }
+  return out;
+}
+
 async function handleGet(ctx) {
   const { request, env } = ctx;
   const url = new URL(request.url);
@@ -896,6 +942,18 @@ async function handleGet(ctx) {
 
   if (action === 'session') {
     return json({ cms: true, configured: true, authed: await authed(request, env) });
+  }
+  /* 应用市场宣传图：服务端抓 App Store 官方页面提宣传图 CDN 地址（需登录）。
+     只返回 URL 列表，图片由后台 canvas 下载压缩后再随发布写入，避免把外链存进馆藏。 */
+  if (action === 'promofetch') {
+    if (!(await authed(request, env))) return json({ error: '需要登录' }, 401);
+    try {
+      const urls = await fetchAppPromoUrls(url.searchParams.get('storeUrl') || '');
+      if (!urls) return json({ error: '无法解析该 App Store 链接' }, 400);
+      return json({ urls }, 200, { 'Cache-Control': 'private, max-age=600' });
+    } catch (e) {
+      return json({ error: '抓取失败：' + (e && e.message ? e.message : '未知错误') }, 502);
+    }
   }
   /* 清单和发布核对会读 GitHub。未登录直接 401，避免匿名流量打满额度。
      前台馆藏只读 site-db.json，不走这里。 */
