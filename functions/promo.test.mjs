@@ -36,6 +36,12 @@ test('后台：宣传图上传管理独立于相关图片', () => {
   assert.ok(admin.includes("a.app.promoImages=list"), '写入独立字段');
 });
 
+test('发布重试：宣传图 dataURL 能对齐成相对路径，避免死循环', () => {
+  assert.ok(admin.includes("(icons|thumbs|related|promo)\\/"), 'alignPublishedImages 的 SITE 正则含 promo');
+  assert.ok(admin.includes('if(hasIconDataURL(DB))await alignPublishedImages();'), '发布前先对齐已上传图片');
+  assert.ok(admin.includes("for(const pm of ((a.app||{}).promoImages)||[])"), 'hasIconDataURL 检测 promo');
+});
+
 test('后台：宣传图保留高清（2800px 上限，如 1242x2688）', () => {
   assert.equal((admin.match(/2800\/Math\.max\(W,H\)/g) || []).length, 2, '两处压缩逻辑都提到 2800px');
   assert.ok(!admin.includes('1400/Math.max'), '不得再用 1400 上限压小图');

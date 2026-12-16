@@ -1121,7 +1121,7 @@ async function alignPublishedImages(){
   if(!CLOUD.available||!hasIconDataURL(DB))return;
   let m=null;try{m=await cmsGetRetry('manifest',PRE_VERIFY_TIMEOUT,2)}catch(e){}
   if(!m||!Array.isArray(m.apps))return;
-  const SITE=/^(\.\/)?(icons|thumbs|related)\//,isData=v=>String(v||'').startsWith('data:');
+  const SITE=/^(\.\/)?(icons|thumbs|related|promo)\//,isData=v=>String(v||'').startsWith('data:');
   const bySlug=new Map(m.apps.map(a=>[a&&a.app&&a.app.slug,a]));
   let n=0;
   for(const a of DB.apps){
@@ -1374,6 +1374,11 @@ async function publishNow(){
     else{clearInterval(PUBLISH_TIMER);PUBLISH_TIMER=null}
   },1000);
   updateDraftUI();
+  /* 发布前先把「已成功写入线上」的图片 dataURL 换成本地相对路径。
+     断连/重试场景里，上一批图片其实已经写进仓库，只是前端没拿到回执；
+     不对齐的话每批请求都要携带全部高清图 dataURL（可达十几 MB），
+     跨境链路下极易再次超时，形成「永远发布失败」的死循环。 */
+  if(hasIconDataURL(DB))await alignPublishedImages();
   const homeIconPng=await buildHomeIconPNG();
   try{
     /* 第 44 轮：登录态复查改为「尽力而为」，不再做 15s 硬门槛。
