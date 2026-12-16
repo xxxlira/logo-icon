@@ -36,6 +36,12 @@ test('后台：宣传图上传管理独立于相关图片', () => {
   assert.ok(admin.includes("a.app.promoImages=list"), '写入独立字段');
 });
 
+test('后台：宣传图保留高清（2800px 上限，如 1242x2688）', () => {
+  assert.equal((admin.match(/2800\/Math\.max\(W,H\)/g) || []).length, 2, '两处压缩逻辑都提到 2800px');
+  assert.ok(!admin.includes('1400/Math.max'), '不得再用 1400 上限压小图');
+  assert.ok(admin.includes("toDataURL('image/webp',.9)"), 'webp 质量 0.9');
+});
+
 test('发布链路：promoImages 拆成 promo/ 静态文件', () => {
   assert.ok(admin.includes("'promo/'+zipName(a.app.slug)"), '后台导出拆文件');
   assert.ok(cms.includes("push('promo/' + name"), 'CMS 保存拆文件');
