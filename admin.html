@@ -894,7 +894,7 @@ function freshDB(){
 }
 
 /* ---------- 站点包模式：图片是 icons/ thumbs/ 下的独立文件，元数据来自 manifest.json ---------- */
-function isSitePath(u){return /^(\.\/)?(icons|thumbs|related)\//.test(String(u||''))}
+function isSitePath(u){return /^(\.\/)?(icons|thumbs|related|promo)\//.test(String(u||''))}
 function dbFromManifest(m){
   const b=freshDB();                       /* 分类/配色基础数据仍来自页面内嵌的 SITE */
   if(!m||!Array.isArray(m.apps)||!m.apps.length)return b;
@@ -1754,7 +1754,7 @@ function imgRetry(el){
     const ver=(()=>{try{return String(DB.publishId||DB.generatedAt||'1').replace(/[^0-9A-Za-z_-]/g,'')||'1'}catch(e){return '1'}})();
     /* 第 49 轮：站内路径可能是 "thumbs/x.webp"（相对）或 "/thumbs/x.webp"，
        每次失败都换缓存键，绕开被 CDN 缓存成 text/html 的 SPA 回退页；外链保持原样。 */
-    const site=/(^|\/)(icons|thumbs|related)\//.test(src);
+    const site=/(^|\/)(icons|thumbs|related|promo)\//.test(src);
     const bust=site?src+(src.indexOf('?')<0?'?':'&')+(n===0?'v='+ver:'r='+n+'-'+ver):src;
     /* 第 62 轮：首次失败立即换缓存键，不再等 700ms；后续仍保留退避 */
     const wait=n===0?0:500*n;
@@ -1776,7 +1776,7 @@ if(!FILE_MODE)document.addEventListener('error',function(e){
   if(!el||el.tagName!=='IMG'||el.hasAttribute('onerror'))return;
   const src=el.getAttribute('src')||'';
   if(!src||src.startsWith('data:')||src.startsWith('blob:'))return;
-  if(!/(^|\/)(icons|thumbs|related)\//.test(src))return;
+  if(!/(^|\/)(icons|thumbs|related|promo)\//.test(src))return;
   if(el.dataset.fbDone)return;
   imgRetry(el);
 },true);
@@ -1789,7 +1789,7 @@ function checkImages(){
     if(src.startsWith('data:')||src.startsWith('blob:'))return;      /* 已是占位图 / 内存图 */
     /* 站点包里的本地图标不会「挂起」，交给 onerror 兜底即可；
        大批量首屏渲染时若在这里判定 complete，会把正在加载的懒加载图误判成破图并永久换成占位图 */
-    if(isSitePath(src)||/\/(icons|thumbs|related)\//.test(src))return;
+    if(isSitePath(src)||/\/(icons|thumbs|related|promo)\//.test(src))return;
     const r=img.getBoundingClientRect();
     if(!r.width||r.top>window.innerHeight+240||r.bottom<-240)return; /* 离屏懒加载图暂不判定 */
     if(img.complete&&img.naturalWidth>0){delete img.dataset.fbSince;return}

@@ -22,6 +22,14 @@ test('前台：宣传图空时不渲染 + 进度条 + 灯箱', () => {
   assert.ok(index.includes("case 'promolb'"), '灯箱左右切换');
 });
 
+test('路径识别：所有站点图片白名单都含 promo', () => {
+  for (const [name, s] of [['index', index], ['admin', admin], ['cms', cms]]) {
+    const bare = s.match(/\(icons\|thumbs\|related\)\\\//g) || [];
+    assert.equal(bare.length, 0, name + ' 不能有不含 promo 的路径正则');
+  }
+  assert.ok(index.includes('(icons|thumbs|related|promo)\\/'), 'index isSitePath 含 promo');
+});
+
 test('前台：宣传图用 imgTag 复用点阵加载动画', () => {
   assert.ok(index.includes('imgTag(x.url,\'promo-img\''), '宣传图走 imgTag');
   assert.ok(!index.includes('<img src="${esc(asset(x.url))}" alt="${esc(a.app.name)} 应用市场宣传图'), '不再手写 img');
