@@ -288,7 +288,9 @@ async function dedupeExistingImages(p, env) {
       for (const r of ((a && a.app && a.app.relatedImages) || [])) await tryReuse(r, 'url');
       /* 宣传图：内容已在 promo/ 的 dataURL 必须复用路径，否则每批都当新图重传，
          生成一堆「树没变化」的空提交，发布卡在分批循环里永远走不完。 */
-      for (const pm of ((a && a.app && a.app.promoImages) || [])) await tryReuse(pm, 'url');
+      for (const pm of ((a && a.app && a.app.promoImages) || [])) {
+        await tryReuse(pm, 'url'); await tryReuse(pm, 'thumbUrl');
+      }
     }
     return reused;
   } catch (e) { return 0 }   /* 去重失败不阻断发布，退回原有增量逻辑 */
@@ -546,16 +548,31 @@ function extractImages(p) {
     const pms = a.app && Array.isArray(a.app.promoImages) ? a.app.promoImages : [];
     for (let pi = 0; pi < pms.length; pi++) {
       const p = pms[pi];
-      const v = p && p.url;
-      if (typeof v !== 'string' || !v.startsWith('data:')) continue;
-      const d = parseDataURL(v);
-      if (!d) continue;
       const pid = String(p.id || '').replace(/[^a-z0-9-]/gi, '').slice(-24) || 'img';
-      const name = slug + '-' + pid + '.' + d.ext;
-      if (!SAFE_NAME.test(name)) throw new Error('宣传图文件名不合法：' + name);
-      const path = push('promo/' + name, d.b64, { ai, ri: pi, field: 'promo' });
-      remember(d.b64, path);
-      p.url = path;
+      /* 高清主图 */
+      const v = p && p.url;
+      if (typeof v === 'string' && v.startsWith('data:')) {
+        const d = parseDataURL(v);
+        if (d) {
+          const name = slug + '-' + pid + '.' + d.ext;
+          if (!SAFE_NAME.test(name)) throw new Error('宣传图文件名不合法：' + name);
+          const path = push('promo/' + name, d.b64, { ai, ri: pi, field: 'promo' });
+          remember(d.b64, path);
+          p.url = path;
+        }
+      }
+      /* 渐进加载缩略图：400px 低清，先出图再换高清 */
+      const tv = p && p.thumbUrl;
+      if (typeof tv === 'string' && tv.startsWith('data:')) {
+        const td = parseDataURL(tv);
+        if (td) {
+          const tname = slug + '-' + pid + '-thumb.' + td.ext;
+          if (!SAFE_NAME.test(tname)) throw new Error('宣传图缩略图文件名不合法：' + tname);
+          const tpath = push('promo/' + tname, td.b64, { ai, ri: pi, field: 'promothumb' });
+          remember(td.b64, tpath);
+          p.thumbUrl = tpath;
+        }
+      }
     }
     /* defaultIconUrl 常是图标 url 的同一张 dataURL（旧版本 / App Store 导入），
        过去会整段留在清单与内嵌快照里（60+ 应用约 300KB 冗余），并且每次保存都重传。

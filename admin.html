@@ -921,7 +921,7 @@ function hasIconDataURL(db){
       for(const ri of ((a.app||{}).relatedImages)||[])
         if(String(ri.url||'').startsWith('data:image/'))return true;
       for(const pm of ((a.app||{}).promoImages)||[])
-        if(String(pm.url||'').startsWith('data:image/'))return true;
+        if(String(pm.url||'').startsWith('data:image/')||String(pm.thumbUrl||'').startsWith('data:image/'))return true;
     }
   }catch(e){}
   return false;
@@ -1014,8 +1014,10 @@ function countDataURL(db){
         if(String(ic[f]||'').startsWith('data:image/'))n++;
       for(const ri of ((a.app||{}).relatedImages)||[])
         if(String(ri.url||'').startsWith('data:image/'))n++;
-      for(const pm of ((a.app||{}).promoImages)||[])
+      for(const pm of ((a.app||{}).promoImages)||[]){
         if(String(pm.url||'').startsWith('data:image/'))n++;
+        if(String(pm.thumbUrl||'').startsWith('data:image/'))n++;
+      }
       if(String(a.defaultIconUrl||'').startsWith('data:image/'))n++;
     }
   }catch(e){}
@@ -1094,6 +1096,7 @@ function applyPublishRefs(refs){
       let obj=null,f=r.field;
       if(f==='related')obj=((a.app||{}).relatedImages||[])[r.ri];
       else if(f==='promo')obj=((a.app||{}).promoImages||[])[r.ri];
+      else if(f==='promothumb'){obj=((a.app||{}).promoImages||[])[r.ri];f='thumbUrl'}
       else if(f==='defaultIconUrl')obj=a;
       else obj=(a.icons||[])[r.ii];
       if(obj&&typeof obj[f]==='string'&&obj[f].startsWith('data:')){obj[f]=r.path;n++}
@@ -1149,6 +1152,7 @@ async function alignPublishedImages(){
     const cpm=((c.app||{}).promoImages)||[];
     (((a.app||{}).promoImages)||[]).forEach((pm,i)=>{
       if(isData(pm.url)&&SITE.test((cpm[i]||{}).url)){pm.url=cpm[i].url;n++}
+      if(isData(pm.thumbUrl)&&SITE.test((cpm[i]||{}).thumbUrl)){pm.thumbUrl=cpm[i].thumbUrl;n++}
     });
   }
   if(n)try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}
@@ -2268,7 +2272,16 @@ async function readPromoImage(file){
         x.drawImage(im,0,0,c.width,c.height);
         let url;try{url=c.toDataURL('image/webp',.9)}catch(e){}
         if(!url||!url.startsWith('data:image/webp'))url=c.toDataURL('image/png');
-        resolve({url,w:W,h:H});
+        /* 渐进加载：同时生成 400px 宽低清缩略图（约 15KB，秒级出图） */
+        let thumbUrl='';
+        try{
+          const tw=Math.min(c.width,400),th=Math.max(1,Math.round(c.height*tw/c.width));
+          const tc=document.createElement('canvas');tc.width=tw;tc.height=th;
+          const tx=tc.getContext('2d');tx.imageSmoothingEnabled=true;tx.imageSmoothingQuality='high';
+          tx.drawImage(c,0,0,tw,th);
+          thumbUrl=tc.toDataURL('image/webp',.7);
+        }catch(e){}
+        resolve({url,w:W,h:H,thumbUrl:thumbUrl.startsWith('data:image/webp')?thumbUrl:''});
       };
       im.onerror=reject;im.src=fr.result;
     };
@@ -2327,7 +2340,15 @@ function readPromoImageUrl(src){
       const x=c.getContext('2d');x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';
       x.drawImage(im,0,0,c.width,c.height);
       let url;try{url=c.toDataURL('image/webp',.9)}catch(e){}
-      resolve(url&&url.startsWith('data:image/webp')?{url,w:W,h:H}:{url:src,w:W,h:H});
+      const ok=url&&url.startsWith('data:image/webp');
+      let thumbUrl='';
+      if(ok){try{
+        const tw=Math.min(c.width,400),th=Math.max(1,Math.round(c.height*tw/c.width));
+        const tc=document.createElement('canvas');tc.width=tw;tc.height=th;
+        const tx=tc.getContext('2d');tx.imageSmoothingEnabled=true;tx.imageSmoothingQuality='high';
+        tx.drawImage(c,0,0,tw,th);thumbUrl=tc.toDataURL('image/webp',.7);
+      }catch(e){}}
+      resolve(ok?{url,w:W,h:H,thumbUrl:thumbUrl.startsWith('data:image/webp')?thumbUrl:''}:{url:src,w:W,h:H});
     };
     im.onerror=()=>resolve({url:src,w:0,h:0}); /* CORS 失败就存外链 */
     im.src=src;
@@ -2899,10 +2920,18 @@ async function exportSitePackage(){
     if((a.app.promoImages||[]).length){
       const pm=a.app.promoImages.map(x=>{
         const o=Object.assign({},x),b=dataUrlBytes(o.url);
-        if(!b)return o;
-        const ext=/^data:image\/png/i.test(o.url)?'png':(/^data:image\/jpe?g/i.test(o.url)?'jpg':'webp');
-        const path='promo/'+zipName(a.app.slug)+'-'+zipName(o.id||uid())+'.'+ext;
-        put(path,b);o.url=path;return o;
+        if(b){
+          const ext=/^data:image\/png/i.test(o.url)?'png':(/^data:image\/jpe?g/i.test(o.url)?'jpg':'webp');
+          const path='promo/'+zipName(a.app.slug)+'-'+zipName(o.id||uid())+'.'+ext;
+          put(path,b);o.url=path;
+        }
+        const tb=dataUrlBytes(o.thumbUrl);
+        if(tb){
+          const text=/^data:image\/png/i.test(o.thumbUrl)?'png':(/^data:image\/jpe?g/i.test(o.thumbUrl)?'jpg':'webp');
+          const tpath='promo/'+zipName(a.app.slug)+'-'+zipName(o.id||uid())+'-thumb.'+text;
+          put(tpath,tb);o.thumbUrl=tpath;
+        }
+        return o;
       });
       out.app=Object.assign({},a.app,{promoImages:pm});
     }

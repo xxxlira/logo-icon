@@ -322,6 +322,8 @@ header.nav{position:relative;background:#fff;border-bottom:1px solid #e6e6e6}
 .promo-track.dragging{cursor:grabbing;scroll-snap-type:none}
 .pcard{position:relative;flex:0 0 auto;width:150px;scroll-snap-align:start;border-radius:14px;overflow:hidden;background:var(--secondary);padding:0;border:1px solid var(--border);cursor:zoom-in;line-height:0}
 .pcard img{display:block;width:100%;height:294px;object-fit:cover;object-position:top;pointer-events:none;border-radius:14px}
+.pcard img.promo-hd-in{animation:promo-hd-fade .35s ease}
+@keyframes promo-hd-fade{from{opacity:.35;filter:blur(2px)}to{opacity:1;filter:blur(0)}}
 .pnum{position:absolute;top:9px;right:9px;background:rgba(0,0,0,.42);color:#fff;font-size:11px;line-height:1;padding:4px 8px;border-radius:99px}
 .promo-sbar{height:24px;display:flex;align-items:center;margin-top:10px;cursor:pointer}
 .promo-thumb{height:8px;background:var(--border);border-radius:99px;position:relative;flex-shrink:0}
@@ -334,7 +336,7 @@ header.nav{position:relative;background:#fff;border-bottom:1px solid #e6e6e6}
 .ds-copy{display:flex;flex-direction:column;gap:2px;line-height:1.45}
 .ds-name{font-weight:600;font-size:14px}
 .ds-id{color:var(--muted-foreground);font-size:12.5px}
-.site-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);background:var(--secondary);color:var(--foreground);border-radius:10px;padding:7px 14px;font-size:12.5px;text-decoration:none;white-space:nowrap;transition:background .15s,border-color .15s}
+.site-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);background:var(--secondary);color:var(--foreground);border-radius:10px;padding:7px 14px;font-family:inherit;font-size:12.5px;line-height:1.4;text-decoration:none;white-space:nowrap;cursor:pointer;transition:background .15s,border-color .15s}
 .site-btn:hover{background:var(--muted);border-color:var(--muted-foreground)}
 img[data-fb]{background:var(--secondary)}
 
@@ -2517,7 +2519,14 @@ function promoImagesOf(a){
 }
 function promoImagesSection(a){
   const imgs=promoImagesOf(a);if(!imgs.length)return '';
-  const cards=imgs.map((x,i)=>`<button class="pcard" data-act="promoview" data-slug="${esc(a.app.slug)}" data-id="${esc(x.id||'')}" aria-label="查看第 ${i+1} 张宣传图">${imgTag(x.url,'promo-img',`${a.app.name} 应用市场宣传图 ${i+1}`)}<span class="pnum">${i+1}/${imgs.length}</span></button>`).join('');
+  const cards=imgs.map((x,i)=>{
+    /* 渐进加载：有缩略图时先出低清（秒级），高清后台加载完再淡入替换 */
+    const src=x.thumbUrl||x.url;
+    const hd=x.thumbUrl?x.url:'';
+    const img=imgTag(src,'promo-img',`${a.app.name} 应用市场宣传图 ${i+1}`);
+    const withHd=hd?img.replace('<img ','<img data-hd="'+esc(asset(hd))+'" '):img;
+    return `<button class="pcard" data-act="promoview" data-slug="${esc(a.app.slug)}" data-id="${esc(x.id||'')}" aria-label="查看第 ${i+1} 张宣传图">${withHd}<span class="pnum">${i+1}/${imgs.length}</span></button>`;
+  }).join('');
   return `<div class="promo-block"><h2>应用市场宣传图 <span class="cnt">· ${imgs.length} 张</span></h2>
     <div class="promo-track" data-promo="${esc(a.app.slug)}">${cards}</div>
     <div class="promo-sbar"><div class="promo-thumb"></div></div></div>`;
@@ -2662,8 +2671,8 @@ function viewApp(slug){
       </div>
       ${dsSite?`<a class="site-btn" href="${esc(dsSite)}" title="${esc(dsSite)}" target="_blank" rel="noopener">↗ 官网</a>`:''}
     </div>`:`<div class="designer-box">
-      <div><div style="font-weight:600">${bi('knowDesigner')}</div><div class="small muted">${bi('getInTouch')}</div></div>
-      <button class="btn sm" data-act="suggestdesigner" data-slug="${esc(slug)}">✎ ${esc(t('suggestDesigner'))}</button>
+      <div class="ds-copy"><div class="ds-name">${bi('knowDesigner')}</div><div class="ds-id">${bi('getInTouch')}</div></div>
+      <button class="site-btn" data-act="suggestdesigner" data-slug="${esc(slug)}">✎ ${esc(t('suggestDesigner'))}</button>
     </div>`}
     <h2>${bi('related')}</h2>
     <div class="related">${related.map(x=>`<a class="tile" href="#${appPath(x.app.slug)}">${imgTag(x.defaultIconUrl,'',x.app.name)}</a>`).join('')||'<span class="muted small">—</span>'}</div>
@@ -2675,9 +2684,31 @@ function viewApp(slug){
   wirePromoStrip();
 }
 /* 宣传图横排：进度条与滚动双向绑定、拖动卡片、点击放大 */
+/* 渐进加载：缩略图（低清）显示后，后台加载高清并在解码完成后无缝淡入替换。
+   只升级进入过视口的图，避免一次性拉全部高清挤占带宽。 */
+function upgradePromoHD(track){
+  if(!window.IntersectionObserver)return;
+  const io=new IntersectionObserver((entries)=>{
+    for(const en of entries){
+      if(!en.isIntersecting)continue;
+      const img=en.target,hd=img.dataset.hd;
+      if(!hd||img.dataset.hdDone)continue;
+      io.unobserve(img);img.dataset.hdDone='1';
+      const go=()=>{
+        if(!img.isConnected)return;
+        img.src=hd;delete img.dataset.hd;
+        img.classList.add('promo-hd-in');
+        img.addEventListener('transitionend',()=>img.classList.remove('promo-hd-in'),{once:true});
+      };
+      const pre=new Image();pre.onload=()=>{if(pre.decode){pre.decode().then(go).catch(go)}else go()};pre.onerror=()=>{};pre.src=hd;
+    }
+  },{root:null,rootMargin:'300px 0px',threshold:.01});
+  track.querySelectorAll('img.promo-img[data-hd]').forEach(img=>io.observe(img));
+}
 function wirePromoStrip(){
   const track=$('.promo-track'),bar=$('.promo-sbar');if(!track||!bar)return;
   const thumb=bar.querySelector('.promo-thumb');if(!thumb)return;
+  upgradePromoHD(track);
   const upd=()=>{
     const ratio=track.clientWidth/(track.scrollWidth||1),w=Math.max(40,ratio*bar.clientWidth);
     thumb.style.width=w+'px';

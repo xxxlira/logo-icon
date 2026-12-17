@@ -22,6 +22,22 @@ test('前台：宣传图空时不渲染 + 进度条 + 灯箱', () => {
   assert.ok(index.includes("case 'promolb'"), '灯箱左右切换');
 });
 
+test('设计师框：有/无设计师两状态字号与按钮样式一致', () => {
+  assert.ok(index.includes('<div class="ds-copy"><div class="ds-name">${bi(\'knowDesigner\')}'), '无设计师也用 ds-copy/ds-name');
+  assert.ok(index.includes('<button class="site-btn" data-act="suggestdesigner"'), '无设计师按钮用 site-btn');
+  assert.ok(!index.includes("class=\"btn sm\" data-act=\"suggestdesigner\""), '不再用 btn sm');
+});
+
+test('渐进加载：缩略图先出图，高清后台淡入替换', () => {
+  assert.ok(admin.includes('thumbUrl:thumbUrl'), '上传生成缩略图');
+  assert.ok(index.includes('x.thumbUrl||x.url'), '前台优先用缩略图');
+  assert.ok(index.includes('data-hd='), '高清路径挂在 data-hd');
+  assert.ok(index.includes('function upgradePromoHD'), '后台升级高清');
+  assert.ok(index.includes('promo-hd-fade'), '高清淡入动画');
+  assert.ok(cms.includes("-thumb.' + td.ext"), 'CMS拆缩略图文件');
+  assert.ok(cms.includes("f==='promothumb'") === false && admin.includes("f==='promothumb'"), 'applyPublishRefs映射thumbUrl');
+});
+
 test('路径识别：所有站点图片白名单都含 promo', () => {
   for (const [name, s] of [['index', index], ['admin', admin], ['cms', cms]]) {
     const bare = s.match(/\(icons\|thumbs\|related\)\\\//g) || [];
@@ -31,7 +47,7 @@ test('路径识别：所有站点图片白名单都含 promo', () => {
 });
 
 test('前台：宣传图用 imgTag 复用点阵加载动画', () => {
-  assert.ok(index.includes('imgTag(x.url,\'promo-img\''), '宣传图走 imgTag');
+  assert.ok(index.includes('imgTag(src,\'promo-img\''), '宣传图走 imgTag(渐进用缩略图src)');
   assert.ok(!index.includes('<img src="${esc(asset(x.url))}" alt="${esc(a.app.name)} 应用市场宣传图'), '不再手写 img');
 });
 
@@ -60,7 +76,8 @@ test('后台：宣传图上传管理独立于相关图片', () => {
 });
 
 test('发布去重：promoImages 参与 dedupe，空提交被跳过', () => {
-  assert.ok(cms.includes("for (const pm of ((a && a.app && a.app.promoImages) || [])) await tryReuse(pm, 'url')"), 'dedupe 含 promoImages');
+  assert.ok(cms.includes("for (const pm of ((a && a.app && a.app.promoImages) || [])) {"), 'dedupe 含 promoImages');
+  assert.ok(cms.includes("await tryReuse(pm, 'thumbUrl')"), 'dedupe 含缩略图');
   assert.ok(cms.includes('if (tree && tree.sha === baseCommit.tree.sha) return baseSha;'), '空提交跳过');
 });
 
