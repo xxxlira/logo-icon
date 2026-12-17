@@ -22,6 +22,11 @@ test('前台：宣传图空时不渲染 + 进度条 + 灯箱', () => {
   assert.ok(index.includes("case 'promolb'"), '灯箱左右切换');
 });
 
+test('前台：宣传图用 imgTag 复用点阵加载动画', () => {
+  assert.ok(index.includes('imgTag(x.url,\'promo-img\''), '宣传图走 imgTag');
+  assert.ok(!index.includes('<img src="${esc(asset(x.url))}" alt="${esc(a.app.name)} 应用市场宣传图'), '不再手写 img');
+});
+
 test('前台：进度条不 hover 变色，灯箱切换不闪白', () => {
   assert.ok(!index.includes('.promo-sbar:hover .promo-thumb'), '进度条无 hover 变色');
   assert.ok(index.includes('function renderPromoLightbox(first)'), '灯箱分为首次/切换');

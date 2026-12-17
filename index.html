@@ -2517,7 +2517,7 @@ function promoImagesOf(a){
 }
 function promoImagesSection(a){
   const imgs=promoImagesOf(a);if(!imgs.length)return '';
-  const cards=imgs.map((x,i)=>`<button class="pcard" data-act="promoview" data-slug="${esc(a.app.slug)}" data-id="${esc(x.id||'')}" aria-label="查看第 ${i+1} 张宣传图"><img src="${esc(asset(x.url))}" alt="${esc(a.app.name)} 应用市场宣传图 ${i+1}" loading="lazy" draggable="false" data-fb="${esc(placeholderFor(a.app.name))}" onerror="imgRetry(this)" referrerpolicy="no-referrer"><span class="pnum">${i+1}/${imgs.length}</span></button>`).join('');
+  const cards=imgs.map((x,i)=>`<button class="pcard" data-act="promoview" data-slug="${esc(a.app.slug)}" data-id="${esc(x.id||'')}" aria-label="查看第 ${i+1} 张宣传图">${imgTag(x.url,'promo-img',`${a.app.name} 应用市场宣传图 ${i+1}`)}<span class="pnum">${i+1}/${imgs.length}</span></button>`).join('');
   return `<div class="promo-block"><h2>应用市场宣传图 <span class="cnt">· ${imgs.length} 张</span></h2>
     <div class="promo-track" data-promo="${esc(a.app.slug)}">${cards}</div>
     <div class="promo-sbar"><div class="promo-thumb"></div></div></div>`;
