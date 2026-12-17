@@ -46,6 +46,20 @@ test('后台：宣传图上传管理独立于相关图片', () => {
   assert.ok(admin.includes("a.app.promoImages=list"), '写入独立字段');
 });
 
+test('发布去重：promoImages 参与 dedupe，空提交被跳过', () => {
+  assert.ok(cms.includes("for (const pm of ((a && a.app && a.app.promoImages) || [])) await tryReuse(pm, 'url')"), 'dedupe 含 promoImages');
+  assert.ok(cms.includes('if (tree && tree.sha === baseCommit.tree.sha) return baseSha;'), '空提交跳过');
+});
+
+test('同步进度：分阶段文字+扫光进度条+等待计时', () => {
+  assert.ok(admin.includes('syncStage') && admin.includes('syncStart'), '同步阶段字段');
+  assert.ok(admin.includes('function setSync(stage,state,msg)'), '阶段更新helper');
+  assert.ok(admin.includes('function startSyncTimer()'), '等待计时器');
+  assert.ok(admin.includes('class="sync-progress"'), '进度条DOM');
+  assert.ok(admin.includes('@keyframes sync-sweep'), '扫光动画');
+  assert.ok(admin.includes("已等待 '+sec+' 秒"), '等待秒数');
+});
+
 test('发布重试：宣传图 dataURL 能对齐成相对路径，避免死循环', () => {
   assert.ok(admin.includes("(icons|thumbs|related|promo)\\/"), 'alignPublishedImages 的 SITE 正则含 promo');
   assert.ok(admin.includes('if(hasIconDataURL(DB))await alignPublishedImages();'), '发布前先对齐已上传图片');

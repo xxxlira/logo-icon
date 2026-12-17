@@ -167,6 +167,10 @@ html.admin-mode body{background:#f6f6f5}
 .draft-kicker{font-weight:700;color:var(--fg);margin-bottom:2px}
 .draft-warn{color:#8a5a00;margin-top:4px}
 .draft-sync{margin-top:6px}
+.sync-progress{height:4px;border-radius:99px;background:var(--border);overflow:hidden;margin-top:6px}
+.sync-progress i{display:block;height:100%;width:40%;border-radius:99px;background:var(--accent);animation:sync-sweep 1.4s ease-in-out infinite}
+@keyframes sync-sweep{0%{transform:translateX(-110%)}100%{transform:translateX(360%)}}
+@media(prefers-reduced-motion:reduce){.sync-progress i{animation-duration:3s}}
 .draft-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .adm-ico{width:16px;height:16px;flex:none;display:inline-block;vertical-align:-3px;color:currentColor}
 .adm-ico.sm{width:14px;height:14px;vertical-align:-2px}
@@ -982,7 +986,10 @@ const CLOUD={available:false,authed:false,publishing:false,error:'',remoteNewer:
   /* probe: pending=正在探测 / ok=已连上 / none=此部署没有在线后台 / fail=网络失败 */
   probe:'pending',probeError:'',gateTimer:0,
   /* 后台自动同步：onlineCount 是线上真实应用数，用于和本机草稿/缓存对照 */
-  sync:'idle',syncMsg:'',onlineCount:0,onlineGeneratedAt:'',onlinePublishId:''};
+  sync:'idle',syncMsg:'',onlineCount:0,onlineGeneratedAt:'',onlinePublishId:'',
+  /* 同步进度：stage=当前阶段 / syncStart=开始时间戳（用于「已等待 N 秒」） */
+  syncStage:'',syncStart:0};
+let SYNC_TIMER=null;
 let PUBLISH_TIMER=null;
 /* ---------- 发布链路容错（跨境网络偶发断连） ----------
  * 一次「发布到线上」用同一个 pubId 贯穿全部分批与重试，后端把它写进 manifest.json：
@@ -1192,23 +1199,41 @@ function draftInfo(){
   try{const d=JSON.parse(localStorage.getItem(DRAFT_KEY)||'null');return d&&d.at?d:null}catch(e){return null}
 }
 function syncLabel(){
-  if(CLOUD.sync==='syncing')return '正在同步线上…';
+  if(CLOUD.sync==='syncing'){
+    const sec=CLOUD.syncStart?Math.round((Date.now()-CLOUD.syncStart)/1000):0;
+    return (CLOUD.syncStage||'正在同步线上…')+(sec>=2?' · 已等待 '+sec+' 秒':'');
+  }
   if(CLOUD.sync==='paused')return esc(CLOUD.syncMsg||'有草稿，已暂停自动同步');
   if(CLOUD.sync==='fail')return esc(CLOUD.syncMsg||'同步失败');
   if(CLOUD.sync==='updated')return esc(CLOUD.syncMsg||'已同步线上最新内容');
   if(CLOUD.sync==='off')return '在线 CMS 未连接';
   return esc(CLOUD.syncMsg||'自动同步已开启');
 }
+function setSync(stage,state,msg){
+  CLOUD.syncStage=stage;
+  if(state)CLOUD.sync=state;
+  if(msg!==undefined)CLOUD.syncMsg=msg;
+  updateDraftUI();
+}
+/* 同步计时器：跨境链路慢，每秒刷新「已等待 N 秒」，让进度可见、不显得卡死 */
+function startSyncTimer(){
+  if(SYNC_TIMER)clearInterval(SYNC_TIMER);
+  SYNC_TIMER=setInterval(()=>{if(CLOUD.sync==='syncing')updateDraftUI();else{clearInterval(SYNC_TIMER);SYNC_TIMER=null}},1000);
+}
 async function syncOnlineDB(opts){
   opts=opts||{};
   if(!CLOUD.available||!CLOUD.authed){
     CLOUD.sync='off';CLOUD.syncMsg='在线 CMS 未连接';updateDraftUI();return false;
   }
-  CLOUD.sync='syncing';CLOUD.syncMsg='正在读取线上清单…';updateDraftUI();
+  CLOUD.syncStart=Date.now();
+  startSyncTimer();
+  setSync('正在连接线上后台','syncing','正在连接线上后台…');
   let m=null;
   try{m=await cmsGet('manifest',30000)}catch(e){}
+  setSync('正在校验清单','syncing','正在校验线上清单…');
   if(!m||!Array.isArray(m.apps)||!m.apps.length){
     /* CMS 清单失败时退回站点静态 manifest；同样带版本号避免旧缓存 */
+    setSync('改用静态清单','syncing','线上接口慢，改用静态清单…');
     try{
       const v=document.querySelector('meta[name="site-db-version"]')?.content||'';
       const r=await fetch('site-db.json'+(v?'?v='+encodeURIComponent(v):''));
@@ -1216,26 +1241,28 @@ async function syncOnlineDB(opts){
     }catch(e){}
   }
   if(!m||!Array.isArray(m.apps)||!m.apps.length){
-    CLOUD.sync='fail';CLOUD.syncMsg='线上清单读取失败';updateDraftUI();return false;
+    CLOUD.sync='fail';CLOUD.syncMsg='线上清单读取失败';CLOUD.syncStage='';updateDraftUI();return false;
   }
   CLOUD.onlineCount=m.apps.length;
   CLOUD.onlineGeneratedAt=m.generatedAt||'';
   CLOUD.onlinePublishId=m.publishId||'';
   /* 有未发布草稿时只更新线上数量显示，绝不覆盖本机数据 */
   if(draftInfo()){
-    CLOUD.sync='paused';CLOUD.syncMsg='有未发布草稿，已暂停覆盖';updateDraftUI();return false;
+    CLOUD.sync='paused';CLOUD.syncMsg='有未发布草稿，已暂停覆盖';CLOUD.syncStage='';updateDraftUI();return false;
   }
   const mt=Date.parse(m.generatedAt||'')||0,lt=Date.parse(DB?.generatedAt||'')||0;
   const same=(mt&&lt===mt&&DB.apps.length===m.apps.length&&(!m.publishId||DB.publishId===m.publishId));
   if(same){
-    CLOUD.sync='ok';CLOUD.syncMsg='已同步 · 线上与本机一致';updateDraftUI();return false;
+    CLOUD.sync='ok';CLOUD.syncMsg='已同步 · 线上与本机一致';CLOUD.syncStage='';updateDraftUI();return false;
   }
+  setSync('正在写入本机','syncing','正在把线上数据写入本机…');
   const before=DB.apps.length;
   DB=dbFromManifest(m);
   ensureCategories();ensureStyles();ensureTypes();normalizeDBCategories();applySecurity();
   try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}
   CLOUD.sync='updated';
   CLOUD.syncMsg='已同步线上 '+m.apps.length+' 个应用'+(before!==m.apps.length?'（本机原为 '+before+'）':'');
+  CLOUD.syncStage='';
   updateDraftUI();
   try{render({scroll:'keep'})}catch(e){}
   return true;
@@ -1258,6 +1285,7 @@ function draftSideHTML(d){
     <div>${d?'访客仍看到上次发布的版本':'改动先暂存本机，发布后访客才看到'}</div>
     ${warn}${count}
     <div class="draft-sync">自动同步：${syncLabel()}</div>
+    ${CLOUD.sync==='syncing'?'<div class="sync-progress" role="progressbar" aria-label="同步进度"><i></i></div>':''}
     <div class="draft-actions">
       <button class="btn sm" data-act="cmssync" ${CLOUD.sync==='syncing'?'disabled':''}>${CLOUD.sync==='syncing'?'同步中…':'立即同步'}</button>
       ${d?'<button class="btn sm" data-act="cmsdiscard" '+(CLOUD.publishing?'disabled':'')+'>放弃更改</button>':''}

@@ -286,6 +286,9 @@ async function dedupeExistingImages(p, env) {
       }
       await tryReuse(a, 'defaultIconUrl');
       for (const r of ((a && a.app && a.app.relatedImages) || [])) await tryReuse(r, 'url');
+      /* 宣传图：内容已在 promo/ 的 dataURL 必须复用路径，否则每批都当新图重传，
+         生成一堆「树没变化」的空提交，发布卡在分批循环里永远走不完。 */
+      for (const pm of ((a && a.app && a.app.promoImages) || [])) await tryReuse(pm, 'url');
     }
     return reused;
   } catch (e) { return 0 }   /* 去重失败不阻断发布，退回原有增量逻辑 */
@@ -890,6 +893,10 @@ async function atomicCommit(items, env, message) {
     method: 'POST',
     body: JSON.stringify({ base_tree: baseCommit.tree.sha, tree: entries }),
   });
+  /* 全是已在仓库里的重复 blob 时，新树与父树完全相同（空提交）。
+     不创建这种 commit、不移动分支，直接返回父 sha，
+     避免分批发布堆积几十个「树没变化」的空提交。 */
+  if (tree && tree.sha === baseCommit.tree.sha) return baseSha;
   const commit = await gh('/repos/' + REPO + '/git/commits', env, {
     method: 'POST',
     body: JSON.stringify({ message, tree: tree.sha, parents: [baseSha] }),
