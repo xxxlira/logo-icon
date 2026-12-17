@@ -22,10 +22,12 @@ test('前台：宣传图空时不渲染 + 进度条 + 灯箱', () => {
   assert.ok(index.includes("case 'promolb'"), '灯箱左右切换');
 });
 
-test('设计师框：有/无设计师两状态字号与按钮样式一致', () => {
-  assert.ok(index.includes('<div class="ds-copy"><div class="ds-name">${bi(\'knowDesigner\')}'), '无设计师也用 ds-copy/ds-name');
-  assert.ok(index.includes('<button class="site-btn" data-act="suggestdesigner"'), '无设计师按钮用 site-btn');
-  assert.ok(!index.includes("class=\"btn sm\" data-act=\"suggestdesigner\""), '不再用 btn sm');
+test('设计师框：有/无设计师两状态都统一成 lifelog 样式(btn sm+14px)', () => {
+  assert.ok(index.includes('<div class="ds-copy"><div class="ds-name">${bi(\'knowDesigner\')}'), '无设计师用 ds-copy/ds-name');
+  assert.ok(index.includes('<button class="btn sm" data-act="suggestdesigner"'), '无设计师按钮用 btn sm(lifelog同款)');
+  assert.ok(index.includes('<a class="btn sm" href="${esc(dsSite)}"'), '有设计师官网按钮也用 btn sm');
+  assert.ok(index.includes('.ds-id{color:var(--muted-foreground);font-size:14px'), '副标题字号14px与lifelog一致');
+  assert.ok(!index.includes('class="site-btn"'), '不再用 site-btn 小按钮');
 });
 
 test('渐进加载：缩略图先出图，高清后台淡入替换', () => {
@@ -63,7 +65,7 @@ test('前台：进度条不 hover 变色，灯箱切换不闪白', () => {
 
 test('前台：设计师框左侧两行+右侧官网按钮', () => {
   assert.ok(index.includes('class="ds-copy"') && index.includes('class="ds-name"') && index.includes('class="ds-id"'), '左侧两行');
-  assert.ok(index.includes('class="site-btn"') && index.includes('↗ 官网'), '官网按钮');
+  assert.ok(index.includes('↗ ${esc(t(\'website\'))}') && index.includes("class=\"btn sm\" href=\"${esc(dsSite)}\""), '官网按钮用btn sm');
   assert.ok(!index.includes('社交平台ID：'), '去掉旧前缀');
 });
 

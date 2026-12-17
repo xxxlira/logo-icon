@@ -335,9 +335,7 @@ header.nav{position:relative;background:#fff;border-bottom:1px solid #e6e6e6}
 .ds-avatar{width:38px;height:38px;border-radius:50%;object-fit:cover;flex-shrink:0;background:var(--secondary)}
 .ds-copy{display:flex;flex-direction:column;gap:2px;line-height:1.45}
 .ds-name{font-weight:600;font-size:14px}
-.ds-id{color:var(--muted-foreground);font-size:12.5px}
-.site-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);background:var(--secondary);color:var(--foreground);border-radius:10px;padding:7px 14px;font-family:inherit;font-size:12.5px;line-height:1.4;text-decoration:none;white-space:nowrap;cursor:pointer;transition:background .15s,border-color .15s}
-.site-btn:hover{background:var(--muted);border-color:var(--muted-foreground)}
+.ds-id{color:var(--muted-foreground);font-size:14px;line-height:1.65}
 img[data-fb]{background:var(--secondary)}
 
 /* ---------- 详情页排版优化：最小字号、行距、区块留白与文字对比度 ---------- */
@@ -2669,10 +2667,10 @@ function viewApp(slug){
         <div class="ds-copy"><div class="ds-name">${esc(designer.name)}</div>
           <div class="ds-id">${designer.twitter?esc(designer.twitter):'已登记设计师'}</div></div>
       </div>
-      ${dsSite?`<a class="site-btn" href="${esc(dsSite)}" title="${esc(dsSite)}" target="_blank" rel="noopener">↗ 官网</a>`:''}
+      ${dsSite?`<a class="btn sm" href="${esc(dsSite)}" title="${esc(dsSite)}" target="_blank" rel="noopener">↗ ${esc(t('website'))}</a>`:''}
     </div>`:`<div class="designer-box">
       <div class="ds-copy"><div class="ds-name">${bi('knowDesigner')}</div><div class="ds-id">${bi('getInTouch')}</div></div>
-      <button class="site-btn" data-act="suggestdesigner" data-slug="${esc(slug)}">✎ ${esc(t('suggestDesigner'))}</button>
+      <button class="btn sm" data-act="suggestdesigner" data-slug="${esc(slug)}">✎ ${esc(t('suggestDesigner'))}</button>
     </div>`}
     <h2>${bi('related')}</h2>
     <div class="related">${related.map(x=>`<a class="tile" href="#${appPath(x.app.slug)}">${imgTag(x.defaultIconUrl,'',x.app.name)}</a>`).join('')||'<span class="muted small">—</span>'}</div>
