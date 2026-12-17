@@ -22,6 +22,12 @@ test('前台：宣传图空时不渲染 + 进度条 + 灯箱', () => {
   assert.ok(index.includes("case 'promolb'"), '灯箱左右切换');
 });
 
+test('设计师官网按钮：首页同款外链图标+个人主页文案+多语言', () => {
+  assert.ok(index.includes('${externalIconSVG()}${esc(t(\'personalHomepage\'))}'), '官网按钮带外链图标+个人主页文案');
+  assert.ok(index.includes('personalHomepage:{en:'), 'i18n 字典定义 personalHomepage');
+  assert.ok(index.includes('["个人主页","個人主頁","Personal homepage"'), 'I18N_ROWS 有个人主页多语言行');
+});
+
 test('设计师框：有/无设计师两状态都统一成 lifelog 样式(btn sm+14px)', () => {
   assert.ok(index.includes('<div class="ds-copy"><div class="ds-name">${bi(\'knowDesigner\')}'), '无设计师用 ds-copy/ds-name');
   assert.ok(index.includes('<button class="btn sm" data-act="suggestdesigner"'), '无设计师按钮用 btn sm(lifelog同款)');
@@ -65,7 +71,7 @@ test('前台：进度条不 hover 变色，灯箱切换不闪白', () => {
 
 test('前台：设计师框左侧两行+右侧官网按钮', () => {
   assert.ok(index.includes('class="ds-copy"') && index.includes('class="ds-name"') && index.includes('class="ds-id"'), '左侧两行');
-  assert.ok(index.includes('↗ ${esc(t(\'website\'))}') && index.includes("class=\"btn sm\" href=\"${esc(dsSite)}\""), '官网按钮用btn sm');
+  assert.ok(index.includes("class=\"btn sm\" href=\"${esc(dsSite)}\"") && index.includes("t('personalHomepage')"), '个人主页按钮用btn sm');
   assert.ok(!index.includes('社交平台ID：'), '去掉旧前缀');
 });
 

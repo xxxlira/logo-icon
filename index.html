@@ -761,6 +761,7 @@ const I18N_ROWS = [["图标榜单","圖示榜單","Icon Gallery","アイコン�
 ["同开发者应用","同開發者應用","Apps by same developer","同一開発者のアプリ","같은 개발자 앱","Apps del mismo desarrollador","Apps du même développeur","Apps desselben Entwicklers","Apps do mesmo desenvolvedor","Приложения того же разработчика","App della stessa sviluppatrice","Apps van dezelfde ontwikkelaar","Aynı geliştiricinin uygulamaları","تطبيقات نفس المطور","उसी डेवलपर के ऐप"],
 ["已登记设计师","已登記設計師","Registered designer","登録済みデザイナー","등록된 디자이너","Diseñador registrado","Designer enregistré","Registrierter Designer","Designer registrado","Зарегистрированный дизайнер","Designer registrato","Geregistreerde ontwerper","Kayıtlı tasarımcı","مصمم مسجل","पंजीकृत डिज़ाइनर"],
 ["个人网站","個人網站","Personal website","個人サイト","개인 웹사이트","Sitio web personal","Site web personnel","Persönliche Website","Site pessoal","Личный сайт","Sito personale","Persoonlijke website","Kişisel web sitesi","الموقع الشخصي","व्यक्तिगत वेबसाइट"],
+["个人主页","個人主頁","Personal homepage","個人ホームページ","개인 홈페이지","Página personal","Page personnelle","Persönliche Startseite","Página pessoal","Личная страница","Pagina personale","Persoonlijke pagina","Kişisel ana sayfa","الصفحة الشخصية","व्यक्तिगत होमपेज"],
 ["暂无更新记录","暫無更新記錄","No updates yet","更新履歴はまだありません","업데이트 기록 없음","Sin actualizaciones","Aucune mise à jour","Noch keine Updates","Sem atualizações","Пока нет обновлений","Nessun aggiornamento","Nog geen updates","Henüz güncelleme yok","لا توجد تحديثات بعد","अभी कोई अपडेट नहीं"],
 ["未设置风格","未設定風格","No style set","スタイル未設定","스타일 미설정","Sin estilo","Aucun style","Kein Stil","Sem estilo","Стиль не задан","Nessuno stile","Geen stijl","Stil ayarlanmadı","لم يتم تعيين النمط","शैली सेट नहीं"],
 ["未设置类型","未設定類型","No type set","タイプ未設定","유형 미설정","Sin tipo","Aucun type","Kein Typ","Sem tipo","Тип не задан","Nessun tipo","Geen type","Tür ayarlanmadı","لم يتم تعيين النوع","प्रकार सेट नहीं"],
@@ -1022,7 +1023,7 @@ const I = {
   showing:{en:'显示',zh:'显示'},
   apps:{en:'应用',zh:'应用'},categories:{en:'分类',zh:'分类'},colors:{en:'颜色',zh:'颜色'},
   designers:{en:'设计师',zh:'设计师'},variants:{en:'变体',zh:'变体'},
-  appStore:{en:'App Store',zh:'App Store'},website:{en:'官网',zh:'官网'},
+  appStore:{en:'App Store',zh:'App Store'},website:{en:'官网',zh:'官网'},personalHomepage:{en:'个人主页',zh:'个人主页'},
   developer:{en:'开发者',zh:'开发者'},designer:{en:'设计师',zh:'设计师'},
   category:{en:'分类',zh:'分类'},platform:{en:'类型',zh:'类型'},type:{en:'版本',zh:'版本'},
   date:{en:'日期',zh:'日期'},palette:{en:'配色',zh:'配色'},variant:{en:'变体',zh:'变体'},
@@ -2667,7 +2668,7 @@ function viewApp(slug){
         <div class="ds-copy"><div class="ds-name">${esc(designer.name)}</div>
           <div class="ds-id">${designer.twitter?esc(designer.twitter):'已登记设计师'}</div></div>
       </div>
-      ${dsSite?`<a class="btn sm" href="${esc(dsSite)}" title="${esc(dsSite)}" target="_blank" rel="noopener">↗ ${esc(t('website'))}</a>`:''}
+      ${dsSite?`<a class="btn sm" href="${esc(dsSite)}" title="${esc(dsSite)}" target="_blank" rel="noopener">${externalIconSVG()}${esc(t('personalHomepage'))}</a>`:''}
     </div>`:`<div class="designer-box">
       <div class="ds-copy"><div class="ds-name">${bi('knowDesigner')}</div><div class="ds-id">${bi('getInTouch')}</div></div>
       <button class="btn sm" data-act="suggestdesigner" data-slug="${esc(slug)}">✎ ${esc(t('suggestDesigner'))}</button>
