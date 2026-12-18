@@ -2013,7 +2013,7 @@ function categoryCount(slug){return browseIcons().filter(i=>i.categorySlugs.incl
 function designerCount(slug){
   let n=0;
   for(const a of DB.apps)for(const i of (a.icons||[]))
-    if(i&&!i.archivedAt&&(i.designer?.slug||'')===slug)n++;
+    if(i&&!i.archivedAt&&i.designer&&i.designer.slug===slug)n++;
   return n;
 }
 /* 外链规范化：纯域名 / 协议相对 / 拼写带引号一律补全为干净的 https 绝对地址 */
@@ -2128,6 +2128,7 @@ function upTime(v){const t=Date.parse(v||'');return isNaN(t)?0:t}
 /* 第 63 轮 · 变体独立更新时间：只 stamp 被编辑的那枚图标，
    应用级 updatedAt 仍取最新一次编辑，保证「当日更新」与 sort=updated 不回退。 */
 function markIconUpdated(a,i){
+  preserveEntryTime(a);
   const t=nowISO();
   if(i)i.updatedAt=t;
   const prev=Date.parse(a&&a.updatedAt||'')||0;
@@ -2300,7 +2301,7 @@ async function addPromoImages(slug){
     else{const u=cleanUrl(raw);if(u){let w=0,h=0;try{const im=await new Promise((res,rej)=>{const x=new Image();x.onload=()=>res(x);x.onerror=rej;x.src=u});w=im.naturalWidth||0;h=im.naturalHeight||0}catch(e){}list.push({id:uid(),url:u,w,h});n++}}
   }
   if(!n){toast('没有可用的图片');return}
-  a.app.promoImages=list;a.updatedAt=nowISO();
+  a.app.promoImages=list;stampAppEdited(a);
   log('为 '+a.app.name+' 添加 '+n+' 张宣传图');save();toast('已添加 '+n+' 张宣传图');viewAdminAppEdit(slug);
 }
 /* 从 App Store 自动拉取高清宣传图：服务端抓官方页拿 CDN 地址，前端 canvas 下载压缩 */
@@ -2326,7 +2327,7 @@ async function fetchPromoFromStore(slug){
     }catch(e){}
   }
   if(!n){toast('宣传图下载失败，请手动添加');return}
-  a.app.promoImages=list;a.updatedAt=nowISO();
+  a.app.promoImages=list;stampAppEdited(a);
   log('从 App Store 拉取 '+n+' 张宣传图：'+a.app.name);save();viewAdminAppEdit(slug);
   toast('已拉取 '+n+' 张宣传图');
 }
@@ -2356,27 +2357,27 @@ function readPromoImageUrl(src){
 }
 function removePromoImage(slug,id){
   const a=appBySlug(slug);if(!a)return;
-  a.app.promoImages=promoImagesOf(a).filter(x=>x.id!==id);a.updatedAt=nowISO();save();viewAdminAppEdit(slug);
+  a.app.promoImages=promoImagesOf(a).filter(x=>x.id!==id);stampAppEdited(a);save();viewAdminAppEdit(slug);
 }
 function deletePromoSelected(slug){
   const a=appBySlug(slug);if(!a)return;
   const box=$('#pm-list');if(!box)return;
   const ids=new Set(Array.from(box.querySelectorAll('input[type=checkbox]:checked')).map(x=>x.value));
   if(!ids.size){toast('请先勾选要删除的图');return}
-  a.app.promoImages=promoImagesOf(a).filter(x=>!ids.has(x.id||''));a.updatedAt=nowISO();save();viewAdminAppEdit(slug);toast('已删除 '+ids.size+' 张');
+  a.app.promoImages=promoImagesOf(a).filter(x=>!ids.has(x.id||''));stampAppEdited(a);save();viewAdminAppEdit(slug);toast('已删除 '+ids.size+' 张');
 }
 function deletePromoAll(slug){
   const a=appBySlug(slug);if(!a)return;
   if(!promoImagesOf(a).length){toast('没有宣传图');return}
   if(!confirm('确定清空该应用的全部宣传图？'))return;
-  a.app.promoImages=[];a.updatedAt=nowISO();save();viewAdminAppEdit(slug);toast('已清空宣传图');
+  a.app.promoImages=[];stampAppEdited(a);save();viewAdminAppEdit(slug);toast('已清空宣传图');
 }
 function movePromoImage(slug,id,dir){
   const a=appBySlug(slug);if(!a)return;
   const list=promoImagesOf(a),i=list.findIndex(x=>(x.id||'')===id),j=i+dir;
   if(i<0||j<0||j>=list.length)return;
   [list[i],list[j]]=[list[j],list[i]];
-  a.app.promoImages=list;a.updatedAt=nowISO();save();viewAdminAppEdit(slug);
+  a.app.promoImages=list;stampAppEdited(a);save();viewAdminAppEdit(slug);
 }
 function relatedImagesOf(a){
   const v=a?.app?.relatedImages;
@@ -2748,20 +2749,21 @@ async function doImport(i){
     const enc=encodeImportedIcon(await imageFromBlob(await fetchArtworkBlob(r.artwork)));
     const slug0=safeSlug(r.name,'app');let slug=slug0,n=2;
     while(appBySlug(slug))slug=slug0+'-'+(n++);
-    /* 三个时间口径分开写：
-       - collectedAt（收录日期）= 导入当天日期；updatedAt（编辑日期）= 当前精确时间 nowISO()
-         （只写日期会让新应用在按更新时间排序时落在当天最后）；
-       - globalReleaseDate（全球最早上线）= iTunes releaseDate；
-       - 图标 date（图标上线日，首页排序用）仍是 iTunes 当前版本发布日，保持线上排序口径不变。
-       开发者网站取 iTunes sellerUrl；版本元数据一并回填，供更新提醒使用。 */
+    /* 上线日、收录日、录入时间、编辑时间分开写：
+       - date / globalReleaseDate = 商店上线日，不参与默认排序；
+       - collectedAt = 导入当天的收录日期；
+       - enteredAt = 这一次导入的时刻，只写一次；
+       - updatedAt = 同一时刻，作为编辑时间。 */
+    const now=nowISO();
     const today=updToday();
     const date=r.date||today;
     DB.apps.unshift({app:{name:r.name,slug,storeUrl:r.storeUrl,website:r.website||'',
       developer:{id:uid(),slug:safeSlug(r.developer,'developer'),name:r.developer},
       categories:[importCategory(r.genre)]},
       icons:[{id:uid(),url:enc.url,hdUrl:enc.hdUrl,platform:importPlatformSlug(r.entity),type:'default',
-        variantName:null,palette:enc.palette,date,isHistorical:false,styles:[],style:null,designer:null}],
-      defaultIconUrl:enc.url,collectedAt:today,updatedAt:nowISO(),
+        variantName:null,palette:enc.palette,date,isHistorical:false,styles:[],style:null,designer:null,
+        updatedAt:now,enteredAt:now}],
+      defaultIconUrl:enc.url,collectedAt:today,updatedAt:nowISO(),enteredAt:nowISO(),
       globalReleaseDate:r.globalDate||'',lastVersionReleaseDate:r.versionDate||'',latestVersion:r.version||''});
     log('从 App Store 导入：'+r.name);save();r.exists=true;r.slug=slug;
     toast('已导入 '+r.name+'（含 1024px 高清图标）',3200);
@@ -2996,24 +2998,21 @@ function restoreAppsAside(k){
   const set=(id,v)=>{const el=$('#'+id);if(el&&v!=null)el.value=v};
   set('import-q',k.iq);set('import-entity',k.entity);set('import-country',k.country);
 }
-/* 列表「更新日期」优先显示应用 updatedAt。只有日期时，用同一天里图标的时分秒区分先后。 */
+/* 带 T 的才是本站编辑时钟。纯日期是上线/收录日期，不参与编辑排序。 */
+function clockStamp(v){
+  const s=String(v||'');
+  if(s.indexOf('T')<0)return 0;
+  const t=Date.parse(s);
+  return isNaN(t)?0:t;
+}
+/* 编辑时间：应用和图标上最晚的一条真实时钟。没有则记 0，不回退到上线日期。 */
 function adminUpdateStamp(a){
-  /* 最后一次编辑：应用 updatedAt 与所有图标 updatedAt 取最大值，
-     变体编辑也能把整个应用排到前面。都没有时间时退回默认图标的收录日期。 */
-  let best=Date.parse((a&&a.updatedAt)||'')||0;
-  /* 历史数据里 updatedAt 可能只有日期（如 2026-12-15），Date.parse 会当成当天零点，
-     导致当天新录入的应用排在最后。纯日期视为当天末尾，让它按预期排前面。 */
-  if(/^\d{4}-\d{2}-\d{2}$/.test(String(a&&a.updatedAt||'').trim())){
-    const end=Date.parse(String(a.updatedAt).trim()+'T23:59:59.999Z');
-    if(!isNaN(end))best=end;
-  }
-  for(const ic of ((a&&a.icons)||[])){
-    const t=Date.parse((ic&&ic.updatedAt)||'');
-    if(!isNaN(t)&&t>best)best=t;
-  }
-  if(best)return best;
-  const d=Date.parse((defaultIcon(a)||{}).date||'');
-  return isNaN(d)?0:d;
+  let best=0;
+  const consider=v=>{const t=clockStamp(v);if(t>best)best=t};
+  if(a)consider(a.updatedAt);
+  const icons=(a&&a.icons)||[];
+  for(let i=0;i<icons.length;i++)consider(icons[i]&&icons[i].updatedAt);
+  return best;
 }
 /* 应用信息空缺项：每项一个稳定 key，用于「信息空缺」筛选。
    与列表展示字段一致，覆盖 storeUrl/官网/全球上线/版本/开发者/分类/设计师/色板/高清图/图标。 */
@@ -3045,6 +3044,29 @@ function appFieldMissing(a,k){
     case 'icon':return !icons.length||!a.defaultIconUrl;
     default:return false;
   }
+}
+/* 每次编辑保存的时间就是现在。不管原来的 updatedAt 是上线日期还是一个更晚的纯日期，都改写成现在。
+   先把已有的录入时间固定下来，避免这次编辑变成新的录入时间。 */
+function stampAppEdited(a){
+  if(!a)return;
+  preserveEntryTime(a);
+  a.updatedAt=nowISO();
+}
+/* 旧应用没有 enteredAt。编辑或加变体之前，把当时的录入时间抄下来：
+   有真实时钟就用最早的那一条，没有就记空字符串，表示「不要再用以后的编辑时间顶上」。
+   已经有 enteredAt 的（含空字符串）一律不再改。新建应用在创建时另写 now，不走这里。 */
+function preserveEntryTime(a){
+  if(!a||Object.prototype.hasOwnProperty.call(a,'enteredAt'))return;
+  let best=0;
+  const consider=v=>{const t=clockStamp(v);if(t&&(!best||t<best))best=t};
+  consider(a.updatedAt);
+  const icons=(a&&a.icons)||[];
+  for(let i=0;i<icons.length;i++)consider(icons[i]&&icons[i].updatedAt);
+  a.enteredAt=best?new Date(best).toISOString():'';
+}
+function adminEditDateText(a){
+  const t=adminUpdateStamp(a);
+  return t?new Date(t).toISOString().slice(0,10):'—';
 }
 function sortAdminApps(apps,dir){
   if(dir!=='asc'&&dir!=='desc')return apps;
@@ -3121,7 +3143,7 @@ function viewAdminApps(){
       <td><a class="app-name" href="#/admin/apps/${esc(a.app.slug)}" title="${esc(a.app.name)}">${esc(a.app.name)}</a><div class="app-slug tiny" title="${esc(a.app.slug)}">${esc(a.app.slug)}</div></td>
       <td><div class="cat-tags">${(a.app.categories||[]).map(c=>`<span class="tag">${esc(catName(c))}</span>`).join('')||'<span class="tiny">—</span>'}</div></td>
       <td${tip}>${active}</td>
-      <td>${esc(adminDateText(a.updatedAt||defaultIcon(a)?.date))}</td>
+      <td>${esc(adminEditDateText(a))}</td>
       <td>${a.globalReleaseDate?esc(a.globalReleaseDate):'<span class="tiny">—</span>'}</td>
       <td><div class="app-ops"><input type="checkbox" class="app-check" data-slug="${esc(a.app.slug)}" title="选择 ${esc(a.app.name)}，用于批量删除" ${ADMIN.selectedApps.has(a.app.slug)?'checked':''}><a class="btn sm" href="#/admin/apps/${esc(a.app.slug)}">编辑</a></div></td></tr>`;
     }).join('')}</tbody></table>
@@ -3247,7 +3269,7 @@ async function saveNewApp(){
      updatedAt 记为当前精确时间 nowISO()——若只写日期字符串（当天零点），
      按更新时间排序时新录入应用会排到当天最后，故必须用带时分秒的时间戳。 */
   DB.apps.unshift({app,
-    icons:[{id:uid(),url,hdUrl:hd,platform:$('#na-type')?.value||defaultTypeSlug(),type:'default',variantName:null,palette:pal,date,isHistorical:false,...styleFields(checkedValues('na-styles')),designer:null}],defaultIconUrl:url,collectedAt:date,globalReleaseDate:globalDate,updatedAt:nowISO()});
+    icons:[{id:uid(),url,hdUrl:hd,platform:$('#na-type')?.value||defaultTypeSlug(),type:'default',variantName:null,palette:pal,date,isHistorical:false,...styleFields(checkedValues('na-styles')),designer:null,updatedAt:nowISO(),enteredAt:nowISO()}],defaultIconUrl:url,collectedAt:date,globalReleaseDate:globalDate,updatedAt:nowISO(),enteredAt:nowISO()});
   log('新建应用：'+name);save(DB.apps[0].icons[0]);closeModal();toast('应用已创建');go('/admin/apps/'+slug);
 }
 
@@ -3378,12 +3400,12 @@ async function addRelatedImages(slug){
     }
   }
   if(!n){toast('没有可用的图片');return}
-  a.app.relatedImages=list;a.updatedAt=nowISO();
+  a.app.relatedImages=list;stampAppEdited(a);
   log('为 '+a.app.name+' 添加 '+n+' 张相关图片');save();toast('已添加 '+n+' 张相关图片');viewAdminAppEdit(slug);
 }
 function removeRelatedImage(slug,id){
   const a=appBySlug(slug);if(!a)return;
-  a.app.relatedImages=relatedImagesOf(a).filter(x=>x.id!==id);a.updatedAt=nowISO();
+  a.app.relatedImages=relatedImagesOf(a).filter(x=>x.id!==id);stampAppEdited(a);
   log('删除 '+a.app.name+' 的一张相关图片');save();toast('已删除，可用「放弃更改」恢复');viewAdminAppEdit(slug);
 }
 function deleteRelatedImages(slug,ids){
@@ -3392,7 +3414,7 @@ function deleteRelatedImages(slug,ids){
   const keep=all.filter(x=>!set.has(String(x.id||''))),n=all.length-keep.length;
   if(!n){toast('请先勾选要删除的图片');return}
   if(!window.confirm('确定删除选中的 '+n+' 张相关图片吗？\n\n删除先暂存本机，点「发布到线上」后访客才看到；发布前可用「放弃更改」恢复。'))return;
-  a.app.relatedImages=keep;a.updatedAt=nowISO();
+  a.app.relatedImages=keep;stampAppEdited(a);
   log('批量删除 '+a.app.name+' 的 '+n+' 张相关图片');save();toast('已删除 '+n+' 张相关图片');viewAdminAppEdit(slug);
 }
 function moveRelatedImage(slug,id,dir){
@@ -3400,7 +3422,7 @@ function moveRelatedImage(slug,id,dir){
   const list=relatedImagesOf(a),i=list.findIndex(x=>x.id===id),j=i+dir;
   if(i<0||j<0||j>=list.length)return;
   [list[i],list[j]]=[list[j],list[i]];
-  a.app.relatedImages=list;a.updatedAt=nowISO();save();viewAdminAppEdit(slug);
+  a.app.relatedImages=list;stampAppEdited(a);save();viewAdminAppEdit(slug);
 }
 function iconEditHTML(a,i){
   const dupShared=!!i.url&&a.icons.some(x=>x!==i&&String(x.url||'')===String(i.url||''));
@@ -3454,13 +3476,15 @@ function setIconDate(slug,id,v){
   i.date=v||'';markIconUpdated(a,i);
   log('修改 '+a.app.name+' 的图标日期');save();toast('日期已保存');
 }
-/* 收录日期的权威值是 app.collectedAt（首次收录日），主图标的 date 只是它的同步副本：
-   首页默认排序、更新记录仍按主图标 date 分组，保持历史线上口径不变。
-   应用 updatedAt 是编辑时钟（编辑日期）：发布合并只留下时间戳不更旧的那一版。
+/* 收录日期的权威值是 app.collectedAt（首次收录日），主图标的 date 只是它的同步副本。
+   录入时间是 enteredAt，编辑时间是带时分秒的 updatedAt。上线日不参与这两项排序。
+   发布合并只留下时间戳不更旧的那一版。
    把收录日期写进 updatedAt 时，早于上次编辑的日期会被当成旧草稿丢掉，
    图标 date 也因为图标 updatedAt 没变而留在线上的旧值。
-   这里只改主图标 date，并把该图标的 updatedAt 推到比原来新，发布才会收下。 */
+   这里只改主图标 date，并把该图标的 updatedAt 推到比原来新，发布才会收下。
+   应用级编辑时间由 stampAppEdited 另记，不把收录日期本身写进去。 */
 function applyCollectionDate(a,d){
+  preserveEntryTime(a);
   const ic=defaultIcon(a);
   if(!a||!ic||!d)return false;
   if(String(ic.date||'').slice(0,10)===d)return false;
@@ -3475,6 +3499,7 @@ function setAppDate(slug,v){
   const a=appBySlug(slug);if(!a)return;
   const d=v||nowISO().slice(0,10);
   applyCollectionDate(a,d);
+  stampAppEdited(a);
   log('修改应用日期：'+a.app.name);save();toast('日期已保存');
 }
 function saveAppDetails(slug){
@@ -3499,9 +3524,8 @@ function saveAppDetails(slug){
   /* 全球最早上线日期与收录日期是两个独立字段，分开保存，互不影响。 */
   const gd=$('#ed-global')?.value;
   if(gd!==undefined)a.globalReleaseDate=gd;
-  /* 编辑日期口径 = 每次编辑保存的时间；只要保存就推进 a.updatedAt，
-     不能因为日期没变就不更新（旧逻辑只在无日期时才写，导致编辑不刷新时间）。 */
-  a.updatedAt=nowISO();
+  /* 保存即推进编辑时间；先固定录入时间，不把收录日期抄进 updatedAt。 */
+  stampAppEdited(a);
   log('更新应用信息：'+a.app.name);save();toast('已保存');viewAdminAppEdit(slug);
 }
 function addIconModal(slug){
@@ -3522,9 +3546,12 @@ async function saveAddIcon(slug){
   if(!a.app.developer){toast('该应用还没有开发者，请先在「应用信息」中填写');return}
   const variant=$('#ai-variant').value.trim();
   const r=await readImage(f),dslug=$('#ai-designer').value,d=DB.designers.find(x=>x.slug===dslug);
+  preserveEntryTime(a);
+  const now=nowISO();
   const newIcon={id:uid(),url:r.dataUrl,hdUrl:r.hdUrl,platform:$('#ai-platform').value,type:variant?'variant':'default',variantName:variant||null,
     palette:r.palette,date:$('#ai-date').value||'',isHistorical:false,...styleFields(checkedValues('ai-styles')),
-    designer:d?{id:d.id,slug:d.slug,name:d.name,avatarUrl:d.avatarUrl,twitter:d.twitter,website:d.website}:null};
+    designer:d?{id:d.id,slug:d.slug,name:d.name,avatarUrl:d.avatarUrl,twitter:d.twitter,website:d.website}:null,
+    enteredAt:now};
   a.icons.push(newIcon);markIconUpdated(a,newIcon);log('为 '+a.app.name+' 添加图标');save(newIcon);closeModal();toast('图标已添加');viewAdminAppEdit(slug);
 }
 function updateIconFile(slug,iconId){
@@ -3547,6 +3574,7 @@ async function saveUpdateIcon(slug,iconId){
   let r;try{r=await readImage(f)}catch(e){toast('图片读取失败，请换一张图片');return}
   /* 第 63 轮：只改这一枚变体，绝不把新图写进其它变体；并单独记该图标的更新时间 */
   const dup=(a.icons||[]).some(x=>x!==i&&(String(x.url||'')===r.dataUrl||String(x.hdUrl||'')===r.hdUrl));
+  preserveEntryTime(a);
   i.url=r.dataUrl;i.hdUrl=r.hdUrl;i.palette=r.palette;i.updatedAt=nowISO();
   if(wasDefault||!a.defaultIconUrl)a.defaultIconUrl=r.dataUrl;
   a.updatedAt=i.updatedAt;
@@ -3613,7 +3641,7 @@ function acceptSuggestion(id){
   let d=DB.designers.find(x=>x.name.trim().toLowerCase()===s.name.trim().toLowerCase());
   if(!d){d={id:uid(),slug:safeSlug(s.name,'designer'),name:s.name,avatarUrl:'',twitter:s.twitter||'',website:s.website||'',count:0};DB.designers.unshift(d)}
   const a=appBySlug(s.appSlug);
-  if(a){const ic=defaultIcon(a);if(ic)ic.designer={id:d.id,slug:d.slug,name:d.name,avatarUrl:d.avatarUrl,twitter:d.twitter,website:d.website};a.updatedAt=nowISO()}
+  if(a){const ic=defaultIcon(a);if(ic)ic.designer={id:d.id,slug:d.slug,name:d.name,avatarUrl:d.avatarUrl,twitter:d.twitter,website:d.website};stampAppEdited(a)}
   d.count=(d.count||0)+1;s.status='accepted';log('通过设计师推荐：'+s.name+' → '+s.appName);save();toast('已通过 · 设计师署名已写入');viewAdminDesigners();
 }
 function dismissSuggestion(id){

@@ -5,6 +5,15 @@ import vm from 'node:vm';
 
 const admin = fs.readFileSync(new URL('../admin.html', import.meta.url), 'utf8');
 const index = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+function extractFn(name, s) {
+  const i = s.indexOf('function ' + name + '(');
+  if (i < 0) throw new Error('缺少函数 ' + name);
+  let d = 0, st = false;
+  for (let j = i; j < s.length; j++) {
+    if (s[j] === '{') { d++; st = true; }
+    else if (s[j] === '}') { d--; if (st && d === 0) return s.slice(i, j + 1); }
+  }
+}
 
 test('快速上传模块已删除', () => {
   assert.ok(!admin.includes('async function quickUpload'), 'quickUpload 函数应删除');
@@ -48,7 +57,7 @@ test('App Store 导入自动填充上线日/官网/更新时间', () => {
   assert.ok(admin.includes('latestVersion:r.version'), '版本号回填');
   // 写入：收录日期/编辑日期=今天，官网取自导入结果，图标上线日仍是版本发布日
   assert.ok(admin.includes('website:r.website||\'\''), '导入写入官网');
-  assert.ok(admin.includes('collectedAt:today,updatedAt:nowISO()'), '收录日期为当天、更新时间为精确时间');
+  assert.ok(admin.includes('collectedAt:today,updatedAt:nowISO(),enteredAt:nowISO()'), '收录日期为当天、更新时间和录入时间是精确时间');
   assert.ok(admin.includes('globalReleaseDate:r.globalDate'), '导入写入全球上线日');
 });
 
@@ -63,7 +72,7 @@ test('列表列名改为更新时间与上线时间', () => {
   assert.ok(admin.includes('<th>更新时间</th><th>上线时间</th>'), '应有两列');
   assert.ok(!admin.includes('<th>更新日期</th>'), '不应再有更新日期列名');
   assert.ok(admin.includes('a.globalReleaseDate?esc(a.globalReleaseDate)'), '上线时间显示全球首发');
-  assert.ok(admin.includes('esc(adminDateText(a.updatedAt||defaultIcon(a)?.date))'), '更新时间显示 updatedAt');
+  assert.ok(admin.includes('esc(adminEditDateText(a))'), '更新时间显示带时分秒的编辑时间');
 });
 
 test('编辑保存时总是推进更新时间', () => {
@@ -118,19 +127,14 @@ test('后台日期默认值统一用 UTC+8 的 updToday，无裸 UTC 日期', ()
   assert.ok(admin.includes('value="${updToday()}"'), '新建/添加图标默认日期用 updToday');
 });
 
-test('最新录入应用排最前：纯日期 updatedAt 视为当天末尾，新建写入精确时间', () => {
-  // 写入端：新建/导入用 nowISO()（带时分秒），不再用纯日期
-  assert.ok(admin.includes('collectedAt:date,globalReleaseDate:globalDate,updatedAt:nowISO()'),
+test('新建写入精确编辑时间，纯日期不当作编辑时间', () => {
+  assert.ok(admin.includes('collectedAt:date,globalReleaseDate:globalDate,updatedAt:nowISO(),enteredAt:nowISO()'),
     '新建应用 updatedAt 应为精确时间');
-  assert.ok(admin.includes('collectedAt:today,updatedAt:nowISO()'), '导入应用 updatedAt 应为精确时间');
-  // 读取端：历史纯日期 updatedAt 兜底为当天末尾，排当天最前
-  assert.ok(admin.includes("'T23:59:59.999Z'"), '纯日期应视为当天末尾');
-  // 真正执行 adminUpdateStamp 验证排序
-  const fnSrc = admin.match(/function adminUpdateStamp\(a\)\{[\s\S]*?\n\}/)[0];
+  assert.ok(admin.includes('collectedAt:today,updatedAt:nowISO(),enteredAt:nowISO()'), '导入应用 updatedAt 应为精确时间');
+  const fnSrc = extractFn('clockStamp', admin) + '\n' + extractFn('adminUpdateStamp', admin);
   const ctx = { defaultIcon: () => ({}) };
   vm.createContext(ctx);
   vm.runInContext(fnSrc + '\nthis.f = adminUpdateStamp;', ctx);
-  const tNewOnly = ctx.f({ updatedAt: '2026-12-15', icons: [] });
-  const tEdited = ctx.f({ updatedAt: '2026-12-15T08:30:00.000Z', icons: [] });
-  assert.ok(tNewOnly > tEdited, '纯日期(新录入)应排在当天精确时间编辑之前');
+  assert.equal(ctx.f({ updatedAt: '2026-12-15', icons: [] }), 0, '纯日期不是编辑时间');
+  assert.ok(ctx.f({ updatedAt: '2026-12-15T08:30:00.000Z', icons: [] }) > 0, '带时分秒的才是编辑时间');
 });

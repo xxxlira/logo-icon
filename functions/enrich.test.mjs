@@ -31,8 +31,8 @@ test('上线时间排序使用全球首发日期（异常/缺失回退收录日�
   assert.ok(index.includes('const releaseOf=i=>'), '上线排序应使用全球首发');
   assert.ok(index.includes("i.globalRelease&&Date.parse(i.globalRelease)"), '应解析全球首发日期');
   assert.ok(index.includes('g<=Date.now()'), '应排除未来异常日期');
-  // 默认排序仍用收录日期，未被改动
-  assert.ok(index.includes('return list.slice().sort((x,y)=>upTime(y.uploadedAt)-upTime(x.uploadedAt))'));
+  // 默认排序是录入时间，不是上线日
+  assert.ok(index.includes('return list.slice().sort((x,y)=>entryTime(y)-entryTime(x))'));
 });
 
 test('后台有更新核查提醒，且只提醒不自动改', () => {

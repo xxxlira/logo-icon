@@ -27,7 +27,7 @@ test('类型筛选走查询参数，不进路径（边缘路由白名单不含 t
 });
 
 test('设计师统计按当前板块口径，且无匹配不显示', () => {
-  assert.ok(html.includes('designerCount(d.slug,icons)'), '设计师统计应传当前板块 icons');
+  assert.ok(html.includes('designerCount(d.slug,sectionVariantIcons(p))'), '设计师统计应传当前板块的全部变体');
   assert.ok(html.includes('.filter(o=>o.count>0)'), '无匹配设计师应过滤');
 });
 

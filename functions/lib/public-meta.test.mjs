@@ -71,7 +71,15 @@ test('sitemap lists apps, categories, styles, updates, and about', () => {
   assert.match(xml, /\/apps\/luma</);
   assert.match(xml, /<lastmod>20\d\d-\d\d-\d\d<\/lastmod>/);
   const n = xml.split('<url>').length - 1;
-  assert.equal(n, 1 + 3 + 1 + db.categories.length + db.styles.length + db.apps.length);
+  const colorPages = 11;
+  const designerPages = db.designers.filter(d => {
+    const ss = String((d && (d.slug || d.name)) || '').toLowerCase();
+    return ss && db.apps.some(a => (a.icons || []).some(ic => {
+      const x = ic && ic.designer;
+      return x && String(x.slug || x.name || '').toLowerCase() === ss;
+    }));
+  }).length;
+  assert.equal(n, 1 + 3 + 1 + db.categories.length + db.styles.length + colorPages + designerPages + db.apps.length + 2);
   const split = buildSitemapFiles(db, { limit: 2 });
   assert.match(split['sitemap.xml'], /<sitemapindex/);
   assert.ok(split['sitemap-1.xml']);

@@ -44,11 +44,12 @@ test('空缺筛选对真实数据判断正确', () => {
 test('默认排序为更新日期新到旧，无日期排最后', () => {
   const f = new Function(
     "function defaultIcon(a){return (a.icons||[])[0]||{}};" +
+    extractFn('clockStamp', admin) + '\n' +
     extractFn('adminUpdateStamp', admin) + '\n' + extractFn('sortAdminApps', admin) +
     '\nreturn { sortAdminApps };'
   )();
-  const a = { app: { name: 'old' }, icons: [{ updatedAt: '2020-01-01' }], updatedAt: '2020-01-01' };
-  const b = { app: { name: 'new' }, icons: [{ updatedAt: '2026-12-10' }], updatedAt: '2026-12-10' };
+  const a = { app: { name: 'old' }, icons: [{ updatedAt: '2020-01-01T00:00:00.000Z' }], updatedAt: '2020-01-01T00:00:00.000Z' };
+  const b = { app: { name: 'new' }, icons: [{ updatedAt: '2026-12-10T08:00:00.000Z' }], updatedAt: '2026-12-10T08:00:00.000Z' };
   const c = { app: { name: 'none' }, icons: [{}] };
   const sorted = f.sortAdminApps([a, c, b], 'desc');
   assert.equal(sorted[0].app.name, 'new', '新的在前');

@@ -355,6 +355,27 @@ function itemTs(o) {
   const v = Date.parse((o && (o.updatedAt || o.createdAt || o.date)) || '');
   return isNaN(v) ? 0 : v;
 }
+/* 录入时间只写一次。合并时留下更早的那条真实时钟；
+   一边已经把「没有录入时钟」记成空字符串时，不要被另一边没有该字段的旧对象抹掉。 */
+function enteredClock(v) {
+  const s = String(v || '');
+  if (s.indexOf('T') < 0) return 0;
+  const t = Date.parse(s);
+  return isNaN(t) ? 0 : t;
+}
+function keepEnteredAt(picked, draft, base) {
+  if (!picked) return picked;
+  const dHas = !!(draft && Object.prototype.hasOwnProperty.call(draft, 'enteredAt'));
+  const bHas = !!(base && Object.prototype.hasOwnProperty.call(base, 'enteredAt'));
+  const dClock = enteredClock(draft && draft.enteredAt);
+  const bClock = enteredClock(base && base.enteredAt);
+  if (dClock && bClock) picked.enteredAt = dClock <= bClock ? draft.enteredAt : base.enteredAt;
+  else if (bClock) picked.enteredAt = base.enteredAt;
+  else if (dClock) picked.enteredAt = draft.enteredAt;
+  else if (dHas) picked.enteredAt = draft.enteredAt;
+  else if (bHas) picked.enteredAt = base.enteredAt;
+  return picked;
+}
 function mergeNamedList(base, incoming, keyFn, delList) {
   const out = Array.isArray(base) ? base.slice() : [];
   const idx = new Map();
@@ -441,7 +462,8 @@ function mergeIncremental(draft, baseline, deletions, draftSince) {
       out.push(pick); used.add(id);
     }
     for (const ic of baseIcons) if (ic && ic.id && !used.has(ic.id)) out.push(ic);
-    apps[i] = reuseAppMedia(ts(d) >= ts(b) ? { ...d, icons: out } : { ...b, icons: out }, b);
+    const picked = ts(d) >= ts(b) ? { ...d, icons: out } : { ...b, icons: out };
+    apps[i] = reuseAppMedia(keepEnteredAt(picked, d, b), b);
   }
   const delApps = delMapOf(del.apps, baseTs);
   const deletedSlugs = [...delApps.keys()];
