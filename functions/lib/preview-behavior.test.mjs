@@ -231,6 +231,34 @@ test('adding an icon to an old app does not change its entry time', () => {
   assert.doesNotMatch(admin, /function stampAppEntered/);
 });
 
+test('promo image edits freeze the old entry time before stamping the edit', () => {
+  const now = '2026-12-18T02:20:00.000Z';
+  const names = ['addPromoImages', 'fetchPromoFromStore', 'removePromoImage', 'deletePromoSelected', 'deletePromoAll', 'movePromoImage'];
+  for (const name of names) {
+    const src = extractFunction(admin, name);
+    assert.match(src, /stampAppEdited\(a\)/, name);
+    assert.doesNotMatch(src, /a\.updatedAt=nowISO\(\)/, name);
+  }
+  const { stampAppEdited } = loadFns(
+    admin,
+    ['clockStamp', 'preserveEntryTime', 'stampAppEdited'],
+    "const nowISO=()=>'" + now + "';"
+  );
+  const { appEntryTime } = loadFns(pub, ['isClock', 'appEntryTime']);
+  const noClock = { updatedAt: '2026-11-16', icons: [{ date: '2026-11-16', updatedAt: '2026-11-16' }], app: { promoImages: [] } };
+  noClock.app.promoImages = [{ id: 'p1', url: '/promo/a.webp' }];
+  stampAppEdited(noClock);
+  assert.equal(noClock.enteredAt, '');
+  assert.equal(appEntryTime(noClock), 0);
+  assert.equal(noClock.updatedAt, now);
+  const hadClock = { updatedAt: '2026-11-10T02:14:00.000Z', icons: [{ updatedAt: '2026-11-10T02:14:00.000Z' }] };
+  const before = appEntryTime(hadClock);
+  stampAppEdited(hadClock);
+  assert.equal(hadClock.enteredAt, '2026-11-10T02:14:00.000Z');
+  assert.equal(appEntryTime(hadClock), before);
+  assert.equal(hadClock.updatedAt, now);
+});
+
 test('detail HD logo reserves a box so the grain loading state can paint', () => {
   assert.match(pub, /\.lb-overlay \.lb-stage \.lb-img\.imgfx\{width:min\(86vw,76vh,1100px\);height:min\(86vw,76vh,1100px\)\}/);
   assert.match(pub, /\.lb-overlay \.lb-stage \.lb-img\.imgfx\{width:min\(92vw,66vh\);height:min\(92vw,66vh\)\}/);

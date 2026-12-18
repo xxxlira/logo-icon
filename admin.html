@@ -2301,7 +2301,7 @@ async function addPromoImages(slug){
     else{const u=cleanUrl(raw);if(u){let w=0,h=0;try{const im=await new Promise((res,rej)=>{const x=new Image();x.onload=()=>res(x);x.onerror=rej;x.src=u});w=im.naturalWidth||0;h=im.naturalHeight||0}catch(e){}list.push({id:uid(),url:u,w,h});n++}}
   }
   if(!n){toast('没有可用的图片');return}
-  a.app.promoImages=list;a.updatedAt=nowISO();
+  a.app.promoImages=list;stampAppEdited(a);
   log('为 '+a.app.name+' 添加 '+n+' 张宣传图');save();toast('已添加 '+n+' 张宣传图');viewAdminAppEdit(slug);
 }
 /* 从 App Store 自动拉取高清宣传图：服务端抓官方页拿 CDN 地址，前端 canvas 下载压缩 */
@@ -2327,7 +2327,7 @@ async function fetchPromoFromStore(slug){
     }catch(e){}
   }
   if(!n){toast('宣传图下载失败，请手动添加');return}
-  a.app.promoImages=list;a.updatedAt=nowISO();
+  a.app.promoImages=list;stampAppEdited(a);
   log('从 App Store 拉取 '+n+' 张宣传图：'+a.app.name);save();viewAdminAppEdit(slug);
   toast('已拉取 '+n+' 张宣传图');
 }
@@ -2357,27 +2357,27 @@ function readPromoImageUrl(src){
 }
 function removePromoImage(slug,id){
   const a=appBySlug(slug);if(!a)return;
-  a.app.promoImages=promoImagesOf(a).filter(x=>x.id!==id);a.updatedAt=nowISO();save();viewAdminAppEdit(slug);
+  a.app.promoImages=promoImagesOf(a).filter(x=>x.id!==id);stampAppEdited(a);save();viewAdminAppEdit(slug);
 }
 function deletePromoSelected(slug){
   const a=appBySlug(slug);if(!a)return;
   const box=$('#pm-list');if(!box)return;
   const ids=new Set(Array.from(box.querySelectorAll('input[type=checkbox]:checked')).map(x=>x.value));
   if(!ids.size){toast('请先勾选要删除的图');return}
-  a.app.promoImages=promoImagesOf(a).filter(x=>!ids.has(x.id||''));a.updatedAt=nowISO();save();viewAdminAppEdit(slug);toast('已删除 '+ids.size+' 张');
+  a.app.promoImages=promoImagesOf(a).filter(x=>!ids.has(x.id||''));stampAppEdited(a);save();viewAdminAppEdit(slug);toast('已删除 '+ids.size+' 张');
 }
 function deletePromoAll(slug){
   const a=appBySlug(slug);if(!a)return;
   if(!promoImagesOf(a).length){toast('没有宣传图');return}
   if(!confirm('确定清空该应用的全部宣传图？'))return;
-  a.app.promoImages=[];a.updatedAt=nowISO();save();viewAdminAppEdit(slug);toast('已清空宣传图');
+  a.app.promoImages=[];stampAppEdited(a);save();viewAdminAppEdit(slug);toast('已清空宣传图');
 }
 function movePromoImage(slug,id,dir){
   const a=appBySlug(slug);if(!a)return;
   const list=promoImagesOf(a),i=list.findIndex(x=>(x.id||'')===id),j=i+dir;
   if(i<0||j<0||j>=list.length)return;
   [list[i],list[j]]=[list[j],list[i]];
-  a.app.promoImages=list;a.updatedAt=nowISO();save();viewAdminAppEdit(slug);
+  a.app.promoImages=list;stampAppEdited(a);save();viewAdminAppEdit(slug);
 }
 function relatedImagesOf(a){
   const v=a?.app?.relatedImages;
