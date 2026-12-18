@@ -85,7 +85,7 @@ test('updates nav selection does not treat /app/updated as APP', () => {
   assert.equal(updatesNavState(Number.NaN).label, '更新记录');
   assert.deepEqual(updatesNavState(3), { label: '更新', count: 3 });
   assert.match(pub, /data-nav="updates"/);
-  assert.match(pub, /updateBadgeHTML\(onUpd\)/);
+  assert.match(pub, /function updateBadgeHTML\(active\)/);
   assert.match(pub, /appNavActive\(pf,r\.path,p\.get\('sort'\)\)/);
   assert.doesNotMatch(pub, /if\(!list\.length\)return ''/);
   assert.match(pub, /class="nav-link\$\{active\?' active':''\}" data-act="updates"/);
@@ -132,10 +132,14 @@ test('all-icons list sorts by entry time, not the store release date', () => {
   const byEdit = liveRows.slice().sort((a, b) => live.editTime(b) - live.editTime(a));
   const real = byEntry.find(r => r.app.name.includes('Real!'));
   assert.ok(real.enteredAt.startsWith('2026-12-11'));
-  assert.ok(byEntry.indexOf(real) < 15);
+  assert.ok(String(real.date).startsWith('2024'));
+  const byDate = liveRows.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+  assert.ok(byEntry.indexOf(real) < byDate.indexOf(real));
   const marcato = byEdit.find(r => r.app.name.startsWith('Marcato'));
   assert.equal(marcato.updatedAt, '2026-12-10T07:42:36.848Z');
-  assert.ok(byEdit[0].updatedAt.startsWith('2026-12-11'));
+  assert.ok(byEdit[0].updatedAt.includes('T'));
+  assert.ok(byEdit[0].updatedAt >= real.updatedAt);
+  assert.ok(!byEdit[0].app.name.startsWith('Marcato'));
   assert.ok(byEntry.filter(r => r.enteredAt).every(r => r.enteredAt.includes('T')));
   assert.ok(byEdit.filter(r => r.updatedAt).every(r => r.updatedAt.includes('T')));
 });
@@ -177,9 +181,8 @@ test('admin app list defaults to newest edit time and keeps manual directions', 
   assert.deepEqual(sortAdminApps(apps, 'asc').map(a => a.app.slug), ['early', 'late', 'icon-edit', 'none']);
   assert.equal(sortAdminApps(apps, ''), apps);
   assert.match(admin, /appSort:'desc'/);
-  assert.match(admin, /更新时间 · 从上到下/);
-  assert.match(admin, /更新时间 · 从下到上/);
-  assert.match(admin, /默认顺序/);
+  assert.match(admin, /更新时间 · 新→旧（默认）/);
+  assert.match(admin, /更新时间 · 旧→新/);
   assert.match(admin, /id="app-sort"/);
   assert.match(admin, /stampAppEdited\(a\)/);
   const { stampAppEdited } = loadFns(admin, ['clockStamp', 'preserveEntryTime', 'stampAppEdited'], "const nowISO=()=>'2026-12-11T08:00:00.000Z';");
@@ -251,8 +254,8 @@ test('retired og.png 404s instead of the html shell', async () => {
 });
 
 test('collection date writes the icon date publish keeps', () => {
-  assert.match(admin, /id="ed-date" value="\$\{esc\(String\(defaultIcon\(a\)\?\.date\|\|a\.updatedAt\|\|''\)\.slice\(0,10\)\)\}"/);
-  assert.match(admin, /if\(d\)applyCollectionDate\(a,d\)/);
+  assert.match(admin, /id="ed-date" value="\$\{esc\(collectedDateOf\(a\)\)\}"/);
+  assert.match(admin, /if\(d\)\{a\.collectedAt=d;applyCollectionDate\(a,d\)\}/);
   assert.doesNotMatch(admin, /a\.updatedAt=d;const ic=defaultIcon/);
   const { applyCollectionDate } = loadFns(admin, ['clockStamp', 'preserveEntryTime', 'applyCollectionDate'],
     "const nowISO=()=>'2026-12-10T03:00:00.000Z';\nfunction defaultIcon(a){return a.icons.find(i=>i.type==='default'&&!i.archivedAt)||a.icons[0]}");
@@ -297,6 +300,15 @@ test('collection date writes the icon date publish keeps', () => {
   const fixedOut = mergeIncremental(fixed, baseline, {}, '2026-12-10T03:00:00.000Z').p.apps[0];
   assert.equal(fixedOut.icons[0].date, '2024-06-15');
   assert.equal(fixedOut.icons[0].updatedAt, '2026-12-10T03:00:00.000Z');
+
+  const withEntry = JSON.parse(JSON.stringify(baseline));
+  withEntry.apps[0].enteredAt = '2026-11-01T00:00:00.000Z';
+  withEntry.apps[0].updatedAt = '2026-11-01T00:00:00.000Z';
+  const newerBase = JSON.parse(JSON.stringify(baseline));
+  newerBase.apps[0].updatedAt = '2026-12-20T00:00:00.000Z';
+  const keptEntry = mergeIncremental(withEntry, newerBase, {}, '2026-12-10T03:00:00.000Z').p.apps[0];
+  assert.equal(keptEntry.enteredAt, '2026-11-01T00:00:00.000Z');
+  assert.equal(keptEntry.updatedAt, '2026-12-20T00:00:00.000Z');
 });
 
 test('public theme toggle matches the site logo and stays off admin', () => {
@@ -322,8 +334,8 @@ test('public theme toggle matches the site logo and stays off admin', () => {
 test('a designer stays on the one icon that credits them', () => {
   assert.equal(pub.includes('ic?.designer||a.icons.find'), false);
   assert.match(pub, /const designer=\(ic&&ic\.designer\)\|\|null/);
-  assert.match(pub, /const base=p\.get\('designer'\)\?variantIcons\(\):browseIcons\(\)/);
-  const names = ['iconTime', 'defaultIcon', 'latestIcon', 'iconStyles', 'isClock', 'appEntryTime', 'appEditTime', 'iconBrowseRow', 'browseIcons', 'variantIcons'];
+  assert.match(pub, /p\.get\('designer'\)\?allIconRows\(\):browseIcons\(\)/);
+  const names = ['iconTime', 'defaultIcon', 'latestIcon', 'iconStyles', 'isClock', 'appEntryTime', 'appEditTime', 'iconBrowseRow', 'browseIcons', 'allIconRows'];
   const DB = {
     apps: [{
       app: { slug: 'flight', name: 'Flighty', categories: [] },
@@ -334,12 +346,12 @@ test('a designer stays on the one icon that credits them', () => {
       ],
     }],
   };
-  const api = new Function('DB', names.map(n => extractFunction(pub, n)).join('\n') + '\nreturn {browseIcons, variantIcons, latestIcon};')(DB);
+  const api = new Function('DB', names.map(n => extractFunction(pub, n)).join('\n') + '\nreturn {browseIcons, allIconRows, latestIcon};')(DB);
   const grid = api.browseIcons();
   assert.equal(grid.length, 1);
   assert.equal(grid[0].designerSlug, 'dmitri');
-  const credited = api.variantIcons().filter(i => i.designerSlug === 'dmitri');
-  const blank = api.variantIcons().filter(i => i.id === 'plain');
+  const credited = api.allIconRows().filter(i => i.designerSlug === 'dmitri');
+  const blank = api.allIconRows().filter(i => i.id === 'plain');
   assert.deepEqual(credited.map(i => i.id), ['dmitri']);
   assert.equal(blank[0].designerSlug, null);
 });
@@ -358,7 +370,7 @@ test('clicking a related image opens the public lightbox', () => {
 
 const FILTER_FNS = [
   'iconTime', 'defaultIcon', 'latestIcon', 'iconStyles', 'isClock', 'appEntryTime', 'appEditTime',
-  'iconBrowseRow', 'browseIcons', 'variantIcons',
+  'iconBrowseRow', 'browseIcons', 'allIconRows',
   'ensureTypes', 'isWebPlatform', 'sectionIcons', 'sectionVariantIcons',
   'categoryCount', 'designerCount', 'styleCount', 'noStyleCount',
   'colorGroupKey', 'colorFamily', 'activeColorGroups',

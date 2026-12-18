@@ -164,11 +164,28 @@ export function buildSitemapFiles(db, opt = {}) {
     }
     urls.push({ loc: abs('/zh/app/style/' + s.slug), lastmod: maxDay(times, generated) });
   }
+  /* 配色目录页：key 与前台 COLOR_GROUPS 一致，固定 11 个中频词落地页 */
+  const COLOR_KEYS = ['white', 'gray', 'black', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink'];
+  for (const key of COLOR_KEYS) urls.push({ loc: abs('/zh/app/color/' + key), lastmod: siteDay });
+  /* 设计师目录页：只为馆内有图标的设计师生成，避免空页 */
+  for (const d of (db && db.designers) || []) {
+    const slug = d && (d.slug || d.name);
+    if (!slug) continue;
+    const ss = String(slug).toLowerCase();
+    const used = apps.some(a => (a.icons || []).some(ic => {
+      const x = ic && ic.designer;
+      return x && String(x.slug || x.name || '').toLowerCase() === ss;
+    }));
+    if (used) urls.push({ loc: abs('/zh/app/designer/' + encodeURIComponent(String(slug))), lastmod: siteDay });
+  }
   for (const a of apps) {
     const slug = a && a.app && a.app.slug;
     if (!slug) continue;
     urls.push({ loc: abs('/apps/' + slug), lastmod: maxDay(appTimes(a), generated) });
   }
+  /* 生成型页面：配色工具页 + 单一全量人气榜（/best），由边缘函数即时生成。 */
+  urls.push({ loc: abs('/tools/icon-palette-extractor'), lastmod: siteDay });
+  urls.push({ loc: abs('/best'), lastmod: siteDay });
   if (urls.length <= limit) return { 'sitemap.xml': urlset(urls) };
   const files = {};
   const parts = [];
@@ -224,7 +241,14 @@ export function buildLlmsTxt(db, iconsIndex) {
 - [/icons.json](${ORIGIN}/icons.json): 全量结构化索引，字段含 palette / styles / styleLabels / monochrome / thumb / hd / url；有产品简介时带 summary
 - [/openapi.json](${ORIGIN}/openapi.json): REST 检索接口描述
 - [/api/search](${ORIGIN}/api/search?q=%E9%BB%91%E7%99%BD%E9%85%8D%E8%89%B2): 只读检索，支持 q / style / monochrome / category / limit
+- [/api/mcp](${ORIGIN}/api/mcp): MCP Server（JSON-RPC 2.0 / Streamable HTTP），AI 助手可直接调用 search_icons 工具；POST initialize / tools/list / tools/call
+- [/openapi.json](${ORIGIN}/openapi.json): REST 接口机器描述（OpenAPI 3.1）
 - [/sitemap.xml](${ORIGIN}/sitemap.xml): 首页、关于、图标墙、媒体页、更新列表、分类、风格、全部应用详情
+
+## 工具与榜单页
+
+- [/tools/icon-palette-extractor](${ORIGIN}/tools/icon-palette-extractor): App 图标配色提取器，Canvas 本地取色、复制 HEX、生成 CSS 变量、按配色找相似图标
+- [/best](${ORIGIN}/best): 全量 App 图标人气榜，社区按爱心数投票排名，含全部图标与 ItemList 结构化数据
 
 ## 风格（slug 不变，名称按馆藏画风）
 

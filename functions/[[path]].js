@@ -6,8 +6,11 @@
 
 import { SECURITY_HEADERS, HTML_CACHE, HTML_404_CACHE, CATALOG_FILES } from './lib/http-headers.js';
 import { matchRoute, prepareIndex } from './lib/match-route.js';
+import { resolveSeoMeta, injectSeoMeta } from './lib/seo-meta.js';
+import { resolveGeneratedPage } from './lib/generated-pages.js';
 
 let routeIndex;
+let seoDb;
 const shells = new Map();
 
 function security(headers) {
@@ -45,9 +48,32 @@ async function loadShell(env, origin, name) {
   if (cached) return cached;
   const res = await env.ASSETS.fetch(new Request(new URL(name, origin)));
   if (!res.ok) throw new Error(name + ' missing');
-  const file = { body: await res.arrayBuffer(), etag: res.headers.get('etag') || '' };
+  const body = await res.arrayBuffer();
+  const file = { body, text: new TextDecoder().decode(body), etag: res.headers.get('etag') || '' };
   shells.set(name, file);
   return file;
+}
+
+async function loadSeoDb(env, origin) {
+  if (seoDb !== undefined) return seoDb;
+  try {
+    const res = await env.ASSETS.fetch(new Request(new URL('/site-db.json', origin)));
+    seoDb = res.ok ? await res.json() : null;
+  } catch (e) {
+    seoDb = null;
+  }
+  return seoDb;
+}
+
+/* 注入后每页正文不同，ETag 必须带上路径 hash，否则不同页面会共用同一个
+   校验值，浏览器的 304 会把 A 页内容当成 B 页。 */
+function seoEtag(base, pathname, version) {
+  let h = 5381;
+  const key = pathname.toLowerCase() + '|' + (version || '');
+  for (let i = 0; i < key.length; i++) h = ((h << 5) + h + key.charCodeAt(i)) | 0;
+  const suffix = (h >>> 0).toString(36);
+  const raw = String(base || '').replace(/^W\//, '').replace(/"/g, '');
+  return 'W/"seo-' + suffix + (raw ? '-' + raw : '') + '"';
 }
 
 function htmlResponse(file, status, request, opts) {
@@ -135,6 +161,16 @@ export async function onRequest(ctx) {
       headers: security(new Headers({ Allow: 'GET, HEAD', 'Content-Type': 'text/plain; charset=utf-8' })),
     });
   }
+  /* 生成型页面（工具 / 榜单）在路由匹配之前处理：它们是自包含 HTML，
+     不走 SPA 壳，也不做二次 SEO 注入。 */
+  const db = await loadSeoDb(env, url.origin);
+  const generated = resolveGeneratedPage(url.pathname, db);
+  if (generated) {
+    const headers = security(new Headers());
+    headers.set('Content-Type', 'text/html; charset=utf-8');
+    headers.set('Cache-Control', HTML_CACHE);
+    return new Response(request.method === 'HEAD' ? null : generated.html, { status: 200, headers });
+  }
   const index = await loadIndex(env, url.origin);
   const hit = matchRoute(url.pathname, index || { slugs: null });
   if (hit.status === 301 && hit.location) {
@@ -152,5 +188,16 @@ export async function onRequest(ctx) {
   } catch (e) {
     return new Response('Not Found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
   }
-  return htmlResponse(file, hit.status === 404 ? 404 : 200, request, { noindex: hit.shell === 'admin' });
+  const status = hit.status === 404 ? 404 : 200;
+  if (status === 200 && !hit.shell) {
+    const meta = resolveSeoMeta(db, url.pathname);
+    if (meta) {
+      const text = injectSeoMeta(file.text, meta);
+      file = {
+        body: new TextEncoder().encode(text),
+        etag: seoEtag(file.etag, meta.canonical, (db && db.generatedAt) || ''),
+      };
+    }
+  }
+  return htmlResponse(file, status, request, { noindex: hit.shell === 'admin' });
 }

@@ -1,9 +1,9 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Logo Icon Museum Search API",
-    "version": "1.0.0",
-    "description": "只读检索 logoicon.cn 的 App 图标。自然语言词会经 styleAliases 映射；黑白配色用 monochrome。"
+    "title": "Logo Icon Museum API",
+    "version": "2.0.0",
+    "description": "只读检索 logoicon.cn 的 App 图标。自然语言词会经 styleAliases 映射；黑白配色用 monochrome。另提供 MCP（JSON-RPC 2.0）端点供 AI 助手直接接入。"
   },
   "servers": [
     {
@@ -11,6 +11,41 @@
     }
   ],
   "paths": {
+    "/api/mcp": {
+      "get": {
+        "operationId": "mcpInfo",
+        "summary": "MCP Server 能力说明（JSON-RPC 2.0 / Streamable HTTP）",
+        "responses": {
+          "200": {
+            "description": "服务名、协议版本与工具列表"
+          }
+        }
+      },
+      "post": {
+        "operationId": "mcpRpc",
+        "summary": "MCP JSON-RPC 调用：initialize / tools/list / tools/call(search_icons)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["jsonrpc", "method"],
+                "properties": {
+                  "jsonrpc": { "type": "string", "enum": ["2.0"] },
+                  "id": { "type": "integer" },
+                  "method": { "type": "string" },
+                  "params": { "type": "object" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "JSON-RPC 响应" }
+        }
+      }
+    },
     "/api/search": {
       "get": {
         "operationId": "searchIcons",

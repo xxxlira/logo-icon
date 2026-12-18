@@ -1,37 +1,44 @@
 # logo icon / Logo Icon Museum
 
-> 收录 786 个应用、802 枚 App 图标的中文设计参考库。每枚图标含 3-5 个代表性配色、风格、分类、设计师、平台与高清图 URL。
-> 数据版本 pmxiauejv-nd9fptlv，generatedAt 2026-12-11T01:21:07.290Z。图片 URL 为绝对 HTTPS 地址。
+> 收录 911 个应用、934 枚 App 图标的中文设计参考库。每枚图标含 3-5 个代表性配色、风格、分类、设计师、平台与高清图 URL。
+> 数据版本 pmxrnjdv3-9lrd0402，generatedAt 2026-12-17T14:26:04.900Z。图片 URL 为绝对 HTTPS 地址。
 
 详情页只有一套地址：`/apps/{slug}`。显示名路径会 301 到 slug。完整 URL 列表在 [/sitemap.xml](https://logoicon.cn/sitemap.xml)，每条图标的 `url` 字段与 sitemap 相同。应用可带 `summary`（产品简介）；字段为空或不写时，详情页和更新列表都不展示简介。更新列表在 `/{lang}/app/updated`，按月纵向排列。
 
-检索规则：自然语言先查 styleAliases；「黑白 / 单色 / monochrome」对应 icons.json 的 monochrome=true（199 枚）。`style` 参数与路径里的风格值用 slug，不要按 slug 的英文拼写猜测画风。slug 是稳定 ID，中文名和 English 才是这批图标的设计术语。一枚图标可以有多个风格，所以下面的枚数加总会大于 802。
+检索规则：自然语言先查 styleAliases；「黑白 / 单色 / monochrome」对应 icons.json 的 monochrome=true（235 枚）。`style` 参数与路径里的风格值用 slug，不要按 slug 的英文拼写猜测画风。slug 是稳定 ID，中文名和 English 才是这批图标的设计术语。一枚图标可以有多个风格，所以下面的枚数加总会大于 934。
 
 ## 数据文件
 
 - [/icons.json](https://logoicon.cn/icons.json): 全量结构化索引，字段含 palette / styles / styleLabels / monochrome / thumb / hd / url；有产品简介时带 summary
 - [/openapi.json](https://logoicon.cn/openapi.json): REST 检索接口描述
 - [/api/search](https://logoicon.cn/api/search?q=%E9%BB%91%E7%99%BD%E9%85%8D%E8%89%B2): 只读检索，支持 q / style / monochrome / category / limit
+- [/api/mcp](https://logoicon.cn/api/mcp): MCP Server（JSON-RPC 2.0 / Streamable HTTP），AI 助手可直接调用 search_icons 工具；POST initialize / tools/list / tools/call
+- [/openapi.json](https://logoicon.cn/openapi.json): REST 接口机器描述（OpenAPI 3.1）
 - [/sitemap.xml](https://logoicon.cn/sitemap.xml): 首页、关于、图标墙、媒体页、更新列表、分类、风格、全部应用详情
+
+## 工具与榜单页
+
+- [/tools/icon-palette-extractor](https://logoicon.cn/tools/icon-palette-extractor): App 图标配色提取器，Canvas 本地取色、复制 HEX、生成 CSS 变量、按配色找相似图标
+- [/best](https://logoicon.cn/best): 全量 App 图标人气榜，社区按爱心数投票排名，含全部图标与 ItemList 结构化数据
 
 ## 风格（slug 不变，名称按馆藏画风）
 
-- [`?style=flat`](https://logoicon.cn/zh/app/style/flat): 扁平 / Flat（394 枚，slug `flat`）
-- [`?style=gradient`](https://logoicon.cn/zh/app/style/gradient): 玻璃 / Glass（170 枚，slug `gradient`）
-- [`?style=line`](https://logoicon.cn/zh/app/style/line): 线性 / Line（68 枚，slug `line`）
-- [`?style=text`](https://logoicon.cn/zh/app/style/text): 文字 / Wordmark（104 枚，slug `text`）
-- [`?style=3d`](https://logoicon.cn/zh/app/style/3d): 3D/黏土 / 3D/Clay（69 枚，slug `3d`）
-- [`?style=minimal`](https://logoicon.cn/zh/app/style/minimal): 渐变 / Gradient（257 枚，slug `minimal`）
-- [`?style=glass`](https://logoicon.cn/zh/app/style/glass): 拟物 / Skeuomorphic（43 枚，slug `glass`）
-- [`?style=skeuomorphic`](https://logoicon.cn/zh/app/style/skeuomorphic): 拟人 / Mascot（216 枚，slug `skeuomorphic`）
-- [`?style=style-mwa1j4ggya0`](https://logoicon.cn/zh/app/style/style-mwa1j4ggya0): 手绘/插画 / Illustration（70 枚，slug `style-mwa1j4ggya0`）
+- [`?style=flat`](https://logoicon.cn/zh/app/style/flat): 扁平 / Flat（472 枚，slug `flat`）
+- [`?style=gradient`](https://logoicon.cn/zh/app/style/gradient): 玻璃 / Glass（187 枚，slug `gradient`）
+- [`?style=line`](https://logoicon.cn/zh/app/style/line): 线性 / Line（85 枚，slug `line`）
+- [`?style=text`](https://logoicon.cn/zh/app/style/text): 文字 / Wordmark（125 枚，slug `text`）
+- [`?style=3d`](https://logoicon.cn/zh/app/style/3d): 3D/黏土 / 3D/Clay（85 枚，slug `3d`）
+- [`?style=minimal`](https://logoicon.cn/zh/app/style/minimal): 渐变 / Gradient（304 枚，slug `minimal`）
+- [`?style=glass`](https://logoicon.cn/zh/app/style/glass): 拟物 / Skeuomorphic（49 枚，slug `glass`）
+- [`?style=skeuomorphic`](https://logoicon.cn/zh/app/style/skeuomorphic): 拟人 / Mascot（266 枚，slug `skeuomorphic`）
+- [`?style=style-mwa1j4ggya0`](https://logoicon.cn/zh/app/style/style-mwa1j4ggya0): 手绘/插画 / Illustration（78 枚，slug `style-mwa1j4ggya0`）
 - [`?style=pixel`](https://logoicon.cn/zh/app/style/pixel): 像素 / Pixel（22 枚，slug `pixel`）
 
 旧的中文检索词仍指向原来的 slug（例如「玻璃」→ `gradient`，「渐变」→ `minimal`，「拟物」→ `glass`，「拟人」→ `skeuomorphic`）。`?style=three-d` 仍等于 `3d`。
 
 ## 配色
 
-- 黑白 / 单色：monochrome=true（199 枚）
+- 黑白 / 单色：monochrome=true（235 枚）
 - 色系：/zh/app/color/black|gray|white|red|orange|yellow|green|teal|blue|purple|pink
 
 ## 详情页示例

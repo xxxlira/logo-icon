@@ -198,8 +198,15 @@ async function gh(path, env, opt = {}) {
 
 async function readRepoFile(path, env) {
   const d = await gh('/repos/' + REPO + '/contents/' + path + '?ref=' + BRANCH, env);
-  if (!d || !d.content) throw new Error('读取 ' + path + ' 失败');
-  return b64ToUtf8(d.content);
+  if (!d) throw new Error('读取 ' + path + ' 失败');
+  /* GitHub Contents API 对 >1MB 文件返回 content 为空字符串（如内嵌快照后的
+     index.html 约 1.25MB），此时必须用 Git Blobs API 按 sha 取完整内容。 */
+  if (d.content) return b64ToUtf8(d.content);
+  if (d.sha) {
+    const blob = await gh('/repos/' + REPO + '/git/blobs/' + d.sha, env);
+    if (blob && blob.content) return b64ToUtf8(blob.content);
+  }
+  throw new Error('读取 ' + path + ' 失败');
 }
 
 /* 边缘缓存：让公开读取不把 GitHub API 额度耗尽；保存时会主动清除 */
@@ -258,7 +265,7 @@ async function dedupeExistingImages(p, env) {
     const tree = await gh('/repos/' + REPO + '/git/trees/' + BRANCH + '?recursive=1', env);
     const bySha = new Map();
     for (const it of (tree && tree.tree) || []) {
-      if (it && it.type === 'blob' && /^(icons|thumbs|related)\//.test(it.path || '') && !bySha.has(it.sha)) {
+      if (it && it.type === 'blob' && /^(icons|thumbs|related|promo)\//.test(it.path || '') && !bySha.has(it.sha)) {
         bySha.set(it.sha, it.path);
       }
     }
@@ -279,6 +286,11 @@ async function dedupeExistingImages(p, env) {
       }
       await tryReuse(a, 'defaultIconUrl');
       for (const r of ((a && a.app && a.app.relatedImages) || [])) await tryReuse(r, 'url');
+      /* 宣传图：内容已在 promo/ 的 dataURL 必须复用路径，否则每批都当新图重传，
+         生成一堆「树没变化」的空提交，发布卡在分批循环里永远走不完。 */
+      for (const pm of ((a && a.app && a.app.promoImages) || [])) {
+        await tryReuse(pm, 'url'); await tryReuse(pm, 'thumbUrl');
+      }
     }
     return reused;
   } catch (e) { return 0 }   /* 去重失败不阻断发布，退回原有增量逻辑 */
@@ -343,6 +355,27 @@ function itemTs(o) {
   const v = Date.parse((o && (o.updatedAt || o.createdAt || o.date)) || '');
   return isNaN(v) ? 0 : v;
 }
+/* 录入时间只写一次。合并时留下更早的那条真实时钟；
+   一边已经把「没有录入时钟」记成空字符串时，不要被另一边没有该字段的旧对象抹掉。 */
+function enteredClock(v) {
+  const s = String(v || '');
+  if (s.indexOf('T') < 0) return 0;
+  const t = Date.parse(s);
+  return isNaN(t) ? 0 : t;
+}
+function keepEnteredAt(picked, draft, base) {
+  if (!picked) return picked;
+  const dHas = !!(draft && Object.prototype.hasOwnProperty.call(draft, 'enteredAt'));
+  const bHas = !!(base && Object.prototype.hasOwnProperty.call(base, 'enteredAt'));
+  const dClock = enteredClock(draft && draft.enteredAt);
+  const bClock = enteredClock(base && base.enteredAt);
+  if (dClock && bClock) picked.enteredAt = dClock <= bClock ? draft.enteredAt : base.enteredAt;
+  else if (bClock) picked.enteredAt = base.enteredAt;
+  else if (dClock) picked.enteredAt = draft.enteredAt;
+  else if (dHas) picked.enteredAt = draft.enteredAt;
+  else if (bHas) picked.enteredAt = base.enteredAt;
+  return picked;
+}
 function mergeNamedList(base, incoming, keyFn, delList) {
   const out = Array.isArray(base) ? base.slice() : [];
   const idx = new Map();
@@ -374,7 +407,7 @@ function mergeIncremental(draft, baseline, deletions, draftSince) {
      只复用草稿开始前（或无可信时间时）的旧 dataURL，草稿期间真正改动的新图照常上传。 */
   const draftTs = Date.parse(draftSince || '') || 0;
   const staleCut = draftTs || baseTs;
-  const isSitePath = v => /^(\.\/)?(icons|thumbs|related)\//.test(String(v || ''));
+  const isSitePath = v => /^(\.\/)?(icons|thumbs|related|promo)\//.test(String(v || ''));
   const staleField = (curObj, field, oldV, at) => String((curObj || {})[field] || '').startsWith('data:image/') &&
     isSitePath(oldV) && (!staleCut || ((at === undefined ? ts(curObj) : at) <= staleCut));
   const reuseAppMedia = (d, b) => {
@@ -429,7 +462,8 @@ function mergeIncremental(draft, baseline, deletions, draftSince) {
       out.push(pick); used.add(id);
     }
     for (const ic of baseIcons) if (ic && ic.id && !used.has(ic.id)) out.push(ic);
-    apps[i] = reuseAppMedia(ts(d) >= ts(b) ? { ...d, icons: out } : { ...b, icons: out }, b);
+    const picked = ts(d) >= ts(b) ? { ...d, icons: out } : { ...b, icons: out };
+    apps[i] = reuseAppMedia(keepEnteredAt(picked, d, b), b);
   }
   const delApps = delMapOf(del.apps, baseTs);
   const deletedSlugs = [...delApps.keys()];
@@ -531,6 +565,36 @@ function extractImages(p) {
       const path = push('related/' + name, d.b64, { ai, ri, field: 'related' });
       remember(d.b64, path);
       r.url = path;
+    }
+    /* 详情页「应用市场宣传图」：与相关图片独立的字段，同样拆成独立文件 */
+    const pms = a.app && Array.isArray(a.app.promoImages) ? a.app.promoImages : [];
+    for (let pi = 0; pi < pms.length; pi++) {
+      const p = pms[pi];
+      const pid = String(p.id || '').replace(/[^a-z0-9-]/gi, '').slice(-24) || 'img';
+      /* 高清主图 */
+      const v = p && p.url;
+      if (typeof v === 'string' && v.startsWith('data:')) {
+        const d = parseDataURL(v);
+        if (d) {
+          const name = slug + '-' + pid + '.' + d.ext;
+          if (!SAFE_NAME.test(name)) throw new Error('宣传图文件名不合法：' + name);
+          const path = push('promo/' + name, d.b64, { ai, ri: pi, field: 'promo' });
+          remember(d.b64, path);
+          p.url = path;
+        }
+      }
+      /* 渐进加载缩略图：400px 低清，先出图再换高清 */
+      const tv = p && p.thumbUrl;
+      if (typeof tv === 'string' && tv.startsWith('data:')) {
+        const td = parseDataURL(tv);
+        if (td) {
+          const tname = slug + '-' + pid + '-thumb.' + td.ext;
+          if (!SAFE_NAME.test(tname)) throw new Error('宣传图缩略图文件名不合法：' + tname);
+          const tpath = push('promo/' + tname, td.b64, { ai, ri: pi, field: 'promothumb' });
+          remember(td.b64, tpath);
+          p.thumbUrl = tpath;
+        }
+      }
     }
     /* defaultIconUrl 常是图标 url 的同一张 dataURL（旧版本 / App Store 导入），
        过去会整段留在清单与内嵌快照里（60+ 应用约 300KB 冗余），并且每次保存都重传。
@@ -671,6 +735,33 @@ function normalizePayload(p) {
   });
   return { ...p, styles, apps };
 }
+/* 采集型元数据（iTunes 回填）不经过后台编辑器维护，发布时若客户端 DB 是发布前
+   加载的旧版本，会被全量覆盖而丢失。这里按 slug 从仓库现有 site-db.json 继承这些
+   字段，保证后台发布不会抹掉它们。只补缺失字段，绝不覆盖本次客户端提交的值。 */
+const ENRICH_META_KEYS=['globalReleaseDate','lastVersionReleaseDate','latestVersion','latestArtworkUrl','updateCheckedAt'];
+async function inheritEnrichmentMeta(appList, env) {
+  if (!Array.isArray(appList) || !appList.length) return appList;
+  let current = null;
+  try { current = JSON.parse(await readRepoFile('site-db.json', env)); } catch (e) { return appList; }
+  if (!current || !Array.isArray(current.apps)) return appList;
+  const prev = new Map();
+  for (const a of current.apps) {
+    const slug = a && a.app && a.app.slug;
+    if (!slug) continue;
+    const meta = {};
+    for (const k of ENRICH_META_KEYS) if (a[k] != null) meta[k] = a[k];
+    if (Object.keys(meta).length) prev.set(slug, meta);
+  }
+  if (!prev.size) return appList;
+  return appList.map(a => {
+    const slug = a && a.app && a.app.slug;
+    const meta = slug && prev.get(slug);
+    if (!meta) return a;
+    const out = { ...a };
+    for (const k of ENRICH_META_KEYS) if (out[k] == null && meta[k] != null) out[k] = meta[k];
+    return out;
+  });
+}
 function absUrl(rel) {
   if (!rel) return '';
   if (/^https?:\/\//.test(rel)) return rel;
@@ -729,27 +820,45 @@ function buildManifest(p) {
   return m;
 }
 
+/* script#site-db 内的 JSON 必须转义这些字符，否则 </script>、控制字符会截断节点 */
+function safeInlineJSON(obj) {
+  return JSON.stringify(obj)
+    .replace(/&/g, '\\u0026').replace(/</g, '\\u003c').replace(/>/g, '\\u003e')
+    .replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')
+    .replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t');
+}
+
 function buildDBSnapshot(p) {
   p = normalizePayload(p);
-  return JSON.stringify({
+  return safeInlineJSON({
     generatedAt: p.generatedAt, apps: p.apps, designers: p.designers,
     categories: p.categories, styles: p.styles, types: p.types, about: p.about,
     settings: p.settings, security: p.security, version: 5,
     ...(p.publishId ? { publishId: p.publishId } : {}),
-  }).replace(/</g, '\\u003c');
+  });
 }
 function patchShellHTML(html, p) {
   if (!SNAP_RE.test(html)) return null;
-  /* 数据库在 site-db.json。版本号让访客请求带新 query，绕开边缘上的旧目录。 */
-  let out = html.replace(SNAP_RE, (all, open, close) => open + 'null' + close);
+  /* 纯外链策略：#site-db 保持仓库里的 null（不内嵌数据）。曾短暂内嵌 801 应用快照，
+     使 HTML 从 340KB 涨到 1.18MB，慢网络下浏览器标签长时间转圈，已移除。
+     发布只更新 site-db.json + 图标；访客由外链 site-db.json（no-store + 随机 cache-bust）
+     拉取数据并写回 localStorage，已修复旧缓存卡住问题。brand-logo / 版本号 meta 仍随发布更新。 */
+  let out = html;
   const logo = String((p.settings && p.settings.brandLogo) || '');
   if (logo && out.includes('name="brand-logo"')) {
     out = out.replace(/(<meta name="brand-logo" content=")[^"]*(")/,
       (all, open, close) => open + logo.replace(/"/g, '&quot;') + close);
   }
   if (!p.publishId || !out.includes('name="site-db-version"')) return out;
-  return out.replace(/(<meta name="site-db-version" content=")[^"]*(")/,
+  out = out.replace(/(<meta name="site-db-version" content=")[^"]*(")/,
     (all, open, close) => open + p.publishId + close);
+  /* preload 的 href 必须与 version meta 同步，否则浏览器预加载一份、fetch 又请求另一份，
+     慢链路上等于下载两次。发布时把 ?v= 换成同款 publishId。 */
+  if (out.includes('data-db-preload')) {
+    out = out.replace(/(<link rel="preload" href="\/site-db\.json\?v=)[^"]*(" as="fetch")/,
+      (all, open, close) => open + p.publishId + close);
+  }
+  return out;
 }
 
 /* 前台和后台是两份入口。发布时两边的版本号和 Logo 一起改，避免后台回退读到旧目录。 */
@@ -775,7 +884,7 @@ async function buildShellFiles(p, env) {
 /* 清单里仍被引用到的站内图片路径（icons / thumbs / related） */
 function referencedImagePaths(m) {
   const set = new Set();
-  const SITE_IMG = /^(\.\/)?(icons|thumbs|related)\//;
+  const SITE_IMG = /^(\.\/)?(icons|thumbs|related|promo)\//;
   for (const a of (m && Array.isArray(m.apps) ? m.apps : [])) {
     for (const ic of (a.icons || [])) {
       for (const f of ['url', 'hdUrl']) {
@@ -823,6 +932,10 @@ async function atomicCommit(items, env, message) {
     method: 'POST',
     body: JSON.stringify({ base_tree: baseCommit.tree.sha, tree: entries }),
   });
+  /* 全是已在仓库里的重复 blob 时，新树与父树完全相同（空提交）。
+     不创建这种 commit、不移动分支，直接返回父 sha，
+     避免分批发布堆积几十个「树没变化」的空提交。 */
+  if (tree && tree.sha === baseCommit.tree.sha) return baseSha;
   const commit = await gh('/repos/' + REPO + '/git/commits', env, {
     method: 'POST',
     body: JSON.stringify({ message, tree: tree.sha, parents: [baseSha] }),
@@ -835,6 +948,37 @@ async function atomicCommit(items, env, message) {
 
 /* ---------------------------------------------------------------- 路由 */
 
+/* 从 App Store 页面提取官方宣传图 CDN 地址（高分辨率，非 lookup 的空 screenshotUrls）。
+   返回一组 {url, w, h}：按 URL 里的 WxH 命名判断分辨率，无法判断则探测一张。 */
+async function fetchAppPromoUrls(storeUrl) {
+  let u;
+  try { u = new URL(String(storeUrl || '')); } catch (e) { return null; }
+  if (!/^(www\.)?apps\.apple\.com$/.test(u.hostname)) return null;
+  const idm = u.pathname.match(/\/id(\d+)/);
+  if (!idm) return null;
+  const cc = (u.pathname.split('/')[1] || 'us').toLowerCase();
+  const country = /^[a-z]{2}$/.test(cc) ? cc : 'us';
+  const pageUrl = `https://apps.apple.com/${country}/app/id${idm[1]}`;
+  const res = await fetch(pageUrl, { headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15' } });
+  if (!res.ok) return null;
+  const html = await res.text();
+  const raw = html.match(/https:\/\/is\d+-ssl\.mzstatic\.com\/image\/thumb\/[^"' )\\]+\.(?:png|jpg|jpeg|webp)/g) || [];
+  /* 关键：只取 PurpleSource 真实截图（排除 Placeholder / AppIcon / 广告素材），
+     同一张图在页面里有十几个尺寸变体，必须按 base 路径去重，否则会拿到小图或重复图。
+     Apple CDN 的尺寸后缀必须「宽x高」都给（如 1290x2796bb.webp），写 1290x0 会返回 400。 */
+  const seen = new Set(); const out = [];
+  for (const src of raw) {
+    if (!/PurpleSource/i.test(src)) continue;
+    if (/AppIcon|Placeholder|pr_source|profile/i.test(src)) continue;
+    const base = src.replace(/\/\d+x\d+[^/]*$/, '');
+    if (seen.has(base)) continue; seen.add(base);
+    /* 请求 iPhone 竖屏高清版；CDN 不会上采样，超过原生分辨率自动回退 */
+    out.push({ url: base + '/1290x2796bb.webp', w: 1290, h: 2796 });
+    if (out.length >= 12) break;
+  }
+  return out;
+}
+
 async function handleGet(ctx) {
   const { request, env } = ctx;
   const url = new URL(request.url);
@@ -844,6 +988,18 @@ async function handleGet(ctx) {
 
   if (action === 'session') {
     return json({ cms: true, configured: true, authed: await authed(request, env) });
+  }
+  /* 应用市场宣传图：服务端抓 App Store 官方页面提宣传图 CDN 地址（需登录）。
+     只返回 URL 列表，图片由后台 canvas 下载压缩后再随发布写入，避免把外链存进馆藏。 */
+  if (action === 'promofetch') {
+    if (!(await authed(request, env))) return json({ error: '需要登录' }, 401);
+    try {
+      const urls = await fetchAppPromoUrls(url.searchParams.get('storeUrl') || '');
+      if (!urls) return json({ error: '无法解析该 App Store 链接' }, 400);
+      return json({ urls }, 200, { 'Cache-Control': 'private, max-age=600' });
+    } catch (e) {
+      return json({ error: '抓取失败：' + (e && e.message ? e.message : '未知错误') }, 502);
+    }
   }
   /* 清单和发布核对会读 GitHub。未登录直接 401，避免匿名流量打满额度。
      前台馆藏只读 site-db.json，不走这里。 */
@@ -971,6 +1127,8 @@ async function handlePost(ctx) {
        这里只负责清单、页面与孤儿删除。 */
     const homeIcon = appleTouchIconItem(body.homeIconPng);
     const norm = normalizePayload(p);
+    /* 发布前从仓库现有 site-db.json 继承 iTunes 采集字段，避免旧客户端数据覆盖丢失 */
+    norm.apps = await inheritEnrichmentMeta(norm.apps, env);
     const iconsIndex = buildIconsIndex(norm);
     const published = [
       { path: 'manifest.json', base64: utf8ToB64(JSON.stringify(buildManifest(norm))) },
