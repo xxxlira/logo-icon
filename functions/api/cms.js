@@ -950,6 +950,80 @@ async function atomicCommit(items, env, message) {
 
 /* 从 App Store 页面提取官方宣传图 CDN 地址（高分辨率，非 lookup 的空 screenshotUrls）。
    返回一组 {url, w, h}：按 URL 里的 WxH 命名判断分辨率，无法判断则探测一张。 */
+/* ---------------------------------------------------------------- Google Play
+ * 从 Play 详情页解析应用元数据（零依赖，原生 fetch + 正则）。
+ * Google 没有公开目录 API，只能读公开页面里的 schema.org JSON-LD；
+ * 另备 meta 正则兜底，任一路径失效不至于整体不可用。
+ * 返回 { package, name, developer, icon, category, score, updated, url } 或 null。
+ * -------------------------------------------------------------------------- */
+function parseGplayPackage(raw) {
+  const s = String(raw || '').trim();
+  if (/^[a-z][a-z0-9_.]{3,120}$/i.test(s)) return s;             // 直接是包名
+  let u;
+  try { u = new URL(s); } catch (e) { return ''; }
+  if (!/(^|\.)google\.com$/.test(u.hostname) && !/(^|\.)play\.google\.com$/.test(u.hostname)) return '';
+  const id = u.searchParams.get('id');
+  return id && /^[a-z][a-z0-9_.]{3,120}$/i.test(id) ? id : '';
+}
+function parseGplayHtml(html, pkg) {
+  const out = { package: pkg, name: '', developer: '', icon: '', category: '', score: '', updated: '', screenshots: [] };
+  /* 策略一：schema.org JSON-LD 里的 SoftwareApplication */
+  const lds = html.match(/<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi) || [];
+  for (const block of lds) {
+    const body = block.replace(/^<script[^>]*>/i, '').replace(/<\/script>$/i, '');
+    let data;
+    try { data = JSON.parse(body); } catch (e) { continue; }
+    const nodes = Array.isArray(data) ? data : (data && data['@graph']) || [data];
+    for (const n of nodes) {
+      if (!n || !/SoftwareApplication|MobileApplication/i.test(String(n['@type'] || ''))) continue;
+      out.name = String(n.name || '').trim();
+      const author = n.author && (typeof n.author === 'object' ? n.author.name : n.author);
+      out.developer = String(author || '').trim();
+      out.icon = String(n.image || '').trim();
+      out.category = String(n.applicationCategory || '').trim();
+      if (n.aggregateRating && n.aggregateRating.ratingValue) out.score = String(n.aggregateRating.ratingValue);
+    }
+    if (out.name) break;
+  }
+  /* 策略二：meta 标签兜底 */
+  if (!out.name) {
+    const og = html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i)
+            || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:title["']/i);
+    if (og) out.name = og[1].replace(/\s*-\s*Apps on Google Play\s*$/i, '').trim();
+  }
+  if (!out.icon) {
+    const im = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i)
+            || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
+    if (im) out.icon = im[1];
+  }
+  if (!out.icon) {
+    const pl = html.match(/https:\/\/play-lh\.googleusercontent\.com\/[^"'\s]+/);
+    if (pl) out.icon = pl[0];
+  }
+  /* 更新日期：Play 页面里的 "Updated on" 附近日期 */
+  const ud = html.match(/Updated on[\s\S]{0,120}?([A-Z][a-z]{2}\s+\d{1,2},\s+\d{4})/i);
+  if (ud) out.updated = ud[1];
+  /* 分类：Play 内部 category 链接 */
+  if (!out.category) {
+    const cg = html.match(/store\/apps\/category\/([A-Z_]+)/);
+    if (cg) out.category = cg[1];
+  }
+  return out.name ? out : null;
+}
+async function fetchGplayApp(raw) {
+  const pkg = parseGplayPackage(raw);
+  if (!pkg) return null;
+  const url = 'https://play.google.com/store/apps/details?id=' + encodeURIComponent(pkg) + '&hl=en_US&gl=us';
+  const res = await fetch(url, {
+    headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15', 'Accept-Language': 'en-US,en;q=0.9' },
+  });
+  if (!res.ok) return null;
+  const html = await res.text();
+  const parsed = parseGplayHtml(html, pkg);
+  if (parsed) parsed.url = 'https://play.google.com/store/apps/details?id=' + encodeURIComponent(pkg);
+  return parsed;
+}
+
 async function fetchAppPromoUrls(storeUrl) {
   let u;
   try { u = new URL(String(storeUrl || '')); } catch (e) { return null; }
@@ -997,6 +1071,38 @@ async function handleGet(ctx) {
       const urls = await fetchAppPromoUrls(url.searchParams.get('storeUrl') || '');
       if (!urls) return json({ error: '无法解析该 App Store 链接' }, 400);
       return json({ urls }, 200, { 'Cache-Control': 'private, max-age=600' });
+    } catch (e) {
+      return json({ error: '抓取失败：' + (e && e.message ? e.message : '未知错误') }, 502);
+    }
+  }
+  /* Google Play 图标代理：play-lh.googleusercontent.com 不保证开放 CORS，
+     服务端抓图直接回传二进制，前端走同源端点，绕过跨域限制。需登录。 */
+  if (action === 'gplayicon') {
+    if (!(await authed(request, env))) return json({ error: '需要登录' }, 401);
+    const iu = url.searchParams.get('u') || '';
+    let parsed;
+    try { parsed = new URL(iu); } catch (e) { return json({ error: '图标地址无效' }, 400); }
+    if (!/^https:\/\/play-lh\.googleusercontent\.com\//.test(parsed.href)) return json({ error: '图标地址不在白名单' }, 400);
+    try {
+      const r = await fetch(parsed.href, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+      if (!r.ok) return json({ error: '图标下载失败：HTTP ' + r.status }, 502);
+      const b = await r.arrayBuffer();
+      if (b.byteLength < 100) return json({ error: '图标为空' }, 502);
+      return new Response(b, { status: 200, headers: {
+        'Content-Type': r.headers.get('content-type') || 'image/png',
+        'Cache-Control': 'private, max-age=86400', ...SECURITY_HEADERS,
+      } });
+    } catch (e) {
+      return json({ error: '图标下载失败：' + (e && e.message ? e.message : '未知错误') }, 502);
+    }
+  }
+  /* Google Play 查询：抓公开详情页解析 schema.org。需要登录，避免被当免费代理滥用。 */
+  if (action === 'gplay') {
+    if (!(await authed(request, env))) return json({ error: '需要登录' }, 401);
+    try {
+      const app = await fetchGplayApp(url.searchParams.get('pkg') || '');
+      if (!app) return json({ error: '未找到该应用或无法解析（请确认包名正确）' }, 400);
+      return json({ app }, 200, { 'Cache-Control': 'private, max-age=600' });
     } catch (e) {
       return json({ error: '抓取失败：' + (e && e.message ? e.message : '未知错误') }, 502);
     }

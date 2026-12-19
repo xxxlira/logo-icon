@@ -2405,7 +2405,7 @@ function openIconLightbox(slug,iconId){
   </div>`);
   $('#overlay').classList.add('lb-overlay');
 }
-const ADMIN={importResults:[],importQuery:'',importCountry:'cn',importEntity:'software',importBusy:false,importError:'',iconFile:null,newAppFile:null,suggTab:'open',appQuery:'',appIndieOnly:false,appMissing:'',appSort:'desc',appPage:1,appPageSize:10,appView:'list',selectedApps:new Set(),captchaQ:null,iconPreviewURL:null};
+const ADMIN={importResults:[],importQuery:'',importCountry:'cn',importEntity:'software',importSource:'appstore',importBusy:false,importError:'',iconFile:null,newAppFile:null,suggTab:'open',appQuery:'',appIndieOnly:false,appMissing:'',appSort:'desc',appPage:1,appPageSize:10,appView:'list',selectedApps:new Set(),captchaQ:null,iconPreviewURL:null};
 try{const _ps=+localStorage.getItem('iconmuseum_admin_pagesize');if([10,20,50].includes(_ps))ADMIN.appPageSize=_ps}catch(e){}
 const isAdmin=()=>sessionStorage.getItem('iconmuseum_admin')==='1';
 function admIcon(name,cls=''){return `<svg class="adm-ico ${cls}" viewBox="0 0 24 24" aria-hidden="true"><use href="#ki-${esc(name)}"></use></svg>`}
@@ -2646,6 +2646,30 @@ function importResultsHTML(){
 }
 async function doImportSearch(){
   const q=($('#import-q')?.value||'').trim();ADMIN.importQuery=q;
+  /* Google Play：按包名/链接精确查询单个应用（服务端抓 Play 页解析） */
+  if(ADMIN.importSource==='gplay'){
+    const box=$('#import-results');
+    if(!q){ADMIN.importResults=[];ADMIN.importError='';if(box)box.innerHTML=importResultsHTML();return}
+    if(ADMIN.importBusy)return;
+    ADMIN.importBusy=true;ADMIN.importError='';ADMIN.importResults=[];
+    if(box)box.innerHTML=importResultsHTML();
+    try{
+      const r=await fetch('/api/cms?action=gplay&pkg='+encodeURIComponent(q));
+      const j=await r.json();
+      if(!r.ok||!j.app)throw new Error(j.error||('HTTP '+r.status));
+      const a=j.app;
+      ADMIN.importResults=[{source:'gplay',trackId:a.package,name:a.name,
+        developer:a.developer||'—',genre:a.category||'',genreZh:a.category||'未分类',
+        artwork:a.icon||'',storeUrl:a.url||'',
+        date:'',globalDate:'',versionDate:'',version:'',website:'',
+        exists:isImported(a.package,a.name,a.url),busy:false}];
+    }catch(e){
+      ADMIN.importError='Google Play 查询失败：'+(e&&e.message?e.message:'网络受限')+'。请确认包名正确（如 com.whatsapp），或稍后重试。';
+    }
+    ADMIN.importBusy=false;
+    if(box)box.innerHTML=importResultsHTML();
+    return;
+  }
   const country=$('#import-country')?.value||ADMIN.importCountry||'cn';
   const entity=$('#import-entity')?.value||ADMIN.importEntity||'software';
   ADMIN.importCountry=country;ADMIN.importEntity=entity;
@@ -2691,7 +2715,7 @@ async function doImportSearch(){
 }
 /* 图片：fetch -> blob（同源 blob URL 不会污染 canvas）-> 1024/256 WebP + 配色 */
 async function fetchArtworkBlob(url){
-  const tries=[...new Set([artwork1024(url),url].filter(u=>/^https:\/\//i.test(String(u||''))))];
+  const tries=[...new Set([artwork1024(url),url].filter(u=>/^(https:\/\/|\/)/i.test(String(u||''))))];
   let lastErr;
   for(const u of tries){
     try{
@@ -2745,8 +2769,12 @@ async function doImport(i){
   if(isImported(r.trackId,r.name,r.storeUrl)){r.exists=true;toast('该应用已在馆藏中');const b=$('#import-results');if(b)b.innerHTML=importResultsHTML();return}
   r.busy=true;{const b=$('#import-results');if(b)b.innerHTML=importResultsHTML()}
   try{
-    toast('正在下载 1024px 高清图标…');
-    const enc=encodeImportedIcon(await imageFromBlob(await fetchArtworkBlob(r.artwork)));
+    toast('正在下载高清图标…');
+    /* Google Play 图标走同源代理（play-lh CDN 可能不开放 CORS） */
+    const artUrl=r.source==='gplay'
+      ? '/api/cms?action=gplayicon&u='+encodeURIComponent(r.artwork)
+      : r.artwork;
+    const enc=encodeImportedIcon(await imageFromBlob(await fetchArtworkBlob(artUrl)));
     const slug0=safeSlug(r.name,'app');let slug=slug0,n=2;
     while(appBySlug(slug))slug=slug0+'-'+(n++);
     /* 上线日、收录日、录入时间、编辑时间分开写：
@@ -2765,7 +2793,7 @@ async function doImport(i){
         updatedAt:now,enteredAt:now}],
       defaultIconUrl:enc.url,collectedAt:today,updatedAt:nowISO(),enteredAt:nowISO(),
       globalReleaseDate:r.globalDate||'',lastVersionReleaseDate:r.versionDate||'',latestVersion:r.version||''});
-    log('从 App Store 导入：'+r.name);save();r.exists=true;r.slug=slug;
+    log('从 '+(r.source==='gplay'?'Google Play':'App Store')+' 导入：'+r.name);save();r.exists=true;r.slug=slug;
     toast('已导入 '+r.name+'（含 1024px 高清图标）',3200);
     viewAdminApps();
   }catch(e){
@@ -3091,13 +3119,23 @@ function viewAdminApps(){
   if(ADMIN.appView==='import'){
     adminShell('/admin/apps',`${adminHead('应用管理',`从 App Store 检索并导入应用。导入后到「应用列表」核对图标与时间信息。`,`<button class="btn primary" data-act="newapp">${admIcon('plus')} 新建应用</button>`)}
       ${seg}
-      <div class="panel"><h2>从 App Store 导入 <span class="tiny">iPhone App / Mac App</span></h2>
+      <div class="panel"><h2>从应用商店导入 <span class="tiny">导入后到「应用列表」核对图标与时间信息</span></h2>
+        <div class="seg" style="margin-bottom:12px">
+          <button class="${ADMIN.importSource==='appstore'?'on':''}" data-act="importsrc" data-v="appstore">App Store</button>
+          <button class="${ADMIN.importSource==='gplay'?'on':''}" data-act="importsrc" data-v="gplay">Google Play</button>
+        </div>
+        ${ADMIN.importSource==='appstore'?`
         <div class="row" style="gap:6px;flex-wrap:wrap">
           <select class="input" id="import-entity" style="max-width:140px;flex-shrink:0" title="应用平台">${IMPORT_ENTITIES.map(e=>`<option value="${e.code}" ${ADMIN.importEntity===e.code?'selected':''}>${e.label}</option>`).join('')}</select>
           <select class="input" id="import-country" style="max-width:132px;flex-shrink:0" title="商店地区">${IMPORT_COUNTRIES.map(c=>`<option value="${c.code}" ${ADMIN.importCountry===c.code?'selected':''}>${c.label}</option>`).join('')}</select>
           <input class="input grow" id="import-q" placeholder="应用名称 / App Store 链接 / App ID" value="${esc(ADMIN.importQuery)}">
           <button class="btn primary sm" data-act="importsearch">搜索</button>
+        </div>`:`
+        <div class="row" style="gap:6px;flex-wrap:wrap">
+          <input class="input grow" id="import-q" placeholder="Google Play 包名（如 com.whatsapp）或应用链接" value="${esc(ADMIN.importQuery)}">
+          <button class="btn primary sm" data-act="importsearch">查询</button>
         </div>
+        <p class="tiny" style="margin:6px 0 0;color:var(--muted)">Google Play 无公开搜索 API，当前支持按包名/链接精确查询单个应用。包名可从 Play 链接 <code>?id=…</code> 处取得。</p>`}
         <div id="import-results" style="margin-top:10px">${importResultsHTML()}</div>
       </div>`);
     return;
@@ -4076,6 +4114,7 @@ document.addEventListener('click',e=>{
     case 'resetguard':{setGuard({fails:0,until:0});ADMIN.captchaQ=null;log('重置登录保护状态');toast('登录保护已重置');render();break}
     case 'testbanner':showSecBanner('防护策略工作正常：调试 / 自动化检测提示已启用');break
     case 'importsearch':doImportSearch();break;
+    case 'importsrc':{ADMIN.importSource=el.dataset.v==='gplay'?'gplay':'appstore';ADMIN.importResults=[];ADMIN.importError='';ADMIN.importQuery='';viewAdminApps();break}
     case 'doimport':doImport(+el.dataset.i);break;
     case 'createdesigner':createDesigner();break;
     case 'closemodal':closeModal();break;
