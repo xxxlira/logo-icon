@@ -55,3 +55,11 @@ test('后台：Play 导入 tab 与查询/代理链路', () => {
   assert.ok(admin.includes("action=gplayicon&u="), '图标走代理');
   assert.ok(admin.includes("r.source==='gplay'"), '导入按来源区分');
 });
+
+test('Play 导入：类型为 Android，全球上线日期用更新日期', () => {
+  assert.ok(admin.includes('function gplayTypeSlug()'), 'Android 类型函数');
+  assert.ok(admin.includes("slug:'android'") && admin.includes("name:'Android'"), '创建 Android 类型');
+  assert.ok(admin.includes("r.source==='gplay'?gplayTypeSlug()"), 'Play 用 Android 类型');
+  assert.ok(admin.includes('date:gdate,globalDate:gdate'), '上线日期用更新日期');
+  assert.ok(cms.includes('new Date(ts).toISOString().slice(0, 10)'), '更新日期规范化为 ISO');
+});

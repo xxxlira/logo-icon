@@ -1002,7 +1002,11 @@ function parseGplayHtml(html, pkg) {
   }
   /* 更新日期：Play 页面里的 "Updated on" 附近日期 */
   const ud = html.match(/Updated on[\s\S]{0,120}?([A-Z][a-z]{2}\s+\d{1,2},\s+\d{4})/i);
-  if (ud) out.updated = ud[1];
+  if (ud) {
+    /* "Dec 15, 2026" → "2026-12-15"，与馆藏日期字段口径一致 */
+    const ts = Date.parse(ud[1]);
+    out.updated = isNaN(ts) ? ud[1] : new Date(ts).toISOString().slice(0, 10);
+  }
   /* 分类：Play 内部 category 链接 */
   if (!out.category) {
     const cg = html.match(/store\/apps\/category\/([A-Z_]+)/);

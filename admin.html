@@ -2658,10 +2658,12 @@ async function doImportSearch(){
       const j=await r.json();
       if(!r.ok||!j.app)throw new Error(j.error||('HTTP '+r.status));
       const a=j.app;
+      /* Google Play 无「全球首发日」字段：以商店页解析出的更新日期作为全球最早上线日期。 */
+      const gdate=String(a.updated||'').slice(0,10);
       ADMIN.importResults=[{source:'gplay',trackId:a.package,name:a.name,
         developer:a.developer||'—',genre:a.category||'',genreZh:a.category||'未分类',
         artwork:a.icon||'',storeUrl:a.url||'',
-        date:'',globalDate:'',versionDate:'',version:'',website:'',
+        date:gdate,globalDate:gdate,versionDate:gdate,version:'',website:'',
         exists:isImported(a.package,a.name,a.url),busy:false}];
     }catch(e){
       ADMIN.importError='Google Play 查询失败：'+(e&&e.message?e.message:'网络受限')+'。请确认包名正确（如 com.whatsapp），或稍后重试。';
@@ -2764,6 +2766,12 @@ function importCategory(genre){
   }
   return {id:c.id,slug:c.slug,name:c.zh||c.name,icon:c.icon||'IconRandom'};
 }
+/* Google Play 导入：确保「Android」类型存在并返回其 slug */
+function gplayTypeSlug(){
+  const list=ensureTypes();let t=list.find(x=>x.slug==='android'||x.name==='Android'||x.zh==='Android');
+  if(!t){t={id:uid(),slug:'android',name:'Android',icon:'IconRandom',visible:true,order:list.length};list.push(t)}
+  return t.slug;
+}
 async function doImport(i){
   const r=ADMIN.importResults[i];if(!r||r.exists||r.busy)return;
   if(isImported(r.trackId,r.name,r.storeUrl)){r.exists=true;toast('该应用已在馆藏中');const b=$('#import-results');if(b)b.innerHTML=importResultsHTML();return}
@@ -2788,7 +2796,7 @@ async function doImport(i){
     DB.apps.unshift({app:{name:r.name,slug,storeUrl:r.storeUrl,website:r.website||'',
       developer:{id:uid(),slug:safeSlug(r.developer,'developer'),name:r.developer},
       categories:[importCategory(r.genre)]},
-      icons:[{id:uid(),url:enc.url,hdUrl:enc.hdUrl,platform:importPlatformSlug(r.entity),type:'default',
+      icons:[{id:uid(),url:enc.url,hdUrl:enc.hdUrl,platform:r.source==='gplay'?gplayTypeSlug():importPlatformSlug(r.entity),type:'default',
         variantName:null,palette:enc.palette,date,isHistorical:false,styles:[],style:null,designer:null,
         updatedAt:now,enteredAt:now}],
       defaultIconUrl:enc.url,collectedAt:today,updatedAt:nowISO(),enteredAt:nowISO(),
