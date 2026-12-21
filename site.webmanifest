@@ -1,0 +1,28 @@
+{
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "name": "logo icon — 图标博物馆",
+  "short_name": "LogoIcon",
+  "description": "浏览、发现优秀的图标设计。收录上千款 App 图标与设计师作品。",
+  "lang": "zh-CN",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "launch_handler": { "client_mode": ["navigate-existing", "auto"] },
+  "icons": [
+    { "src": "/pwa-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/pwa-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/pwa-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "图标榜单", "short_name": "榜单", "url": "/", "icons": [{ "src": "/pwa-192.png", "sizes": "192x192" }] },
+    { "name": "更新记录", "short_name": "更新", "url": "/app/updated", "icons": [{ "src": "/pwa-192.png", "sizes": "192x192" }] },
+    { "name": "配色工具", "short_name": "配色", "url": "/tools/icon-palette-extractor", "icons": [{ "src": "/pwa-192.png", "sizes": "192x192" }] }
+  ],
+  "screenshots": [
+    { "src": "/pwa-screenshot-narrow.png", "sizes": "390x844", "type": "image/png", "form_factor": "narrow" },
+    { "src": "/pwa-screenshot-wide.png", "sizes": "1280x720", "type": "image/png", "form_factor": "wide" }
+  ]
+}

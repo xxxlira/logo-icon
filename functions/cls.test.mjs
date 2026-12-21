@@ -58,3 +58,20 @@ test('冲击波光环：纯色环版（无截图/WebGL）+ 双触发 + 降级', 
   assert.ok(index.includes("it.n.animate(["), 'WAAPI动画');
   assert.ok(index.includes("pushContent();"), '光环触发时调用');
 });
+
+test('移动端适配：PWA + 触屏hover + 底部tabbar + Safari颜色', () => {
+  const manifest=fs.readFileSync(new URL('../site.webmanifest',import.meta.url),'utf8');
+  const sw=fs.readFileSync(new URL('../sw.js',import.meta.url),'utf8');
+  assert.ok(JSON.parse(manifest).display==='standalone','PWA standalone');
+  assert.ok(index.includes('rel="manifest"')&&index.includes('/site.webmanifest'),'manifest link');
+  assert.ok(index.includes('apple-mobile-web-app-capable'),'iOS meta');
+  assert.ok(index.includes('navigator.serviceWorker.register'),'SW注册');
+  assert.ok(sw.includes('4000'),'SW 4s超时');
+  assert.ok(index.includes('-webkit-tap-highlight-color:transparent'),'tap高亮关闭');
+  assert.ok(index.includes('@media (hover: hover)'),'hover媒体查询');
+  assert.ok(index.includes("addEventListener('touchstart',function(){},{passive:true})"),'iOS active监听');
+  assert.ok(index.includes('mobile-tabbar'),'底部tabbar');
+  assert.ok(index.includes('env(safe-area-inset-bottom'),'安全区');
+  assert.ok(index.includes('.wall-hud::before'),'Safari底栏伪元素');
+  assert.ok(index.includes('media="(prefers-color-scheme: dark)"'),'theme-color双色');
+});
