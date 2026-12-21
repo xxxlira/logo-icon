@@ -576,6 +576,10 @@ html[data-theme="dark"] .dl-opt.on{background:#f4f4f2;color:#1a1a19;border-color
 }
 /* ---- Static grain 图片加载态：点阵画在覆盖层 canvas，图片解码后 Denoise 式淡入 ---- */
 #fx-layer{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:110}
+/* 冲击波光环：只覆盖内容区（顶栏下方），静止时隐藏 */
+#halo-layer{position:fixed;left:0;top:64px;width:100vw;height:calc(100vh - 64px);pointer-events:none;z-index:120;display:none}
+#halo-layer.on{display:block}
+@media(max-width:640px){#halo-layer{top:56px;height:calc(100vh - 56px)}}
 img.imgfx{color:transparent;background:#f4f4f4}
 .lb-overlay img.imgfx,.ri-lightbox img.imgfx{background:#0e0e0f}
 img.imgfx-in{animation:imgfx-reveal var(--fx-reveal,1800ms) cubic-bezier(.16,1,.3,1) both}
@@ -2299,6 +2303,8 @@ function applyTheme(next){
   if(m)m.setAttribute('content',dark?'#121211':'#ffffff');
   const b=document.querySelector('.theme-toggle');
   if(b)b.setAttribute('aria-pressed',dark?'true':'false');
+  /* 切主题触发光环：从主题按钮位置扩散 */
+  if(window.__halo&&window.__halo.fire)window.__halo.fire(b);
 }
 function themeToggleHTML(){
   const dark=document.documentElement.getAttribute('data-theme')==='dark';
@@ -3282,7 +3288,7 @@ document.addEventListener('click',e=>{
       const fmt=panel?(panel.querySelector('[data-act="dlformat"].on')?.dataset.format||el.dataset.format):el.dataset.format;
       downloadIcon(el.dataset.u,el.dataset.n||'图标',ic?.hdUrl,el.dataset.size||1024,fmt);break}
     case 'suggestdesigner':suggestDesignerModal(el.dataset.slug);break;
-    case 'appsearch':{closeNavMenu();appSearchModal();break}
+    case 'appsearch':{if(window.__halo&&window.__halo.fire)window.__halo.fire(el);closeNavMenu();appSearchModal();break}
     case 'closemodal':closeModal();break;
     case 'downloadlogo':download('icon-museum-logo.svg',logoSVG(),'image/svg+xml');break;
     case 'downloadkit':download('icon-museum-press-kit.txt',pressKit(),'text/plain');break;
@@ -3370,6 +3376,186 @@ window.addEventListener('error',e=>{
   const v=document.getElementById('view');
   if(v && !v.innerHTML.trim())showFatalError(e.error||e.message||'脚本错误');
 });
+
+/* ===================== 冲击波光环 (shockwave halo) =====================
+   6 层：色环 / 弯曲 / 色散 / 边框高光 / 边缘折射 / 玻璃斜角。
+   WebGL2 一次 fragment pass 完成；无 WebGL2 或截图失败时降级为纯色环 2D overlay。
+   静止时 canvas 隐藏、零开销。 */
+(function(){
+  if(window.__haloInit)return;window.__haloInit=true;
+  const REDUCE=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const DUR=1000, W=110;
+  /* Aurora 四环（内→外），深浅各一套 */
+  const PAL={
+    dark:[[80,140,255],[160,110,255],[255,110,180],[255,190,140]],
+    light:[[110,150,255],[180,130,255],[255,130,190],[255,180,120]]
+  };
+  const cv=document.createElement('canvas');cv.id='halo-layer';document.body.appendChild(cv);
+  let gl=null,prog=null,loc={},raf=0,start=0,tex=null,pageReady=false,pageOK=false;
+  const origin={x:0,y:0};let area={w:0,h:0};let darkMode=false;
+
+  const VS=`#version 300 es
+in vec2 a_pos;out vec2 v_uv;
+void main(){v_uv=a_pos*0.5+0.5;gl_Position=vec4(a_pos,0.0,1.0);}`;
+  const FS=`#version 300 es
+precision highp float;
+in vec2 v_uv;out vec4 outColor;
+uniform sampler2D u_page;uniform vec2 u_res;uniform vec2 u_origin;
+uniform float u_radius,u_strength,u_dark,u_hasPage;uniform vec3 u_r0,u_r1,u_r2,u_r3;
+vec3 ringAt(float x){
+  float c0=exp(-pow((x+1.5)/0.8,2.0)),c1=exp(-pow((x+0.5)/0.8,2.0));
+  float c2=exp(-pow((x-0.5)/0.8,2.0)),c3=exp(-pow((x-1.5)/0.8,2.0));
+  float s=c0+c1+c2+c3;
+  return (u_r0*c0+u_r1*c1+u_r2*c2+u_r3*c3)/max(s,0.0001);
+}
+void main(){
+  vec2 p=vec2(v_uv.x*u_res.x,(1.0-v_uv.y)*u_res.y);
+  vec2 d=p-u_origin;float dist=length(d);vec2 dir=d/max(dist,1.0);
+  float x=(dist-u_radius)/${W}.0;
+  float alpha=u_strength*exp(-1.1*pow(x/2.0,2.0));
+  /* 弯曲：整环一个透镜，z=x*0.75，push 沿远离圆心 */
+  float z=x*0.75,push=7.0*2.33*z*exp(-z*z);
+  /* 色散：红 1.08 蓝 0.92，文字保持清晰（trace） */
+  vec2 uv=vec2(dir.x, -dir.y);
+  vec2 uvG=(p-dir*push)/u_res;uvG.y=1.0-uvG.y;
+  vec2 uvR=(p-dir*push*1.08)/u_res;uvR.y=1.0-uvR.y;
+  vec2 uvB=(p-dir*push*0.92)/u_res;uvB.y=1.0-uvB.y;
+  vec3 page=vec3(texture(u_page,uvR).r,texture(u_page,uvG).g,texture(u_page,uvB).b);
+  vec3 ring=ringAt(x);
+  vec3 col;
+  if(u_dark>0.5)col=1.0-(1.0-page)*(1.0-ring*alpha*0.3*1.5);
+  else col=mix(page,ring,alpha*0.24)+ring*alpha*0.24*0.2;
+  /* 边框高光：环经过时，用亮度边缘近似线条（真实线条需二次 capture；此处用亮度梯度） */
+  float edge=length(vec2(dFdx(page.r),dFdy(page.g)))*3.0;
+  col+=ring*alpha*exp(-1.4*pow(x/2.0,2.0))*(u_dark>0.5?0.14:0.3)*edge;
+  /* 边缘折射：近内容区边缘时向内取样 + 细光线 */
+  float edgeDist=min(min(p.x,u_res.x-p.x),min(p.y,u_res.y-p.y));
+  float bevel=1.0-smoothstep(0.0,60.0,edgeDist);
+  if(bevel>0.0){
+    vec2 buv=(p-dir*22.0*bevel*bevel*u_strength)/u_res;buv.y=1.0-buv.y;
+    col=mix(col,texture(u_page,buv).rgb,bevel*0.5*u_strength);
+  }
+  float line=exp(-edgeDist/7.0)*u_strength;
+  col+=mix(ring,vec3(1.0),0.45)*line;
+  outColor=vec4(col,u_hasPage>0.5?1.0:alpha);
+}`;
+  function compile(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){console.warn('halo shader',gl.getShaderInfoLog(s));return null}return s}
+  function initGL(){
+    try{gl=cv.getContext('webgl2',{alpha:true,antialias:false,premultipliedAlpha:false})}catch(e){return false}
+    if(!gl)return false;
+    const v=compile(gl.VERTEX_SHADER,VS),f=compile(gl.FRAGMENT_SHADER,FS);if(!v||!f)return false;
+    prog=gl.createProgram();gl.attachShader(prog,v);gl.attachShader(prog,f);gl.linkProgram(prog);
+    if(!gl.getProgramParameter(prog,gl.LINK_STATUS)){console.warn('halo link',gl.getProgramInfoLog(prog));return false}
+    gl.useProgram(prog);
+    const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+    const a=gl.getAttribLocation(prog,'a_pos');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
+    ['u_page','u_res','u_origin','u_radius','u_strength','u_dark','u_hasPage','u_r0','u_r1','u_r2','u_r3'].forEach(k=>loc[k]=gl.getUniformLocation(prog,k));
+    tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    return true;
+  }
+  /* 页面截图：SVG foreignObject -> Image -> 纹理。失败则降级纯色。 */
+  async function uploadPage(){
+    if(!gl||pageReady)return;
+    pageReady=true;
+    const w=area.w,h=area.h;
+    /* 先放一张纯色底纹，保证即使截图失败也有正确背景 */
+    const bg=darkMode?[18,18,17]:[255,255,255];
+    gl.bindTexture(gl.TEXTURE_2D,tex);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([bg[0],bg[1],bg[2],255]));
+    try{
+      /* 截图始终用浅色底，深浅由 shader 的 screen/tint 统一处理，避免双重变暗 */
+      const wasDark=document.documentElement.getAttribute('data-theme')==='dark';
+      if(wasDark)document.documentElement.removeAttribute('data-theme');
+      const src=document.getElementById('view');if(!src)return;
+      const clone=src.cloneNode(true);
+      /* 内联站点样式表（同源） */
+      let css='';for(const st of document.querySelectorAll('style'))css+=st.textContent+'\n';
+      const style=document.createElement('style');style.textContent=css;clone.insertBefore(style,clone.firstChild);
+      /* 图片转 dataURL（同源） */
+      const imgs=clone.querySelectorAll('img');
+      const prom=Array.from(imgs).map(im=>{
+        const u=im.getAttribute('src')||'';
+        if(!u||/^data:/.test(u))return Promise.resolve();
+        return fetch(u).then(r=>r.blob()).then(b=>new Promise(res=>{const fr=new FileReader();fr.onload=()=>{im.setAttribute('src',fr.result);res()};fr.onerror=res;fr.readAsDataURL(b)})).catch(()=>{});
+      });
+      await Promise.race([Promise.all(prom),new Promise(r=>setTimeout(r,600))]);
+      const xml=new XMLSerializer().serializeToString(clone);
+      const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'"><foreignObject width="100%" height="100%">'+xml+'</foreignObject></svg>';
+      const img=new Image();
+      await new Promise((res,rej)=>{img.onload=res;img.onerror=rej;img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)});
+      gl.bindTexture(gl.TEXTURE_2D,tex);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
+      pageOK=true;
+      if(wasDark)document.documentElement.setAttribute('data-theme','dark');
+    }catch(e){ if(wasDark)document.documentElement.setAttribute('data-theme','dark'); /* 降级：保留纯色底纹 */}
+  }
+  function measure(){const r=cv.getBoundingClientRect();area.w=Math.max(1,Math.round(r.width));area.h=Math.max(1,Math.round(r.height));const dpr=Math.min(2,window.devicePixelRatio||1);cv.width=Math.round(area.w*dpr);cv.height=Math.round(area.h*dpr);if(gl)gl.viewport(0,0,cv.width,cv.height)}
+  function frame(ts){
+    if(!start)start=ts;
+    const t=Math.min(1,(ts-start)/DUR);
+    const strength=Math.min(1,t/0.03)*(1-Math.pow(t,2.2));
+    /* 半径：从触发点起，0→覆盖到最远角 */
+    const far=Math.hypot(Math.max(origin.x,area.w-origin.x),Math.max(origin.y,area.h-origin.y));
+    const radius=40+(far-40)*(1-Math.pow(2,-9*t))/(1-Math.pow(2,-9));
+    if(gl&&prog){
+      const p=PAL[darkMode?'dark':'light'];
+      gl.uniform1i(loc.u_page,0);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);
+      gl.uniform2f(loc.u_res,cv.width,cv.height);
+      gl.uniform2f(loc.u_origin,origin.x*(cv.width/area.w),(area.h-origin.y)*(cv.height/area.h));
+      gl.uniform1f(loc.u_radius,radius*(cv.width/area.w));gl.uniform1f(loc.u_strength,strength);gl.uniform1f(loc.u_dark,darkMode?1:0);gl.uniform1f(loc.u_hasPage,pageOK?1:0);
+      gl.uniform3f(loc.u_r0,p[0][0]/255,p[0][1]/255,p[0][2]/255);
+      gl.uniform3f(loc.u_r1,p[1][0]/255,p[1][1]/255,p[1][2]/255);
+      gl.uniform3f(loc.u_r2,p[2][0]/255,p[2][1]/255,p[2][2]/255);
+      gl.uniform3f(loc.u_r3,p[3][0]/255,p[3][1]/255,p[3][2]/255);
+      gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+    }else draw2D(radius,strength);
+    if(t<1)raf=requestAnimationFrame(frame);else end();
+  }
+  /* 降级：2D canvas 只画色环 */
+  function draw2D(radius,strength){
+    const ctx=cv.getContext('2d');if(!ctx)return;
+    const dpr=cv.width/area.w;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,area.w,area.h);
+    const p=PAL[darkMode?'dark':'light'];
+    for(let i=0;i<4;i++){
+      const rr=Math.max(0,radius+(i-1.5)*W);
+      ctx.beginPath();ctx.arc(origin.x,origin.y,rr,0,Math.PI*2);
+      ctx.strokeStyle='rgba('+p[i].join(',')+','+(strength*0.18).toFixed(3)+')';ctx.lineWidth=W;ctx.stroke();
+    }
+  }
+  function end(){cancelAnimationFrame(raf);raf=0;cv.classList.remove('on')}
+  function fire(el){
+    if(REDUCE){ /* reduced motion：原地淡入淡出，半强度 600ms */
+      const r=el&&el.getBoundingClientRect?el.getBoundingClientRect():null;
+      origin.x=r?r.left+r.width/2:area.w/2;origin.y=r?r.top+r.height/2-64:area.h/2;
+      darkMode=document.documentElement.getAttribute('data-theme')==='dark';
+      start=0;measure();cv.classList.add('on');
+      const t0=performance.now();
+      (function fade(now){const t=Math.min(1,(now-t0)/600);const s=Math.sin(Math.PI*t)*0.5;
+        if(gl&&prog){}else draw2D(40,s);
+        if(t<1)requestAnimationFrame(fade);else end();})(t0);
+      return;
+    }
+    const r=el&&el.getBoundingClientRect?el.getBoundingClientRect():null;
+    origin.x=r?r.left+r.width/2:area.w/2;
+    origin.y=r?r.top+r.height/2-64:area.h/2;
+    if(origin.y<0)origin.y=0;
+    darkMode=document.documentElement.getAttribute('data-theme')==='dark';
+    measure();cv.classList.add('on');
+    if(!gl&&!initGL()){ /* 无 WebGL2：用 2D 降级 */
+      const ctx=cv.getContext('2d');if(!ctx){end();return}
+    }
+    /* 立即启动 WebGL：截图未就绪时 u_hasPage=0，shader 只输出色环（即时可见）；
+       截图在后台异步上传，完成后同一帧自动升级为完整 6 层，无闪烁。 */
+    if(!pageReady)uploadPage();
+    start=0;cancelAnimationFrame(raf);raf=requestAnimationFrame(frame)
+  }
+  window.__halo={fire};
+})();
+
 </script>
 </body>
 </html>

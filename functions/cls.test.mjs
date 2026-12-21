@@ -43,3 +43,18 @@ test('入场动效：tokens + 4类动画 + reduced-motion + 调参面板', () =>
   assert.ok(!index.includes('tune=1'), '前台无tune参数');
   assert.ok(admin.includes('data-a="copy"'), 'Copy tokens 在后台');
 });
+
+test('冲击波光环：6层shader+双触发+降级+静止零开销', () => {
+  assert.ok(index.includes("id='halo-layer'"), '光环canvas');
+  assert.ok(index.includes('webgl2'), 'WebGL2');
+  assert.ok(index.includes('u_hasPage'), '截图成功/降级切换');
+  assert.ok(index.includes('ringAt'), '色环');
+  assert.ok(index.includes('dFdx'), '边框高光');
+  assert.ok(index.includes('bevel'), '边缘折射/玻璃斜角');
+  assert.ok(index.includes('u_dark'), '深浅模式');
+  assert.ok(index.includes('__halo.fire(b)'), '切主题触发');
+  assert.ok(index.includes('__halo.fire(el)'), '搜索框触发');
+  assert.ok(index.includes('REDUCE'), 'reduced-motion降级');
+  assert.ok(index.includes('draw2D'), '无WebGL2降级');
+  assert.ok(index.includes('cv.classList.remove(\'on\')'), '静止隐藏');
+});
