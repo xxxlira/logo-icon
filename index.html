@@ -3437,7 +3437,9 @@ void main(){
   }
   float line=exp(-edgeDist/7.0)*u_strength;
   col+=mix(ring,vec3(1.0),0.45)*line;
-  outColor=vec4(col,u_hasPage>0.5?1.0:alpha);
+  /* 截图未就绪：完全透明底，只出色环带（不能盖住页面） */
+  if(u_hasPage<0.5){outColor=vec4(ring,alpha*exp(-1.1*pow(x/2.0,2.0))*0.5);return;}
+  outColor=vec4(col,1.0);
 }`;
   function compile(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){console.warn('halo shader',gl.getShaderInfoLog(s));return null}return s}
   function initGL(){
@@ -3461,37 +3463,52 @@ void main(){
     if(!gl||pageReady)return;
     pageReady=true;
     const w=area.w,h=area.h;
-    /* 先放一张纯色底纹，保证即使截图失败也有正确背景 */
-    const bg=darkMode?[18,18,17]:[255,255,255];
+    const wasDark=document.documentElement.getAttribute('data-theme')==='dark';
+    /* 纯色底纹兜底：截图失败时 shader 用 alpha=alpha 只出色环 */
+    const bg=wasDark?[18,18,17]:[255,255,255];
     gl.bindTexture(gl.TEXTURE_2D,tex);
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([bg[0],bg[1],bg[2],255]));
     try{
-      /* 截图始终用浅色底，深浅由 shader 的 screen/tint 统一处理，避免双重变暗 */
-      const wasDark=document.documentElement.getAttribute('data-theme')==='dark';
+      const src=document.getElementById('view');
+      if(!src)throw new Error('no #view');
+      /* 截图用浅色底，深浅由 shader screen/tint 统一处理 */
       if(wasDark)document.documentElement.removeAttribute('data-theme');
-      const src=document.getElementById('view');if(!src)return;
       const clone=src.cloneNode(true);
-      /* 内联站点样式表（同源） */
-      let css='';for(const st of document.querySelectorAll('style'))css+=st.textContent+'\n';
-      const style=document.createElement('style');style.textContent=css;clone.insertBefore(style,clone.firstChild);
-      /* 图片转 dataURL（同源） */
-      const imgs=clone.querySelectorAll('img');
-      const prom=Array.from(imgs).map(im=>{
-        const u=im.getAttribute('src')||'';
-        if(!u||/^data:/.test(u))return Promise.resolve();
-        return fetch(u).then(r=>r.blob()).then(b=>new Promise(res=>{const fr=new FileReader();fr.onload=()=>{im.setAttribute('src',fr.result);res()};fr.onerror=res;fr.readAsDataURL(b)})).catch(()=>{});
-      });
-      await Promise.race([Promise.all(prom),new Promise(r=>setTimeout(r,600))]);
-      const xml=new XMLSerializer().serializeToString(clone);
-      const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'"><foreignObject width="100%" height="100%">'+xml+'</foreignObject></svg>';
+      /* 内联所有元素的 computed style，foreignObject 不依赖外部 CSS 变量/样式表。
+         只内联影响布局与配色的关键属性，避免体积爆炸。 */
+      const PROPS=['display','position','top','left','right','bottom','width','height','max-width','min-width',
+        'margin','margin-top','margin-bottom','margin-left','margin-right','padding','padding-top','padding-bottom',
+        'padding-left','padding-right','border','border-radius','background','background-color','color','font','font-family',
+        'font-size','font-weight','line-height','letter-spacing','text-align','overflow','opacity','transform',
+        'flex','flex-direction','align-items','justify-content','gap','grid','grid-template-columns','aspect-ratio',
+        'object-fit','box-shadow','vertical-align'];
+      const all=[clone,...clone.querySelectorAll('*')];
+      for(let i=0;i<all.length;i++){
+        const el=all[i],cs=getComputedStyle(el);
+        let css='';for(const p of PROPS){const v=cs.getPropertyValue(p);if(v)css+=p+':'+v+';'}
+        el.setAttribute('style',css);
+      }
+      /* 图片转 dataURL；失败则移除（避免 SVG 内跨源加载失败） */
+      const imgs=Array.from(clone.querySelectorAll('img'));
+      await Promise.race([
+        Promise.all(imgs.map(im=>{
+          const u=im.getAttribute('src')||'';
+          if(!u||/^data:/.test(u))return Promise.resolve();
+          return fetch(u).then(r=>r.blob()).then(b=>new Promise(res=>{const fr=new FileReader();fr.onload=()=>{im.setAttribute('src',fr.result);res()};fr.onerror=()=>{im.remove();res()};fr.readAsDataURL(b)})).catch(()=>im.remove());
+        })),
+        new Promise(r=>setTimeout(r,900))
+      ]);
+      const xhtml='<div xmlns="http://www.w3.org/1999/xhtml">'+new XMLSerializer().serializeToString(clone)+'</div>';
+      /* 关键：foreignObject 默认透明底，必须铺白色背景，否则转纹理后透明区变黑 */
+      const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'"><rect width="100%" height="100%" fill="#ffffff"/>'+xhtml+'</svg>';
       const img=new Image();
-      await new Promise((res,rej)=>{img.onload=res;img.onerror=rej;img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)});
+      await new Promise((res,rej)=>{img.onload=res;img.onerror=()=>rej(new Error('svg image load failed'));img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)});
       gl.bindTexture(gl.TEXTURE_2D,tex);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
       pageOK=true;
-      if(wasDark)document.documentElement.setAttribute('data-theme','dark');
-    }catch(e){ if(wasDark)document.documentElement.setAttribute('data-theme','dark'); /* 降级：保留纯色底纹 */}
+    }catch(e){console.warn('halo snapshot failed (fallback to ring only):',e&&e.message||e);}
+    finally{ if(wasDark)document.documentElement.setAttribute('data-theme','dark'); }
   }
   function measure(){const r=cv.getBoundingClientRect();area.w=Math.max(1,Math.round(r.width));area.h=Math.max(1,Math.round(r.height));const dpr=Math.min(2,window.devicePixelRatio||1);cv.width=Math.round(area.w*dpr);cv.height=Math.round(area.h*dpr);if(gl)gl.viewport(0,0,cv.width,cv.height)}
   function frame(ts){
@@ -3532,7 +3549,7 @@ void main(){
       const r=el&&el.getBoundingClientRect?el.getBoundingClientRect():null;
       origin.x=r?r.left+r.width/2:area.w/2;origin.y=r?r.top+r.height/2-64:area.h/2;
       darkMode=document.documentElement.getAttribute('data-theme')==='dark';
-      start=0;measure();cv.classList.add('on');
+      start=0;cv.classList.add('on');measure();
       const t0=performance.now();
       (function fade(now){const t=Math.min(1,(now-t0)/600);const s=Math.sin(Math.PI*t)*0.5;
         if(gl&&prog){}else draw2D(40,s);
@@ -3544,7 +3561,7 @@ void main(){
     origin.y=r?r.top+r.height/2-64:area.h/2;
     if(origin.y<0)origin.y=0;
     darkMode=document.documentElement.getAttribute('data-theme')==='dark';
-    measure();cv.classList.add('on');
+    cv.classList.add('on');measure();
     if(!gl&&!initGL()){ /* 无 WebGL2：用 2D 降级 */
       const ctx=cv.getContext('2d');if(!ctx){end();return}
     }
@@ -3553,7 +3570,7 @@ void main(){
     if(!pageReady)uploadPage();
     start=0;cancelAnimationFrame(raf);raf=requestAnimationFrame(frame)
   }
-  window.__halo={fire};
+  window.__halo={fire,debug:()=>({pageReady,pageOK,gl:!!gl,area,origin})};
 })();
 
 </script>
