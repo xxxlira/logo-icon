@@ -3439,6 +3439,36 @@ window.addEventListener('error',e=>{
     if(t<1)raf=requestAnimationFrame(frame);else end();
   }
   function end(){cancelAnimationFrame(raf);raf=0;cv.classList.remove('on');ctx.clearRect(0,0,area.w,area.h)}
+  /* 冲击波推开：光环扫到卡片时，卡片沿扩散方向推开再弹回原位。
+     WAAPI 直接 animate transform，动画结束自动归位，不改布局、不留残留。 */
+  function pushContent(){
+    if(REDUCE||!Element.prototype.animate)return;
+    const view=document.getElementById('view');if(!view)return;
+    const nodes=Array.from(view.querySelectorAll('.tile,.pcard,.upd-row,.related .tile,.cat-chip'))
+      .filter(n=>{const r=n.getBoundingClientRect();return r.width>0&&r.height>0&&r.top<innerHeight&&r.bottom>64})
+      .slice(0,40);
+    if(!nodes.length)return;
+    const ox=origin.x,oy=origin.y+64; /* 触发点视口坐标 */
+    const info=nodes.map(n=>{
+      const r=n.getBoundingClientRect();
+      const cx=r.left+r.width/2,cy=r.top+r.height/2;
+      const dx=cx-ox,dy=cy-oy,d=Math.hypot(dx,dy)||1;
+      return {n,dx:dx/d,dy:dy/d,d};
+    });
+    const maxD=Math.max(1,...info.map(i=>i.d));
+    const span=560; /* 推开波跟随色环的传播时间 */
+    for(const it of info){
+      const delay=(it.d/maxD)*span;
+      const dist=6+4*(1-it.d/maxD); /* 近处推得多一点 */
+      try{
+        it.n.animate([
+          {transform:'translate(0,0)',offset:0},
+          {transform:`translate(${(it.dx*dist).toFixed(1)}px,${(it.dy*dist).toFixed(1)}px)`,offset:0.28},
+          {transform:'translate(0,0)',offset:1}
+        ],{duration:360,delay,easing:'cubic-bezier(.22,1,.36,1)'});
+      }catch(e){}
+    }
+  }
   function fire(el){
     if(!ctx)return;
     const r=el&&el.getBoundingClientRect?el.getBoundingClientRect():null;
@@ -3457,6 +3487,7 @@ window.addEventListener('error',e=>{
       return;
     }
     start=0;raf=requestAnimationFrame(frame);
+    pushContent();
   }
   window.__halo={fire,debug:()=>({area,origin,darkMode,reduce:REDUCE})};
 })();

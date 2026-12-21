@@ -54,4 +54,7 @@ test('冲击波光环：纯色环版（无截图/WebGL）+ 双触发 + 降级', 
   assert.ok(index.includes('__halo.fire(el)'), '搜索框触发');
   assert.ok(index.includes('REDUCE'), 'reduced-motion降级');
   assert.ok(index.includes("classList.remove('on')"), '静止隐藏');
+  assert.ok(index.includes('function pushContent()'), '卡片推开函数');
+  assert.ok(index.includes("it.n.animate(["), 'WAAPI动画');
+  assert.ok(index.includes("pushContent();"), '光环触发时调用');
 });
