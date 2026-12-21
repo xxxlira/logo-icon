@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+const index = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const admin = fs.readFileSync(new URL('../admin.html', import.meta.url), 'utf8');
+const gen = fs.readFileSync(new URL('./lib/generated-pages.js', import.meta.url), 'utf8');
+
+test('CLS① 导航选中不靠加粗标识（已有背景色）', () => {
+  assert.ok(index.includes('.nav-link.active{border-color:#262626;background:#262626;color:#fff}'), 'active 无 font-weight');
+  assert.ok(!index.includes('background:#262626;color:#fff;font-weight:600'), '不再加粗');
+});
+
+test('CLS② 筛选胶囊数字定宽', () => {
+  assert.ok(index.includes('.f-pill sup{') && index.includes('min-width:2ch'), '数字 2ch 定宽');
+});
+
+test('CLS③ 更新徽标定宽', () => {
+  assert.ok(index.includes('.upd-count{display:inline-block;min-width:3ch'), '徽标 3ch 定宽');
+  assert.ok(index.includes('<span class="upd-count">+${nav.count}</span>'), '渲染用定宽 span');
+});
+
+test('CLS⑤ 保留 Open Runde 但用度量覆盖消除 swap 跳动', () => {
+  for (const [name, s] of [['index', index], ['admin', admin], ['generated', gen]]) {
+    assert.ok(s.includes('font-family:"Open Runde"'), name + ' 保留 Open Runde');
+    assert.ok(s.includes('Open Runde Fallback'), name + ' 有回退字体');
+    assert.ok(s.includes('size-adjust:100.9%'), name + ' 有度量覆盖');
+  }
+  assert.ok(index.includes('as="font"'), '首页保留字体 preload 加速加载');
+});
+
+test('入场动效：tokens + 4类动画 + reduced-motion + 调参面板', () => {
+  assert.ok(index.includes('--mot-speed:1'), 'speed token');
+  assert.ok(index.includes('--menu-squash:.86') && index.includes('--menu-offset:6px'), 'menu tokens');
+  assert.ok(index.includes('.mot-in{animation:motIn'), '弹窗入场');
+  assert.ok(index.includes('.mot-menu{animation:motMenu'), '菜单入场');
+  assert.ok(index.includes('--toast-offset:12px'), 'toast token');
+  assert.ok(index.includes('var(--filter-dur)'), '筛选子行动画');
+  assert.ok(index.includes('.mot-out{animation:motOut'), '关闭动画');
+  assert.ok(index.includes('@media(prefers-reduced-motion:reduce){.mot-in'), 'reduced-motion');
+  assert.ok(index.includes('logoicon_motion_tokens'), '前台读取后台保存的token');
+  assert.ok(admin.includes('function initMotTune')||admin.includes('window.initMotTune'), '面板在后台');
+  assert.ok(!index.includes('tune=1'), '前台无tune参数');
+  assert.ok(admin.includes('data-a="copy"'), 'Copy tokens 在后台');
+});

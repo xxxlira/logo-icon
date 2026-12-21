@@ -23,8 +23,9 @@ function jsonScript(id, data) {
 /* 与主站一致的设计变量、字体、导航与深色主题。
    这些样式直接取自 index.html，确保生成页看起来就是本站的一部分。 */
 const SITE_CSS = `
+@font-face{font-family:"Open Runde Fallback";src:local("Arial");size-adjust:100.9%;ascent-override:96%;descent-override:23.9%;line-gap-override:0%}
 @font-face{font-family:"Open Runde";src:url("/fonts/open-runde-e71a453036.woff2") format("woff2");font-weight:600 700;font-display:swap}
-:root{--bg:#fff;--fg:#333332;--muted:#b4b4b2;--secondary:#f5f5f4;--border:#ececeb;--accent:#2f6df6;--radius:.875rem;--font:"Open Runde",ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+:root{--bg:#fff;--fg:#333332;--muted:#b4b4b2;--secondary:#f5f5f4;--border:#ececeb;--accent:#2f6df6;--radius:.875rem;--font:"Open Runde","Open Runde Fallback",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px;-webkit-font-smoothing:antialiased;line-height:1.5}
 a{color:inherit;text-decoration:none}.nav-link,.btn,.pill{display:inline-flex;align-items:center;justify-content:center;gap:6px}
 header.nav{position:sticky;top:0;z-index:50;background:#fff;border-bottom:1px solid var(--border)}

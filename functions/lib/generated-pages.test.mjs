@@ -9,7 +9,8 @@ test('生成页导航与主站风格一致', () => {
   const p = resolveGeneratedPage('/tools/icon-palette-extractor', db);
   assert.ok(p.html.includes('class="nav-inner"'));
   assert.ok(p.html.includes('--accent:#2f6df6'), '应使用主站强调色');
-  assert.ok(p.html.includes('Open Runde'), '应使用主站字体');
+  assert.ok(p.html.includes('--font:"Open Runde"'), '应使用主站字体');
+  assert.ok(p.html.includes('Open Runde Fallback'), '应有度量覆盖的回退字体');
   assert.ok(p.html.includes('data-theme="dark"'), '应支持深色主题');
   assert.ok(p.html.includes('class="brand"'));
   // 导航含入口链接
