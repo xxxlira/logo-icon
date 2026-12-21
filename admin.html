@@ -21,6 +21,11 @@ if(location.protocol!=='file:'){
   --bg:#fff;--fg:#333332;--muted:#b4b4b2;--secondary:#f5f5f4;--border:#ececeb;
   --accent:#2f6df6;--danger:#e0393e;--success:#0f9d58;--radius:.875rem;
   --font:"Open Runde","Open Runde Fallback",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,"PingFang SC","Microsoft YaHei",sans-serif;
+  /* 动效 tokens：调参面板预览用，与前台同值 */
+  --mot-speed:1;--menu-squash:.86;--menu-offset:6px;--menu-bounce:1.45;--menu-dur:360ms;
+  --panel-scale:.94;--panel-dur:180ms;--toast-offset:12px;--toast-scale:.96;--toast-dur:300ms;
+  --filter-offset:6px;--filter-dur:220ms;
+  --ease-out:cubic-bezier(.22,1,.36,1);--ease-bounce:cubic-bezier(.2,var(--menu-bounce),.35,1);
 }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
@@ -486,6 +491,25 @@ img.imgfx-in{animation:imgfx-reveal var(--fx-reveal,1800ms) cubic-bezier(.16,1,.
 .mot-acts button{border:1px solid var(--border);background:#fff;border-radius:8px;padding:6px 12px;font-size:12px;cursor:pointer;font-weight:600}
 .mot-acts button.primary{background:var(--fg);color:#fff;border-color:var(--fg)}
 .mot-info{margin-top:10px}
+/* 动效预览舞台：真实播放前台同款 token 动画 */
+.mot-stage{position:relative;height:150px;border:1px dashed var(--border);border-radius:12px;background:var(--secondary);margin:12px 0;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.mot-stage::before{content:"预览区";position:absolute;top:8px;left:12px;font-size:10px;color:var(--muted)}
+.mot-stage .mot-demo{background:#fff;border:1px solid var(--border);border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.08);display:flex;align-items:center;gap:8px;padding:10px 14px;font-size:12px;color:var(--fg);will-change:transform,opacity}
+html[data-theme="dark"] .mot-stage .mot-demo{background:#1e1e1c}
+.mot-stage .mot-demo .md-ico{width:20px;height:20px;border-radius:6px;background:var(--accent);flex-shrink:0}
+.mot-stage[data-kind="Menu"] .mot-demo,.mot-stage[data-kind="Filter"] .mot-demo{border-radius:999px;padding:8px 16px}
+.mot-stage[data-kind="Toast"] .mot-demo{background:var(--fg);color:#fff;border:0;border-radius:10px}
+@keyframes motDemoIn{from{opacity:0;transform:translateY(var(--menu-offset)) scale(1,var(--menu-squash))}to{opacity:1;transform:none}}
+@keyframes motDemoPanel{from{opacity:0;transform:translateY(8px) scale(var(--panel-scale))}to{opacity:1;transform:none}}
+@keyframes motDemoMenu{from{opacity:0;transform:translateY(calc(-1*var(--menu-offset))) scale(1,var(--menu-squash))}to{opacity:1;transform:none}}
+@keyframes motDemoToast{from{opacity:0;transform:translateY(var(--toast-offset)) scale(var(--toast-scale))}to{opacity:1;transform:none}}
+@keyframes motDemoFade{from{opacity:0}to{opacity:1}}
+.mot-demo.play-menu{animation:motDemoIn calc(var(--menu-dur)/var(--mot-speed)) var(--ease-bounce) both}
+.mot-demo.play-panel{animation:motDemoPanel calc(var(--panel-dur)/var(--mot-speed)) var(--ease-out) both}
+.mot-demo.play-filter{animation:motDemoMenu calc(var(--filter-dur)/var(--mot-speed)) var(--ease-out) both}
+.mot-demo.play-toast{animation:motDemoToast calc(var(--toast-dur)/var(--mot-speed)) var(--ease-out) both}
+.mot-demo.play-fade{animation:motDemoFade 160ms ease both}
+@media(prefers-reduced-motion:reduce){.mot-demo.play-menu,.mot-demo.play-panel,.mot-demo.play-filter,.mot-demo.play-toast{animation:motDemoFade 160ms ease both}}
 </style>
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="logo icon">
@@ -3850,9 +3874,10 @@ function viewAdminSettings(){
       <p class="small">调节弹窗、菜单、Toast、筛选的入场参数。滑块改变会立即重播对应元素；调好后点「保存并应用」写入本机，前台加载时读取。<b>发布后才会对所有访客生效</b>——先 Copy tokens 把最终数值写回代码，再发布。</p>
       <div id="mot-tune" class="mot-admin">
         <div class="mot-tabs">${['Menu','Panel','Toast','Filter'].map((k,i)=>`<button data-t="${k}" class="${i===0?'on':''}">${k}</button>`).join('')}</div>
+        <div class="mot-stage" id="mot-stage" data-kind="Menu"><div class="mot-demo" id="mot-demo"><span class="md-ico"></span><span class="md-text">预览元素</span></div></div>
         <div class="mot-rows"></div>
         <div class="mot-acts"><button data-a="replay">Replay</button><button data-a="reset">Reset</button><button data-a="copy">Copy tokens</button><button class="primary" data-a="save">保存并应用</button></div>
-        <div class="mot-info tiny">提示：数值作用在前台（logoicon.cn），后台自身不播这些动画。</div>
+        <div class="mot-info tiny">在上方预览区直接看到当前参数的效果；拖动滑块自动重播。数值作用在前台（logoicon.cn），发布后对所有访客生效。</div>
       </div>
     </div>
     ${offlineMasterHTML()}`);
@@ -4559,6 +4584,18 @@ if(FILE_MODE)window.addEventListener('hashchange',()=>{
   window.initMotTune=function(){
     const box=document.getElementById('mot-tune');if(!box)return;
     const saved=store();
+    function play(){
+      const stage=document.getElementById('mot-stage'),demo=document.getElementById('mot-demo');
+      if(!stage||!demo)return;
+      stage.dataset.kind=cur;
+      demo.querySelector('.md-text').textContent=cur==='Toast'?'已保存到剪贴板':cur==='Filter'?'全部 991':cur==='Panel'?'搜索应用':'更多菜单';
+      /* 把当前 token 写到预览元素，与前台读同一套变量 */
+      Object.entries(DEFAULTS).forEach(([k,v])=>demo.style.setProperty(k,saved[k]!=null?saved[k]:v));
+      demo.style.setProperty('--mot-speed',saved['--mot-speed']||1);
+      demo.classList.remove('play-menu','play-panel','play-filter','play-toast','play-fade');
+      void demo.offsetWidth; /* 强制重排以重启动画 */
+      demo.classList.add('play-'+cur.toLowerCase());
+    }
     function render(){
       box.querySelector('.mot-tabs').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.t===cur));
       box.querySelector('.mot-rows').innerHTML=SPECS[cur].map(r=>{
@@ -4567,20 +4604,21 @@ if(FILE_MODE)window.addEventListener('hashchange',()=>{
       }).join('')+`<div class="mot-row"><label>Speed</label><input type="range" data-k="--mot-speed" min="0.5" max="2" step="0.05" value="${saved['--mot-speed']||1}" data-def="1"><span class="val">${saved['--mot-speed']||1}</span></div>`;
       box.querySelector('.mot-rows').querySelectorAll('input').forEach(inp=>{
         inp.addEventListener('input',()=>{saved[inp.dataset.k]=inp.value;inp.nextElementSibling.textContent=inp.value;box.querySelector('.mot-info').textContent='已改 '+cur+'（未保存）'});
+        inp.addEventListener('change',()=>play());
       });
     }
     box.onclick=e=>{
       const t=e.target;
-      if(t.dataset.t){cur=t.dataset.t;render();return}
+      if(t.dataset.t){cur=t.dataset.t;render();play();return}
       if(t.dataset.a==='reset'){Object.entries(DEFAULTS).forEach(([k,v])=>saved[k]=v);saved['--mot-speed']=1;render();box.querySelector('.mot-info').textContent='已恢复默认值';return}
       if(t.dataset.a==='copy'){
         const txt=Object.entries(DEFAULTS).map(([k,v])=>`  ${k}: ${saved[k]!=null?saved[k]:v};`).join('\n');
         navigator.clipboard?.writeText(':root{\n'+txt+'\n}').then(()=>box.querySelector('.mot-info').textContent='已复制 tokens').catch(()=>{});return
       }
       if(t.dataset.a==='save'){save(saved);box.querySelector('.mot-info').textContent='已保存并应用（前台加载时生效）';toast('动效参数已保存到本机');return}
-      if(t.dataset.a==='replay'){box.querySelector('.mot-info').textContent='请到前台查看（打开一个弹窗或菜单）'}
+      if(t.dataset.a==='replay'){play();box.querySelector('.mot-info').textContent='已重播 '+cur+' 入场效果'}
     };
-    render();
+    render();play();
   };
 })();
 </script>

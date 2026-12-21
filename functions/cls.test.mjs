@@ -75,3 +75,12 @@ test('移动端适配：PWA + 触屏hover + 底部tabbar + Safari颜色', () => 
   assert.ok(index.includes('.wall-hud::before'),'Safari底栏伪元素');
   assert.ok(index.includes('media="(prefers-color-scheme: dark)"'),'theme-color双色');
 });
+
+test('调参面板：后台内置效果预览舞台', () => {
+  assert.ok(admin.includes('id="mot-stage"'), '预览舞台');
+  assert.ok(admin.includes('id="mot-demo"'), '预览元素');
+  assert.ok(admin.includes('@keyframes motDemoIn'), '预览keyframes');
+  assert.ok(admin.includes('demo.classList.add(\'play-\'+cur.toLowerCase())'), '重播动画');
+  assert.ok(admin.includes("addEventListener('change',()=>play())"), '滑块change自动重播');
+  assert.ok(admin.includes('--menu-dur:360ms'), '后台有动效token');
+});
