@@ -239,9 +239,8 @@ export function buildLlmsTxt(db, iconsIndex) {
 ## 数据文件
 
 - [/icons.json](${ORIGIN}/icons.json): 全量结构化索引，字段含 palette / styles / styleLabels / monochrome / thumb / hd / url；有产品简介时带 summary
-- [/openapi.json](${ORIGIN}/openapi.json): REST 检索接口描述
 - [/api/search](${ORIGIN}/api/search?q=%E9%BB%91%E7%99%BD%E9%85%8D%E8%89%B2): 只读检索，支持 q / style / monochrome / category / limit
-- [/api/mcp](${ORIGIN}/api/mcp): MCP Server（JSON-RPC 2.0 / Streamable HTTP），AI 助手可直接调用 search_icons 工具；POST initialize / tools/list / tools/call
+- [/api/mcp](${ORIGIN}/api/mcp): MCP Server（JSON-RPC 2.0 / Streamable HTTP），AI 助手可直接调用 search_icons / list_styles / get_app 工具；POST initialize / tools/list / tools/call
 - [/openapi.json](${ORIGIN}/openapi.json): REST 接口机器描述（OpenAPI 3.1）
 - [/sitemap.xml](${ORIGIN}/sitemap.xml): 首页、关于、图标墙、媒体页、更新列表、分类、风格、全部应用详情
 

@@ -777,6 +777,30 @@ html[data-theme="dark"] .btn.ghost:hover{background:#2a2a27}
 html[data-theme="dark"] .sp-clear:hover{background:#3a3a37;color:#fff}
 html[data-theme="dark"] .sp-item:hover,
 }
+
+/* ---- 站内 AI 助手 ---- */
+#ai-fab{position:fixed;right:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:130;width:52px;height:52px;border-radius:50%;border:1px solid var(--border);background:var(--fg);color:var(--bg);display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 8px 24px -6px rgba(0,0,0,.3);transition:transform .2s var(--ease-out),box-shadow .2s}
+#ai-fab:hover{transform:translateY(-2px)}
+#ai-fab svg{width:24px;height:24px}
+#ai-panel{position:fixed;right:20px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:131;width:360px;max-width:calc(100vw - 32px);max-height:70vh;display:none;flex-direction:column;background:var(--bg);border:1px solid var(--border);border-radius:16px;box-shadow:0 16px 48px -12px rgba(0,0,0,.28);overflow:hidden}
+#ai-panel.on{display:flex}
+.ai-head{padding:14px 16px;border-bottom:1px solid var(--border);font-weight:600;font-size:14px;display:flex;align-items:center;gap:8px}
+.ai-head .ai-sub{font-weight:400;font-size:11px;color:var(--muted);margin-left:auto}
+.ai-msgs{flex:1;overflow:auto;padding:14px 16px;display:flex;flex-direction:column;gap:10px;min-height:120px}
+.ai-msg{max-width:88%;padding:9px 12px;border-radius:12px;font-size:13px;line-height:1.55;word-break:break-word}
+.ai-msg.user{align-self:flex-end;background:var(--fg);color:var(--bg);border-bottom-right-radius:4px}
+.ai-msg.bot{align-self:flex-start;background:var(--secondary);color:var(--fg);border-bottom-left-radius:4px}
+.ai-res{display:flex;gap:8px;align-items:center;padding:7px;border:1px solid var(--border);border-radius:10px;margin-top:6px;text-decoration:none;color:inherit}
+.ai-res img{width:38px;height:38px;border-radius:9px;object-fit:cover;background:var(--secondary);flex-shrink:0}
+.ai-res .ai-rname{font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ai-res .ai-rmeta{font-size:10.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ai-in{display:flex;gap:8px;padding:12px;border-top:1px solid var(--border)}
+.ai-in input{flex:1;border:1px solid var(--border);border-radius:9px;padding:9px 11px;font-size:13px;background:var(--bg);color:var(--fg);outline:none;font-family:inherit}
+.ai-in input:focus{border-color:var(--accent)}
+.ai-in button{border:0;border-radius:9px;padding:0 14px;background:var(--fg);color:var(--bg);font-size:13px;font-weight:600;cursor:pointer;font-family:inherit}
+.ai-in button:disabled{opacity:.5;cursor:default}
+.ai-empty{color:var(--muted);font-size:12px;text-align:center;padding:20px 8px}
+@media(max-width:640px){#ai-panel{right:12px;left:12px;width:auto;bottom:calc(80px + env(safe-area-inset-bottom,0px))}#ai-fab{right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px))}}
 </style>
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="logo icon">
@@ -807,6 +831,12 @@ html[data-theme="dark"] .sp-item:hover,
 <div id="view"></div>
 <div id="layer"></div>
 <div id="toast"></div>
+<button id="ai-fab" aria-label="AI 找图标" title="AI 找图标"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3Z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z"/></svg></button>
+<div id="ai-panel" role="dialog" aria-label="AI 图标助手">
+  <div class="ai-head">✦ AI 找图标 <span class="ai-sub">用自然语言描述你想要的图标</span></div>
+  <div class="ai-msgs" id="ai-msgs"><div class="ai-empty">试试：「帮我找一个黑白极简的笔记类 App 图标」</div></div>
+  <div class="ai-in"><input id="ai-q" placeholder="描述你想要的图标…" autocomplete="off"><button id="ai-send">发送</button></div>
+</div>
 <script id="site-db" type="application/json">null</script>
 <script>
 "use strict";
@@ -3586,6 +3616,47 @@ window.addEventListener('error',e=>{
 if('serviceWorker' in navigator && location.protocol!=='file:'){
   window.addEventListener('load',()=>{navigator.serviceWorker.register('/sw.js').catch(()=>{})});
 }
+/* 站内 AI 助手：调 /api/ai/chat，自然语言搜图标 */
+(function(){
+  const fab=document.getElementById('ai-fab'),panel=document.getElementById('ai-panel');
+  const msgs=document.getElementById('ai-msgs'),input=document.getElementById('ai-q'),send=document.getElementById('ai-send');
+  if(!fab||!panel)return;
+  let busy=false;
+  function open(){panel.classList.add('on');input.focus()}
+  function close(){panel.classList.remove('on')}
+  fab.addEventListener('click',()=>panel.classList.contains('on')?close():open());
+  function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+  function addMsg(role,html){const d=document.createElement('div');d.className='ai-msg '+role;d.innerHTML=html;msgs.appendChild(d);msgs.scrollTop=msgs.scrollHeight;return d}
+  async function ask(){
+    const q=input.value.trim();if(!q||busy)return;
+    busy=true;send.disabled=true;input.value='';
+    if(msgs.querySelector('.ai-empty'))msgs.innerHTML='';
+    addMsg('user',esc(q));
+    const wait=addMsg('bot','<span style="opacity:.6">正在查找…</span>');
+    try{
+      const r=await fetch('/api/ai/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q})});
+      const ct=r.headers.get('content-type')||'';
+      if(!ct.includes('application/json'))throw new Error('AI 服务暂不可用（HTTP '+r.status+'）');
+      const j=await r.json();
+      if(!r.ok)throw new Error(j.error||('HTTP '+r.status));
+      let h=j.summary?esc(j.summary):('找到 '+j.count+' 个结果');
+      if(j.items&&j.items.length){
+        h+='<div style="margin-top:8px">'+j.items.map(it=>{
+          const img=it.thumb||it.url||'';
+          return '<a class="ai-res" href="#/apps/'+esc(it.slug)+'" target="_blank" rel="noopener">'+
+            (img?'<img src="'+esc(img)+'" alt="">':'')+
+            '<span style="min-width:0"><span class="ai-rname">'+esc(it.app)+'</span>'+
+            '<span class="ai-rmeta">'+esc((it.styles||[]).slice(0,2).join(' · '))+'</span></span></a>';
+        }).join('')+'</div>';
+      }
+      wait.innerHTML=h;
+    }catch(e){wait.innerHTML='<span style="color:var(--danger)">'+esc(e.message||'出错了')+'</span>'}
+    busy=false;send.disabled=false;input.focus();
+  }
+  send.addEventListener('click',ask);
+  input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ask()}});
+})();
+
 
 
 </script>

@@ -103,6 +103,47 @@ async function searchIcons(args) {
   return { total: list.length, returned: items.length, applied, version: idx.version || '', items };
 }
 
+async function loadIndex(){
+  const res = await fetch(new URL('/icons.json', 'https://logoicon.cn'));
+  if (!res.ok) throw new Error('索引读取失败 HTTP ' + res.status);
+  return await res.json();
+}
+async function listStyles(){
+  const idx = await loadIndex();
+  const styles = (idx.styles && idx.styles.length ? idx.styles : []) || [];
+  const icons = Array.isArray(idx.icons) ? idx.icons : [];
+  return {
+    version: idx.version || '',
+    styles: styles.filter(x=>x&&x.slug).map(x=>({
+      slug: x.slug, name: x.zh||x.name, count: icons.filter(i=>(i.styles||[]).includes(x.slug)).length
+    })),
+    usage: '把 slug 传给 search_icons 的 style 参数；中文名/别名也可直接写在 q 里'
+  };
+}
+async function listCategories(){
+  const idx = await loadIndex();
+  const icons = Array.isArray(idx.icons) ? idx.icons : [];
+  const counts = {};
+  for (const i of icons) for (const c of (i.categories||[])) counts[c] = (counts[c]||0)+1;
+  return {
+    version: idx.version || '',
+    categories: Object.entries(counts).sort((a,b)=>b[1]-a[1]).map(([name,count])=>({name,count})),
+    usage: '把分类名传给 search_icons 的 category 参数'
+  };
+}
+async function getApp(args){
+  const idx = await loadIndex();
+  const key = String(args.slug||args.app||'').trim().toLowerCase();
+  if (!key) return { error: '需要 slug 或 app 参数' };
+  const found = (idx.icons||[]).filter(i=>norm(i.slug)===key||norm(i.app)===key);
+  if (!found.length) return { error: '未找到：'+key, hint: '用 search_icons 先查应用名' };
+  return { total: found.length, items: found.map(i=>({
+    app:i.app, slug:i.slug, url:i.url, thumb:i.thumb, hd:i.hd,
+    palette:i.palette, styles:i.styleLabels||i.styles, categories:i.categories,
+    designer:i.designer||'', monochrome:!!i.monochrome, summary:i.summary||''
+  })) };
+}
+
 const TOOLS = [{
   name: 'search_icons',
   description: '搜索 logoicon.cn 收录的真实 App 图标设计参考。支持自然语言（如「黑白配色」「拟人风格」「渐变风格的教育类 App」）、应用名、风格、配色与分类。返回应用名、详情页、色板 HEX、风格、设计师与可直接展示的图片 URL。',
@@ -114,6 +155,24 @@ const TOOLS = [{
       category: { type: 'string', description: '分类名，如「效率工具」「摄影与录像」' },
       monochrome: { type: 'boolean', description: '只要黑白/单色图标' },
       limit: { type: 'integer', description: '返回条数 1-20，默认 8', minimum: 1, maximum: 20 },
+    },
+  },
+},{
+  name: 'list_styles',
+  description: '列出 logoicon.cn 全部图标风格（slug、中文名、枚数）。想知道有哪些风格可选、每个风格多少图标时用。',
+  inputSchema: { type: 'object', properties: {} },
+},{
+  name: 'list_categories',
+  description: '列出 logoicon.cn 全部分类名及图标枚数，按数量排序。想知道有哪些应用分类时用。',
+  inputSchema: { type: 'object', properties: {} },
+},{
+  name: 'get_app',
+  description: '按 slug 或应用名精确获取某个 App 图标的完整信息（名称、详情页、高清图、色板、风格、分类、设计师、简介）。',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      slug: { type: 'string', description: '应用 slug，如 linktree-link-in-bio-creator' },
+      app: { type: 'string', description: '应用名，如 Cubox' },
     },
   },
 }];
@@ -128,7 +187,7 @@ async function handle(body) {
         protocolVersion: PROTOCOL,
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: 'logoicon-museum', version: '1.0.0' },
-        instructions: '用 search_icons 查找真实 App 图标设计参考；可用自然语言描述风格、配色或分类。',
+        instructions: '用 search_icons 查找真实 App 图标；list_styles / list_categories 列出可选风格与分类；get_app 精确查看某个应用。',
       },
     });
   }
@@ -139,9 +198,10 @@ async function handle(body) {
   if (method === 'tools/list') return reply({ jsonrpc: '2.0', id, result: { tools: TOOLS } });
   if (method === 'tools/call') {
     const name = params && params.name;
-    if (name !== 'search_icons') return rpcError(id, -32602, 'Unknown tool: ' + name);
+    const handlers = { search_icons: searchIcons, list_styles: listStyles, list_categories: listCategories, get_app: getApp };
+    if (!handlers[name]) return rpcError(id, -32602, 'Unknown tool: ' + name);
     try {
-      const result = await searchIcons((params && params.arguments) || {});
+      const result = await handlers[name]((params && params.arguments) || {});
       return reply({
         jsonrpc: '2.0', id,
         result: { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result, isError: false },

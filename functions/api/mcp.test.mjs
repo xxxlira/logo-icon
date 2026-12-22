@@ -47,9 +47,9 @@ test('initialize 返回协议版本与能力', async () => {
 
 test('tools/list 列出 search_icons 及参数 schema', async () => {
   const { body } = await rpc('tools/list', {});
-  assert.equal(body.result.tools.length, 1);
-  const t = body.result.tools[0];
-  assert.equal(t.name, 'search_icons');
+  assert.ok(body.result.tools.length >= 4, '至少4个工具');
+  const t = body.result.tools.find(x=>x.name==='search_icons');
+  assert.ok(t, '有search_icons');
   assert.ok(t.inputSchema.properties.q);
   assert.ok(t.inputSchema.properties.monochrome);
 });
