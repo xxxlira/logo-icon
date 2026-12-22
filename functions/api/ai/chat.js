@@ -10,8 +10,8 @@
  * 免费额度：gemini-2.5-flash 1500 次/天、15 次/分钟，个人站够用。
  * ========================================================================== */
 
-import { SECURITY_HEADERS } from '../lib/http-headers.js';
-import { STYLE_MERGE, STYLE_ALIASES } from '../lib/publish-meta.js';
+import { SECURITY_HEADERS } from '../../lib/http-headers.js';
+import { STYLE_MERGE, STYLE_ALIASES } from '../../lib/publish-meta.js';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',

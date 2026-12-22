@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 const mcp = fs.readFileSync(new URL('./api/mcp.js', import.meta.url), 'utf8');
-const ai = fs.readFileSync(new URL('./api/ai-chat.js', import.meta.url), 'utf8');
+const ai = fs.readFileSync(new URL('./api/ai/chat.js', import.meta.url), 'utf8');
 const index = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const meta = fs.readFileSync(new URL('./lib/publish-meta.js', import.meta.url), 'utf8');
 
