@@ -43,9 +43,12 @@ async function toQuery(question, key) {
 用户问题：${question}
 只输出如下格式的 JSON：{"q":"","style":"","category":"","monochrome":false,"limit":8}`;
   const body = { contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.1 } };
-  const r = await fetch(GEMINI_URL + '?key=' + encodeURIComponent(key), {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-  });
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 12000);
+  let r;
+  try { r = await fetch(GEMINI_URL + '?key=' + encodeURIComponent(key), {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctl.signal,
+  }); } finally { clearTimeout(timer); }
   if (!r.ok) throw new Error('Gemini HTTP ' + r.status);
   const j = await r.json();
   const text = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts
@@ -130,7 +133,7 @@ export async function onRequest(ctx) {
   try {
     const query = await toQuery(question, env.GEMINI_API_KEY);
     const items = await searchIcons(query);
-    const summary = await summarize(question, items.length, env.GEMINI_API_KEY);
+    const summary = items.length ? ('找到 ' + items.length + ' 个匹配图标') : '没找到匹配的图标，换个说法试试';
     return reply({ query, items, summary, count: items.length });
   } catch (e) {
     return reply({ error: 'AI 助手暂时不可用：' + (e && e.message ? e.message : '未知错误') }, 502);
