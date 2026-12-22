@@ -36,6 +36,30 @@ const STYLE_SLUGS = Object.keys(STYLE_MERGE || {}).concat(
 ).filter(x => x && !x.startsWith('@'));
 const STYLE_LIST = Array.from(new Set(STYLE_SLUGS)).slice(0, 40).join(', ');
 
+/* 本地关键词解析：不依赖任何外部 API，覆盖常见中文描述。
+   与 MCP 的 resolveNatural 同口径，作为 Gemini 不可用时的降级，也是首选路径。 */
+function localQuery(question) {
+  const s = String(question || '').trim();
+  const q = { q: '', style: '', category: '', monochrome: false, limit: 8 };
+  let best = null;
+  for (const [alias, targets] of Object.entries(STYLE_ALIASES || {})) {
+    if (s === alias || (alias.length >= 2 && s.includes(alias))) {
+      if (!best || alias.length > best.alias.length) best = { alias, targets };
+    }
+  }
+  if (best) {
+    const mono = (best.targets || []).includes('@monochrome');
+    const styles = (best.targets || []).filter(x => x !== '@monochrome');
+    if (mono) q.monochrome = true;
+    if (styles.length) q.style = STYLE_MERGE[styles[0]] || styles[0];
+    const rest = s.replace(best.alias, '').replace(/的|风格|图标|图片|logo|app|应用|找|一些|配色|设计|参考|给我|看看|里|中|有|哪些/gi, '').trim();
+    if (rest.length >= 2) q.q = rest;
+  } else {
+    q.q = s;
+  }
+  return q;
+}
+
 /* 让 Gemini 输出结构化查询参数 */
 async function toQuery(question, key) {
   const prompt = `你是图标检索助手。把用户的中文需求转成 JSON 检索参数，只输出 JSON，不要解释。
@@ -125,17 +149,26 @@ export async function onRequest(ctx) {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
   if (req.method !== 'POST') return reply({ error: 'Method Not Allowed' }, 405);
   const env = ctx.env || {};
-  if (!env.GEMINI_API_KEY) return reply({ error: 'AI 助手尚未配置（缺少 GEMINI_API_KEY）' }, 503);
   let body;
   try { body = await req.json(); } catch (e) { return reply({ error: '请求格式错误' }, 400); }
   const question = String(body.question || '').trim().slice(0, 200);
   if (!question) return reply({ error: '请输入问题' }, 400);
+  /* 本地解析先给出可用结果；Gemini 仅在配置了 key 时做增强，失败则降级，绝不让用户看到报错 */
+  const fallback = localQuery(question);
+  let query = fallback, usedAI = false;
+  /* Gemini 增强默认关闭：Workers 出站到 Google 在部分环境会 502。
+     需要时设 GEMINI_ENABLE=1 开启；默认走本地解析，稳定且免费。 */
+  if (env.GEMINI_API_KEY && env.GEMINI_ENABLE === '1') {
+    try { query = await toQuery(question, env.GEMINI_API_KEY); usedAI = true; }
+    catch (e) { query = fallback; }
+  }
   try {
-    const query = await toQuery(question, env.GEMINI_API_KEY);
-    const items = await searchIcons(query);
+    let items = await searchIcons(query);
+    /* AI 查询无结果时，回退到本地查询再试一次 */
+    if (!items.length && usedAI) { query = fallback; items = await searchIcons(query); }
     const summary = items.length ? ('找到 ' + items.length + ' 个匹配图标') : '没找到匹配的图标，换个说法试试';
-    return reply({ query, items, summary, count: items.length });
+    return reply({ query, items, summary, count: items.length, ai: usedAI });
   } catch (e) {
-    return reply({ error: 'AI 助手暂时不可用：' + (e && e.message ? e.message : '未知错误') }, 502);
+    return reply({ error: '检索暂时不可用：' + (e && e.message ? e.message : '未知错误') }, 502);
   }
 }
