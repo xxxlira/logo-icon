@@ -608,14 +608,26 @@ html[data-theme="dark"] .dl-opt.on{background:#f4f4f2;color:#1a1a19;border-color
   .mt-item svg{width:20px;height:20px}
   .mt-label{font-size:10.5px;line-height:13px}
 }
-/* ---- Static grain 图片加载态：点阵画在覆盖层 canvas，图片解码后 Denoise 式淡入 ---- */
-#fx-layer{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:110}
 /* 冲击波光环：只覆盖内容区（顶栏下方），静止时隐藏 */
 #halo-layer{position:fixed;left:0;top:64px;width:100vw;height:calc(100vh - 64px);pointer-events:none;z-index:120;display:none}
 #halo-layer.on{display:block}
 @media(max-width:640px){#halo-layer{top:56px;height:calc(100vh - 56px)}}
 img.imgfx{color:transparent;background:#f4f4f4}
+/* 加载点阵画在图片自身背景上：严格限制在图片框内、层级在图片内容下方，
+   图片加载一半时已出图部分自然遮住点阵，且绝不溢出到菜单/导航等上层元素。 */
+img.imgfx-on{
+  background-color:#f4f4f4;
+  background-image:radial-gradient(circle,rgba(28,28,28,.32) var(--fx-dot,1px),transparent calc(var(--fx-dot,1px) + .3px));
+  background-size:var(--fx-pitch,16px) var(--fx-pitch,16px);
+  background-position:center;
+  animation:fxDotsBreathe calc(1600ms / max(.1,var(--fx-breath,1))) ease-in-out infinite;
+}
+@keyframes fxDotsBreathe{0%,100%{background-color:#f4f4f4}50%{background-color:#eaeae8}}
+html[data-theme="dark"] img.imgfx-on{background-color:#1e1e1c;background-image:radial-gradient(circle,rgba(242,242,240,.28) var(--fx-dot,1px),transparent calc(var(--fx-dot,1px) + .3px));animation-name:fxDotsBreatheDark}
+@keyframes fxDotsBreatheDark{0%,100%{background-color:#1e1e1c}50%{background-color:#262624}}
 .lb-overlay img.imgfx,.ri-lightbox img.imgfx{background:#0e0e0f}
+.lb-overlay img.imgfx-on,.ri-lightbox img.imgfx-on{background-color:#0e0e0f;background-image:radial-gradient(circle,rgba(242,242,242,.28) var(--fx-dot,1px),transparent calc(var(--fx-dot,1px) + .3px));animation:none}
+@media(prefers-reduced-motion:reduce){img.imgfx-on{animation:none}}
 img.imgfx-in{animation:imgfx-reveal var(--fx-reveal,1800ms) cubic-bezier(.16,1,.3,1) both}
 @keyframes imgfx-reveal{from{opacity:0;filter:blur(var(--fx-blur,8px));transform:scale(var(--fx-zoom,1.12))}to{opacity:1;filter:blur(0);transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){img.imgfx-in{animation:imgfx-fade 200ms ease-out both}@keyframes imgfx-fade{from{opacity:0}to{opacity:1}}}
@@ -1572,81 +1584,16 @@ const FX_TRANSPARENT='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAA
 const FX_DEF={breathing:100,reveal:1800,pitch:16,dot:13,noise:180,zoom:12,blur:30,dispersion:25,bend:8};
 const FX_CFG=Object.assign({},FX_DEF);
 const FX_DEV=/[?&/]fxdev(?:[=/&#]|$)/.test((location.pathname||'')+' '+(location.search||'')+' '+(location.hash||''));
-const FX_REDUCE=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
-const FX_LAYER=document.createElement('canvas');FX_LAYER.id='fx-layer';document.body.appendChild(FX_LAYER);
-const FX_CTX=FX_LAYER.getContext?FX_LAYER.getContext('2d'):null;
-const FX_DOTS=new WeakMap();
-let fxRAF=0,fxLast=0;
-function fxResize(){
-  const dpr=Math.min(2,window.devicePixelRatio||1);
-  FX_LAYER.width=Math.round(innerWidth*dpr);FX_LAYER.height=Math.round(innerHeight*dpr);
-  FX_LAYER.style.width=innerWidth+'px';FX_LAYER.style.height=innerHeight+'px';
-  if(FX_CTX)FX_CTX.setTransform(dpr,0,0,dpr,0,0);
-}
-window.addEventListener('resize',fxResize);fxResize();
-function fxDotState(img,r){
-  const pitch=FX_CFG.pitch;
-  const cols=Math.max(1,Math.floor(r.width/pitch)),rows=Math.max(1,Math.floor(r.height/pitch));
-  let d=FX_DOTS.get(img);
-  if(!d||d.cols!==cols||d.rows!==rows||d.pitch!==pitch){
-    const items=[],ox=(r.width-cols*pitch)/2+pitch/2,oy=(r.height-rows*pitch)/2+pitch/2;
-    for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
-      items.push({x:ox+x*pitch,y:oy+y*pitch,v0:Math.random(),v1:Math.random(),s:performance.now()-Math.random()*400});
-    }
-    d={cols,rows,pitch,items};FX_DOTS.set(img,d);
-  }
-  return d;
-}
-function fxDraw(ts){
-  const c=FX_CTX;if(!c)return;
-  c.clearRect(0,0,innerWidth,innerHeight);
-  const t=ts/1000,dur=400/Math.max(.01,FX_CFG.breathing/100);
-  /* 顶部导航是 sticky，点阵画布层级高于它；绘制前先把导航区域裁掉，
-     否则滚动时点阵会盖在导航栏上面（用户可见的层级错乱）。 */
-  const navEl=$('#nav'),navR=navEl?navEl.getBoundingClientRect():null;
-  document.querySelectorAll('img.imgfx-on').forEach(img=>{
-    const r=img.getBoundingClientRect();
-    if(!r.width||!r.height||r.bottom<0||r.top>innerHeight||r.right<0||r.left>innerWidth)return;
-    const dark=!!img.closest('.lb-overlay')||!!img.closest('.ri-lightbox'),rgb=dark?'242,242,242':'28,28,28';
-    const cs=getComputedStyle(img),rr=parseFloat(cs.borderRadius)||0,rad=Math.min(rr,r.width/2,r.height/2);
-    c.save();c.beginPath();
-    if(c.roundRect)c.roundRect(r.left,r.top,r.width,r.height,rad);else c.rect(r.left,r.top,r.width,r.height);
-    c.clip();
-    const d=fxDotState(img,r);
-    d.items.forEach(dot=>{
-      /* 导航是 sticky 且层级低于画布；落在导航矩形内的点直接跳过，
-         避免滚动时点阵盖在导航栏上。 */
-      if(navR){const ax=r.left+dot.x,ay=r.top+dot.y;if(ax>=navR.left&&ax<=navR.right&&ay>=navR.top&&ay<=navR.bottom)return}
-      let p=(ts-dot.s)/dur;
-      if(p>=1){dot.v0=dot.v1;dot.v1=Math.random();dot.s=ts;p=0}
-      const e=p*p*(3-2*p),rnd=dot.v0+(dot.v1-dot.v0)*e;
-      const noise=.5+.5*Math.sin(dot.x*.031+dot.y*.027+t*.32);
-      const v=noise*.42+rnd*.58;
-      const edge=Math.max(0,Math.min(dot.x,dot.y,r.width-dot.x,r.height-dot.y));
-      const q=Math.max(0,Math.min(1,(edge-8)/64)),vig=.45+.55*q*q*(3-2*q);
-      const radius=Math.max(.55,.55+(d.pitch*FX_CFG.dot/100-.55)*v);
-      c.beginPath();c.arc(r.left+dot.x,r.top+dot.y,radius,0,6.2832);
-      c.fillStyle='rgba('+rgb+','+((.1+.9*v)*vig).toFixed(3)+')';c.fill();
-    });
-    c.restore();
-  });
-}
-function fxTick(ts){
-  fxRAF=0;
-  if(!document.querySelector('img.imgfx-on')){if(FX_CTX)FX_CTX.clearRect(0,0,innerWidth,innerHeight);return}
-  if(ts-fxLast>=16){fxLast=ts;fxDraw(ts)}
-  fxRAF=requestAnimationFrame(fxTick);
-}
-function fxStart(){
-  if(FX_REDUCE){fxDraw(performance.now());return}
-  if(!FX_CTX||fxRAF)return;
-  fxRAF=requestAnimationFrame(fxTick);
-}
+/* 点阵加载态由 CSS 背景绘制在 img.imgfx-on 自身，不再使用全屏 canvas。
+   仅保留配置变量与 ?fxdev 调试面板。 */
 function fxApplyVars(){
   const s=document.documentElement.style;
   s.setProperty('--fx-reveal',FX_CFG.reveal+'ms');
   s.setProperty('--fx-blur',(FX_CFG.blur/100*10).toFixed(1)+'px');
   s.setProperty('--fx-zoom',(1+FX_CFG.zoom/100).toFixed(3));
+  s.setProperty('--fx-pitch',FX_CFG.pitch+'px');
+  s.setProperty('--fx-dot',(FX_CFG.dot/13).toFixed(2)+'px');
+  s.setProperty('--fx-breath',(FX_CFG.breathing/100).toFixed(2));
 }
 function fxPanel(){
   const rows=[['breathing','Breathing','%',0,300],['reveal','Reveal','ms',400,3000],['pitch','Dot pitch','px',12,36],['dot','Dot size','%',5,30],['zoom','Zoom in','%',0,30],['blur','Blur in','%',0,100]];
@@ -1655,15 +1602,12 @@ function fxPanel(){
   document.body.appendChild(box);
   const setVal=(row,v)=>{
     const k=row.dataset.k,u=rows.find(x=>x[0]===k)[2];
-    FX_CFG[k]=Number(v);row.querySelector('.fx-val').textContent=v+u;
-    fxApplyVars();if(FX_REDUCE)fxDraw(performance.now());
+    FX_CFG[k]=Number(v);row.querySelector('.fx-val').textContent=v+u;fxApplyVars();
   };
   box.querySelectorAll('.fx-row').forEach(row=>{
     const input=row.querySelector('input');
     input.addEventListener('input',()=>setVal(row,input.value));
-    row.addEventListener('dblclick',()=>{
-      const k=row.dataset.k;input.value=FX_DEF[k];setVal(row,FX_DEF[k]);
-    });
+    row.addEventListener('dblclick',()=>{const k=row.dataset.k;input.value=FX_DEF[k];setVal(row,FX_DEF[k])});
   });
   box.querySelector('#fx-reset').addEventListener('click',()=>{
     Object.assign(FX_CFG,FX_DEF);
@@ -1671,7 +1615,7 @@ function fxPanel(){
       const k=row.dataset.k,u=rows.find(x=>x[0]===k)[2];
       row.querySelector('input').value=FX_DEF[k];row.querySelector('.fx-val').textContent=FX_DEF[k]+u;
     });
-    fxApplyVars();if(FX_REDUCE)fxDraw(performance.now());
+    fxApplyVars();
   });
 }
 fxApplyVars();if(FX_DEV)fxPanel();
@@ -1681,7 +1625,7 @@ const FX_IO=('IntersectionObserver' in window)?new IntersectionObserver(entries=
     const img=en.target;
     if(!img.isConnected||img.dataset.fbDone||img.dataset.fxDone){try{FX_IO.unobserve(img)}catch(e){};return}
     if(en.isIntersecting){
-      img.classList.add('imgfx-on');fxStart();
+      img.classList.add('imgfx-on');
       const s=img.dataset.src;
       if(s){delete img.dataset.src;img.classList.remove('lazy-img');img.src=s}
     }else img.classList.remove('imgfx-on');
@@ -1689,11 +1633,7 @@ const FX_IO=('IntersectionObserver' in window)?new IntersectionObserver(entries=
 },{rootMargin:'200px 0px',threshold:.01}):null;
 function fxStop(img){
   img.classList.remove('imgfx','imgfx-on','lazy-img');
-  FX_DOTS.delete(img);
   try{FX_IO.unobserve(img)}catch(e){}
-  /* 最后一张图出图后立刻清一次画布：避免 RAF 已停止时残留点阵不消失
-     （另一台机器/浏览器出现的「波点不消失」即此路径）。 */
-  if(!document.querySelector('img.imgfx-on')&&FX_CTX)FX_CTX.clearRect(0,0,innerWidth,innerHeight);
 }
 /* 图片真正可用 = 已有真实 src 且解码/加载完成。
    注意 el.complete 对「透明占位图」也为 true，必须排除 data-src 尚未写入的情况。 */
@@ -1733,7 +1673,7 @@ function observeImages(){
     if(imgHasRealImage(img)){img.dataset.fxDone='1';revealImg(img);return}
     img.dataset.fxWatched='1';
     if(!FX_IO){
-      img.classList.add('imgfx-on');fxStart();
+      img.classList.add('imgfx-on');
       const s=img.dataset.src;if(s){delete img.dataset.src;img.classList.remove('lazy-img');img.src=s}
       return;
     }
