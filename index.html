@@ -570,45 +570,6 @@ html[data-theme="dark"] .dl-opt.on{background:#f4f4f2;color:#1a1a19;border-color
   .detail-main{width:120px;height:120px}
   .meta-grid{grid-template-columns:1fr}
 }
-/* ---- 手机底部 tab bar：APP / Web 两视图，滚动时收起 ---- */
-.mobile-tabbar{display:none}
-@media(max-width:640px){
-  .mobile-tabbar{
-    display:flex;position:fixed;left:12px;right:12px;
-    bottom:calc(12px + env(safe-area-inset-bottom,0px));
-    height:56px;padding:4px;z-index:90;align-items:stretch;gap:4px;
-    transform:translateY(0);transition:transform 280ms cubic-bezier(.22,1,.36,1);
-  }
-  .mobile-tabbar::before{
-    content:"";position:absolute;inset:0;border-radius:999px;
-    background:rgba(255,255,255,.86);
-    backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);
-    box-shadow:0 0 0 .5px rgba(0,0,0,.08),0 4px 16px -4px rgba(0,0,0,.18);
-    z-index:-1;transition:inset 280ms cubic-bezier(.22,1,.36,1),border-radius 280ms cubic-bezier(.22,1,.36,1);
-  }
-  .mobile-tabbar.folded{transform:translateY(0);pointer-events:none}
-  .mobile-tabbar.folded::before{left:50%;right:auto;width:44px;border-radius:999px;transform:translateX(-50%)}
-  .mobile-tabbar.folded .mt-item:not(.on){opacity:0;transform:scale(.8);pointer-events:none}
-  .mobile-tabbar.folded .mt-item.on{opacity:1;transform:none;pointer-events:auto;flex-direction:row;gap:6px}
-  .mobile-tabbar.folded .mt-item.on .mt-label{font-size:1.05em;margin-left:0}
-  .mobile-tabbar:not(.folded) .mt-item{opacity:1;transform:none}
-  body{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
-}
-@media(min-width:641px){body{padding-bottom:0}}
-.mt-item{
-  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
-  border:0;background:none;color:var(--muted);text-decoration:none;font:inherit;
-  border-radius:999px;transition:background 200ms,color 200ms,opacity 160ms,transform 200ms;cursor:pointer;
-}
-.mt-item.on{color:var(--fg);background:var(--secondary);box-shadow:inset 0 0 0 1px rgba(0,0,0,.04)}
-.mt-item svg{width:18px;height:18px;flex-shrink:0}
-.mt-label{font-size:10.5px;line-height:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-@media(display-mode: standalone){
-  .mobile-tabbar{left:21px;right:21px;bottom:calc(21px + env(safe-area-inset-bottom,0px));height:62px}
-  .mt-item svg{width:20px;height:20px}
-  .mt-label{font-size:10.5px;line-height:13px}
-}
-/* 冲击波光环：只覆盖内容区（顶栏下方），静止时隐藏 */
 #halo-layer{position:fixed;left:0;top:64px;width:100vw;height:calc(100vh - 64px);pointer-events:none;z-index:120;display:none}
 #halo-layer.on{display:block}
 @media(max-width:640px){#halo-layer{top:56px;height:calc(100vh - 56px)}}
@@ -744,7 +705,6 @@ html[data-theme="dark"] .wall-label{color:rgba(242,242,240,.72)}
 html[data-theme="dark"] .wall-vignette{background:radial-gradient(ellipse at center,transparent 55%,rgba(18,18,17,.72) 100%)}
 html[data-theme="dark"] .wall-fade.top{background:linear-gradient(to bottom,rgba(18,18,17,.88),transparent)}
 html[data-theme="dark"] .wall-fade.bottom{background:linear-gradient(to top,rgba(18,18,17,.88),transparent)}
-html[data-theme="dark"] .mobile-tabbar::before{background:rgba(34,34,32,.88);box-shadow:0 0 0 .5px rgba(255,255,255,.1),0 4px 16px -4px rgba(0,0,0,.45)}
 html[data-theme="dark"] .wall-hud{color:#f2f2f0}
 html[data-theme="dark"] .wall-hud::before{background:rgba(28,28,26,.94);border-color:#343430}
 html[data-theme="dark"] .wall-hud button{background:#2e2e2b;color:#f2f2f0}
@@ -2356,17 +2316,6 @@ function renderNav(){
     ${themeToggleHTML()}
     <button class="nav-toggle" data-act="navtoggle" aria-label="打开菜单" aria-expanded="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></button>
   </div></header>`;
-  /* 手机底部 tab bar：复用 APP / Web 两视图，滚动时收起 */
-  const appOn=appNavActive(pf,r.path,p.get('sort')),webOn=pf==='web';
-  const tb=document.createElement('nav');tb.className='mobile-tabbar';tb.setAttribute('aria-label','主导航');
-  tb.innerHTML=`
-    <a class="mt-item ${appOn?'on':''}" href="#${platformURL('app')}" aria-current="${appOn?'page':'false'}">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h4"/></svg>
-      <span class="mt-label">APP</span></a>
-    <a class="mt-item ${webOn?'on':''}" href="#${platformURL('web')}" aria-current="${webOn?'page':'false'}">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>
-      <span class="mt-label">Web</span></a>`;
-  document.body.appendChild(tb);
 }
 function closeNavMenu(){
   const nav=$('.nav.menu-open');if(!nav)return;
@@ -3585,29 +3534,7 @@ window.addEventListener('error',e=>{
   mo.observe(document.getElementById('nav')||document.body,{childList:true,subtree:true});
   start();
 })();
-/* 手机底部 tab bar：滚动收起 / 上滑展开 */
-(function(){
-  let lastY=0,acc=0,lock=0;
-  const bar=()=>document.querySelector('.mobile-tabbar');
-  function onScroll(){
-    const b=bar();if(!b)return;
-    const y=window.scrollY||0,dy=y-lastY;lastY=y;
-    if(Math.abs(dy)>innerHeight||y<0)return;
-    if(y<48){if(b.classList.contains('folded'))b.classList.remove('folded');acc=0;return}
-    if(Date.now()<lock)return;
-    acc+=dy;
-    if(acc>8&&!b.classList.contains('folded')){b.classList.add('folded');lock=Date.now()+340;acc=0}
-    else if(acc<-8&&b.classList.contains('folded')){b.classList.remove('folded');lock=Date.now()+340;acc=0}
-  }
-  window.addEventListener('scroll',onScroll,{passive:true});
-  document.addEventListener('click',e=>{
-    const b=bar();if(!b)return;
-    const item=e.target.closest('.mt-item');
-    if(item&&item.classList.contains('on')&&b.classList.contains('folded')){
-      e.preventDefault();b.classList.remove('folded');window.scrollTo({top:0,behavior:'smooth'});
-    }
-  },true);
-})();
+
 /* PWA：注册 service worker（生产环境，离线可用） */
 if('serviceWorker' in navigator && location.protocol!=='file:'){
   window.addEventListener('load',()=>{navigator.serviceWorker.register('/sw.js').catch(()=>{})});

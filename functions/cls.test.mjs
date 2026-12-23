@@ -59,7 +59,7 @@ test('冲击波光环：纯色环版（无截图/WebGL）+ 双触发 + 降级', 
   assert.ok(index.includes("pushContent();"), '光环触发时调用');
 });
 
-test('移动端适配：PWA + 触屏hover + 底部tabbar + Safari颜色', () => {
+test('移动端适配：PWA + 触屏hover + Safari颜色', () => {
   const manifest=fs.readFileSync(new URL('../site.webmanifest',import.meta.url),'utf8');
   const sw=fs.readFileSync(new URL('../sw.js',import.meta.url),'utf8');
   assert.ok(JSON.parse(manifest).display==='standalone','PWA standalone');
@@ -70,8 +70,8 @@ test('移动端适配：PWA + 触屏hover + 底部tabbar + Safari颜色', () => 
   assert.ok(index.includes('-webkit-tap-highlight-color:transparent'),'tap高亮关闭');
   assert.ok(index.includes('@media (hover: hover)'),'hover媒体查询');
   assert.ok(index.includes("addEventListener('touchstart',function(){},{passive:true})"),'iOS active监听');
-  assert.ok(index.includes('mobile-tabbar'),'底部tabbar');
-  assert.ok(index.includes('env(safe-area-inset-bottom'),'安全区');
+  assert.ok(!index.includes('mobile-tabbar'),'底部tabbar已移除');
+  assert.ok(index.includes('viewport-fit=cover'),'安全区视口');
   assert.ok(index.includes('.wall-hud::before'),'Safari底栏伪元素');
   assert.ok(index.includes('media="(prefers-color-scheme: dark)"'),'theme-color双色');
 });
