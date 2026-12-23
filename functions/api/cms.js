@@ -304,7 +304,7 @@ function appleTouchIconItem(v) {
   return { path: 'apple-touch-icon.png', base64: d.b64 };
 }
 
-const SEC_DEFAULT = { contextMenu: true, devKeys: true, dragSelect: true,
+const SEC_DEFAULT = { contextMenu: false, devKeys: true, dragSelect: true,
   consoleBanner: true, devtoolsNotice: true, autoNotice: false, iframeNotice: false };
 /* 只公开固定的布尔开关；管理员传什么其它字段都会被丢弃 */
 function publicSecurity(src) {

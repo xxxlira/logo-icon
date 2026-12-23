@@ -174,6 +174,12 @@ header.nav{position:relative;background:#fff;border-bottom:1px solid #e6e6e6}
 .nav-menu{display:contents}
 .nav-primary{display:flex;align-items:center;gap:8px;flex-shrink:0;min-width:0}
 .nav-toggle{display:none;align-items:center;justify-content:center;width:40px;height:40px;margin-left:auto;border:1px solid #e6e6e6;border-radius:50%;background:rgba(0,0,0,.05);color:#8a8a8a;cursor:pointer}
+.nav-mobile-search{display:none}
+@media(max-width:640px){
+  .nav-mobile-search{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;margin-inline-start:auto;border:1px solid var(--line);border-radius:50%;background:rgba(0,0,0,.05);color:#8a8a8a;cursor:pointer;flex-shrink:0}
+  .nav-mobile-search:hover{background:rgba(0,0,0,.08);color:#262626}
+  html[data-theme="dark"] .nav-mobile-search{background:rgba(255,255,255,.08);color:#c8c8c2;border-color:#3a3a37}
+}
 .nav-search{position:absolute;left:50%;top:12px;transform:translateX(-50%);width:360px;max-width:calc(100vw - 24px);z-index:61;transition:width .2s ease-out}
 .nav-search-btn{width:100%;height:40px;display:flex;align-items:center;gap:10px;padding:0 12px 0 16px;border:1px solid #e6e6e6;border-radius:22px;background:#fafafa;color:#8a8a8a;font-size:14px;text-align:left}
 .nav-search-btn span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -198,7 +204,7 @@ header.nav{position:relative;background:#fff;border-bottom:1px solid #e6e6e6}
   /* 覆盖 900px 断点里的 .nav-right{gap:0}，保证汉堡菜单内三项间距一致 */
   .nav.menu-open .nav-right{gap:8px}
   /* 菜单收起时「图标墙」不在顶栏。开关留在 Logo 同一行，贴在汉堡按钮左侧。 */
-  .theme-toggle{margin-inline-start:auto}
+  .theme-toggle{margin-inline-start:0}
   .nav-toggle{margin-left:0;margin-inline-start:6px}
 }
 @media(max-width:560px){.nav-left{gap:6px}.nav-link{padding:0 12px;font-size:13px}}
@@ -574,17 +580,17 @@ html[data-theme="dark"] .dl-opt.on{background:#f4f4f2;color:#1a1a19;border-color
     transform:translateY(0);transition:transform 280ms cubic-bezier(.22,1,.36,1);
   }
   .mobile-tabbar::before{
-    content:"";position:absolute;inset:0;border-radius:18px;
-    background:color-mix(in srgb,var(--bg) 82%,transparent);
+    content:"";position:absolute;inset:0;border-radius:999px;
+    background:rgba(255,255,255,.86);
     backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);
-    box-shadow:0 0 0 .5px rgba(0,0,0,.06),0 2px 8px -2px rgba(0,0,0,.16);
+    box-shadow:0 0 0 .5px rgba(0,0,0,.08),0 4px 16px -4px rgba(0,0,0,.18);
     z-index:-1;transition:inset 280ms cubic-bezier(.22,1,.36,1),border-radius 280ms cubic-bezier(.22,1,.36,1);
   }
   .mobile-tabbar.folded{transform:translateY(0);pointer-events:none}
-  .mobile-tabbar.folded::before{left:50%;right:auto;width:40px;border-radius:20px;transform:translateX(-50%)}
+  .mobile-tabbar.folded::before{left:50%;right:auto;width:44px;border-radius:999px;transform:translateX(-50%)}
   .mobile-tabbar.folded .mt-item:not(.on){opacity:0;transform:scale(.8);pointer-events:none}
-  .mobile-tabbar.folded .mt-item.on{opacity:1;transform:none;pointer-events:auto}
-  .mobile-tabbar.folded .mt-item.on .mt-label{font-size:1.1em;margin-left:6px}
+  .mobile-tabbar.folded .mt-item.on{opacity:1;transform:none;pointer-events:auto;flex-direction:row;gap:6px}
+  .mobile-tabbar.folded .mt-item.on .mt-label{font-size:1.05em;margin-left:0}
   .mobile-tabbar:not(.folded) .mt-item{opacity:1;transform:none}
   body{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
 }
@@ -592,15 +598,15 @@ html[data-theme="dark"] .dl-opt.on{background:#f4f4f2;color:#1a1a19;border-color
 .mt-item{
   flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
   border:0;background:none;color:var(--muted);text-decoration:none;font:inherit;
-  border-radius:14px;transition:background 200ms,color 200ms,opacity 160ms,transform 200ms;cursor:pointer;
+  border-radius:999px;transition:background 200ms,color 200ms,opacity 160ms,transform 200ms;cursor:pointer;
 }
-.mt-item.on{color:var(--fg);background:var(--secondary)}
-.mt-item svg{width:20px;height:20px;flex-shrink:0}
-.mt-label{font-size:11px;line-height:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.mt-item.on{color:var(--fg);background:var(--secondary);box-shadow:inset 0 0 0 1px rgba(0,0,0,.04)}
+.mt-item svg{width:18px;height:18px;flex-shrink:0}
+.mt-label{font-size:10.5px;line-height:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 @media(display-mode: standalone){
   .mobile-tabbar{left:21px;right:21px;bottom:calc(21px + env(safe-area-inset-bottom,0px));height:62px}
-  .mt-item svg{width:24px;height:24px}
-  .mt-label{font-size:10px;line-height:13px}
+  .mt-item svg{width:20px;height:20px}
+  .mt-label{font-size:10.5px;line-height:13px}
 }
 /* ---- Static grain 图片加载态：点阵画在覆盖层 canvas，图片解码后 Denoise 式淡入 ---- */
 #fx-layer{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:110}
@@ -726,6 +732,7 @@ html[data-theme="dark"] .wall-label{color:rgba(242,242,240,.72)}
 html[data-theme="dark"] .wall-vignette{background:radial-gradient(ellipse at center,transparent 55%,rgba(18,18,17,.72) 100%)}
 html[data-theme="dark"] .wall-fade.top{background:linear-gradient(to bottom,rgba(18,18,17,.88),transparent)}
 html[data-theme="dark"] .wall-fade.bottom{background:linear-gradient(to top,rgba(18,18,17,.88),transparent)}
+html[data-theme="dark"] .mobile-tabbar::before{background:rgba(34,34,32,.88);box-shadow:0 0 0 .5px rgba(255,255,255,.1),0 4px 16px -4px rgba(0,0,0,.45)}
 html[data-theme="dark"] .wall-hud{color:#f2f2f0}
 html[data-theme="dark"] .wall-hud::before{background:rgba(28,28,26,.94);border-color:#343430}
 html[data-theme="dark"] .wall-hud button{background:#2e2e2b;color:#f2f2f0}
@@ -1342,7 +1349,7 @@ const RZ={designer:'设计师本人',contributor:'知情人',contact:'联系请�
 const KEY='iconmuseum_gallery_v1';
 /* ---------- security: login guard, session, runtime protection ---------- */
 const SECURITY_DEFAULT={
-  contextMenu:true,devKeys:true,dragSelect:true,consoleBanner:true,
+  contextMenu:false,devKeys:true,dragSelect:true,consoleBanner:true,
   devtoolsNotice:false,autoNotice:false,iframeNotice:false
 };
 /* 安全策略是「公开配置」而非后台私有数据：只有上面这几个布尔开关会写进
@@ -2405,6 +2412,7 @@ function renderNav(){
         <a class="nav-link ${route().path.startsWith('/wall')?'active':''}" href="#/wall">${esc(t('wall'))}</a>
       </div>
     </div>
+    <button class="nav-mobile-search" data-act="appsearch" aria-label="搜索图标">${searchIconSVG()}</button>
     ${themeToggleHTML()}
     <button class="nav-toggle" data-act="navtoggle" aria-label="打开菜单" aria-expanded="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></button>
   </div></header>`;
@@ -3073,7 +3081,7 @@ function pressKit(){return `${t('heroTitle')} — 媒体资料包\n=============
 let wallState={x:0,y:0,s:1},wallH=innerHeight;
 function viewWall(){
   const icons=wallIcons();
-  if(!icons.length){$('#view').innerHTML=`<div class="page center"><p>${bi('wallEmpty')}</p><a class="btn sm primary" style="margin-top:14px" href="/admin">前往管理后台添加图标</a></div>`;return}
+  if(!icons.length){$('#view').innerHTML=`<div class="page center"><p>${bi('wallEmpty')}</p></div>`;return}
   $('#view').innerHTML=`<div class="wall-canvas" id="wallcanvas">
       <div class="wall-layer" id="walllayer"></div>
       <div class="wall-vignette"></div><div class="wall-fade top"></div><div class="wall-fade bottom"></div>
@@ -3503,7 +3511,7 @@ window.addEventListener('error',e=>{
    深浅模式分别用 normal / screen 混合；静止时 canvas 隐藏、零开销。 */
 (function(){
   if(window.__haloInit)return;window.__haloInit=true;
-  const REDUCE=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+  function reduced(){try{return !!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)}catch(e){return false}}
   const DUR=1000, W=110;
   /* Aurora 四环（内→外），深浅各一套 */
   const PAL={
@@ -3533,7 +3541,7 @@ window.addEventListener('error',e=>{
       const inner=Math.max(0,r-W*0.9),outer=r+W*0.9;
       if(outer<=inner)continue;
       const g=ctx.createRadialGradient(origin.x,origin.y,inner,origin.x,origin.y,outer);
-      const a=strength*(darkMode?0.30:0.24);
+      const a=strength*(darkMode?0.34:0.34);
       g.addColorStop(0,'rgba('+colors[i]+',0)');
       g.addColorStop(0.5,'rgba('+colors[i]+','+a.toFixed(3)+')');
       g.addColorStop(1,'rgba('+colors[i]+',0)');
@@ -3563,7 +3571,7 @@ window.addEventListener('error',e=>{
   /* 冲击波推开：光环扫到卡片时，卡片沿扩散方向推开再弹回原位。
      WAAPI 直接 animate transform，动画结束自动归位，不改布局、不留残留。 */
   function pushContent(){
-    if(REDUCE||!Element.prototype.animate)return;
+    if(reduced()||!Element.prototype.animate)return;
     const view=document.getElementById('view');if(!view)return;
     const nodes=Array.from(view.querySelectorAll('.tile,.pcard,.upd-row,.related .tile,.cat-chip'))
       .filter(n=>{const r=n.getBoundingClientRect();return r.width>0&&r.height>0&&r.top<innerHeight&&r.bottom>64})
@@ -3580,13 +3588,15 @@ window.addEventListener('error',e=>{
     const span=560; /* 推开波跟随色环的传播时间 */
     for(const it of info){
       const delay=(it.d/maxD)*span;
-      const dist=6+4*(1-it.d/maxD); /* 近处推得多一点 */
+      const dist=8+5*(1-it.d/maxD); /* 近处推得多一点 */
       try{
-        it.n.animate([
+        const kf=[
           {transform:'translate(0,0)',offset:0},
           {transform:`translate(${(it.dx*dist).toFixed(1)}px,${(it.dy*dist).toFixed(1)}px)`,offset:0.28},
           {transform:'translate(0,0)',offset:1}
-        ],{duration:360,delay,easing:'cubic-bezier(.22,1,.36,1)'});
+        ];
+        try{it.n.animate(kf,{duration:360,delay,easing:'cubic-bezier(.22,1,.36,1)',composite:'add'})}
+        catch(e){it.n.animate(kf,{duration:360,delay,easing:'cubic-bezier(.22,1,.36,1)'})}
       }catch(e){}
     }
   }
@@ -3600,7 +3610,7 @@ window.addEventListener('error',e=>{
     darkMode=document.documentElement.getAttribute('data-theme')==='dark';
     cv.classList.add('on');measure();
     cancelAnimationFrame(raf);
-    if(REDUCE){
+    if(reduced()){
       /* 减弱动态：原地淡入淡出，半强度 600ms，无扩散 */
       start=0;const t0=performance.now();
       (function fade(now){const t=Math.min(1,(now-t0)/600);draw(60,Math.sin(Math.PI*t)*0.5);
@@ -3610,7 +3620,7 @@ window.addEventListener('error',e=>{
     start=0;raf=requestAnimationFrame(frame);
     pushContent();
   }
-  window.__halo={fire,debug:()=>({area,origin,darkMode,reduce:REDUCE})};
+  window.__halo={fire,debug:()=>({area,origin,darkMode,reduce:reduced(),ctx:!!ctx})};
 })();
 /* 顶部搜索框动态提示：轮播示例描述（仅中文、未聚焦时） */
 (function(){
