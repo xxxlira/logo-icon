@@ -4,9 +4,9 @@ import fs from 'node:fs';
 
 const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
-test('筛选新增「类型」与「排序」两个 tab', () => {
+test('筛选新增「平台」与「排序」两个 tab', () => {
   const nav = html.slice(html.indexOf('const allTabs=['), html.indexOf('const row1='));
-  assert.ok(nav.includes("['type','类型']"), '缺少类型 tab');
+  assert.ok(nav.includes("['type','平台']"), '缺少平台 tab');
   assert.ok(nav.includes("['sort','排序']"), '缺少排序 tab');
 });
 

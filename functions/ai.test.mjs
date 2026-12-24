@@ -31,9 +31,11 @@ test('AI助手：Gemini Flash + 结构化查询 + 本地检索', () => {
 test('前台：AI搜索已合并到顶部导航（无悬浮按钮）', () => {
   assert.ok(!index.includes('ai-fab'), '悬浮按钮已移除');
   assert.ok(!index.includes('id="ai-panel"'), '独立面板已移除');
-  assert.ok(index.includes('placeholder="蓝色玻璃质感的记账 App"'), '顶部搜索简洁placeholder');
+  assert.ok(index.includes('id="sp-type"') && index.includes('EXAMPLES='), '打字机示例文案');
+  assert.ok(index.includes('sp-ai-badge') && index.includes('AI 搜索'), 'AI搜索对话框');
   assert.ok(index.includes('nav-search-hint'), '动态提示span');
-  assert.ok(index.includes('PHRASES='), '动态轮播文案');
+  assert.ok(index.includes('__SEARCH_EXAMPLES='), '共用示例文案');
+  assert.ok(index.includes('nav-cur'), '顶部打字机光标');
   assert.ok(index.includes("fetch('/api/ai/chat'"), '调AI API');
   assert.ok(index.includes('sp-grid'), '结果用首页同款网格');
 });
