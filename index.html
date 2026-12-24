@@ -158,7 +158,7 @@ header.nav{position:relative;background:#fff;border:0}
 .nav-left{display:flex;align-items:center;gap:8px;flex-shrink:0;min-width:0}
 .brand{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:rgba(0,0,0,.05);flex-shrink:0;transition:background .15s}
 /* 固定品牌 Logo · 晶体微光（0.25× 慢放节奏，分层编排） */
-.brand{position:relative;isolation:isolate;transition:background 800ms cubic-bezier(.4,0,.2,1)}
+.brand{position:relative;isolation:isolate;overflow:hidden;border-radius:50%;transition:background 800ms cubic-bezier(.4,0,.2,1)}
 .brand-stack{position:relative;display:block;width:22px;height:22px}
 .brand-layer{position:absolute;inset:0;display:block;transform-origin:50% 50%}
 .brand-layer svg{width:100%;height:100%;display:block;overflow:visible}
@@ -168,19 +168,19 @@ header.nav{position:relative;background:#fff;border:0}
 .brand-glint{position:absolute;inset:-3px;border-radius:50%;overflow:hidden;pointer-events:none;opacity:0}
 .brand-glint::before{content:"";position:absolute;top:-60%;left:-120%;width:60%;height:220%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.85),transparent);transform:rotate(28deg);transition:left 1040ms cubic-bezier(.4,0,.2,1)}
 @media (hover:hover) and (pointer:fine){
-  .brand:hover{background:rgba(244,87,204,.09)}
-  .brand:hover .bl-glow{opacity:.9;transform:scale(1.28)}
+  .brand:hover{background:rgba(244,87,204,.05)}
+  .brand:hover .bl-glow{opacity:.42;transform:scale(1.12)}
   .brand:hover .bl-main{transform:scale(1.045) rotate(2.5deg)}
   .brand:hover .bl-facet{transform:translate(1.2px,1.2px)}
   .brand:hover .brand-glint{opacity:1}
   .brand:hover .brand-glint::before{left:160%}
 }
-.brand:focus-visible{outline:2px solid var(--accent);outline-offset:2px;background:rgba(244,87,204,.09)}
-.brand:focus-visible .bl-glow{opacity:.9;transform:scale(1.28)}
+.brand:focus-visible{outline:2px solid var(--accent);outline-offset:2px;background:rgba(244,87,204,.05)}
+.brand:focus-visible .bl-glow{opacity:.42;transform:scale(1.12)}
 .brand:focus-visible .bl-main{transform:scale(1.045) rotate(2.5deg)}
 .brand:focus-visible .bl-facet{transform:translate(1.2px,1.2px)}
 .brand.press .bl-main{transform:scale(.95) rotate(0deg);transition-duration:360ms}
-.brand.press .bl-glow{opacity:1;transform:scale(1.4);transition-duration:720ms}
+.brand.press .bl-glow{opacity:.6;transform:scale(1.22);transition-duration:720ms}
 @media(prefers-reduced-motion:reduce){.brand-layer,.brand-glint::before{transition:none!important}}
 @media(hover:none){.brand:active{background:rgba(244,87,204,.09)}.brand:active .bl-main{transform:scale(.95)}}
 /* 暗夜开关：盒子与站点 Logo（.brand）一致——40×40、圆角 50%、背景 rgba(0,0,0,.05)。
@@ -3107,29 +3107,43 @@ function fuzzyScore(text,q){
   for(let k=0;k<n.length&&i<s.length;k++){if(n[k]===s[i]){i++;gap+=k}}
   return i===s.length?Math.max(1,200-gap):0;
 }
+/* 最近搜索：以访客 IP 为维度读 /api/recent（KV，3 天），不再固定展示任何示例词。
+   服务端不可用时回退本地 localStorage；服务端可用后清空本地旧历史，避免混入固定词。 */
+const HIST_KEY='logoicon_search_history',HIST_DAYS=3;
+const localRecent=()=>{
+  let arr=[];try{arr=JSON.parse(localStorage.getItem(HIST_KEY)||'[]')}catch(e){}
+  const cut=Date.now()-HIST_DAYS*86400000,seen=new Set();
+  return (Array.isArray(arr)?arr:[]).filter(x=>x&&x.q&&x.ts>cut&&!seen.has(x.q)&&seen.add(x.q))
+    .sort((a,b)=>b.ts-a.ts).slice(0,8).map(x=>x.q);
+};
+const localPushRecent=q=>{
+  try{
+    let arr=[];try{arr=JSON.parse(localStorage.getItem(HIST_KEY)||'[]')}catch(e){}
+    const cut=Date.now()-HIST_DAYS*86400000;
+    arr=(Array.isArray(arr)?arr:[]).filter(x=>x&&x.q&&x.ts>cut&&x.q!==q);
+    arr.unshift({q:String(q).slice(0,100),ts:Date.now()});
+    localStorage.setItem(HIST_KEY,JSON.stringify(arr.slice(0,30)));
+  }catch(e){}
+};
+let SERVER_RECENT=[];
+const fetchRecent=async()=>{
+  const r=await fetch('/api/recent',{cache:'no-store'});
+  if(!r.ok)throw new Error('recent '+r.status);
+  const d=await r.json();
+  if(!d||!d.configured||!Array.isArray(d.recent))throw new Error('recent unavailable');
+  try{localStorage.removeItem(HIST_KEY)}catch(e){}
+  SERVER_RECENT=d.recent.filter(x=>typeof x==='string'&&x.trim()).slice(0,8);
+  return SERVER_RECENT;
+};
+const pushRecent=q=>{
+  localPushRecent(q);
+  try{fetch('/api/recent',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q:String(q).slice(0,100)}),keepalive:true,cache:'no-store'}).catch(()=>{})}
+  catch(e){}
+};
 function appSearchModal(){
   const EXAMPLES=window.__SEARCH_EXAMPLES||['蓝色玻璃质感的记账类app','日记 App，叶子或月亮','大眼睛的可爱猫咪吉祥物，俏皮一点','极简黑白线条的阅读器'];
-  const RECENT_FALLBACK=['IP拿着本和笔','IP拿着表单','熊猫读书','熊猫','熊猫 拟人'];
   const TRY=['冥想类产品图标','可爱动物吉祥物 IP','枯白啃设计的图标'];
   const CLOCK_SVG='<svg width="12" height="12" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="9" stroke="#8A8A8A" stroke-width="2"/><path d="M12 7v5l3 2" stroke="#8A8A8A" stroke-width="2" stroke-linecap="round"/></svg>';
-  /* 搜索历史：仅保留最近 3 天（按时间倒序、去重、最多 5 条） */
-  const HIST_KEY='logoicon_search_history',HIST_DAYS=3;
-  const getRecent=()=>{
-    let arr=[];try{arr=JSON.parse(localStorage.getItem(HIST_KEY)||'[]')}catch(e){}
-    const cut=Date.now()-HIST_DAYS*86400000,seen=new Set();
-    return (Array.isArray(arr)?arr:[]).filter(x=>x&&x.q&&x.ts>cut&&!seen.has(x.q)&&seen.add(x.q))
-      .sort((a,b)=>b.ts-a.ts).slice(0,5).map(x=>x.q);
-  };
-  const saveRecent=q=>{
-    try{
-      let arr=[];try{arr=JSON.parse(localStorage.getItem(HIST_KEY)||'[]')}catch(e){}
-      const cut=Date.now()-HIST_DAYS*86400000;
-      arr=(Array.isArray(arr)?arr:[]).filter(x=>x&&x.q&&x.ts>cut&&x.q!==q);
-      arr.unshift({q:q.slice(0,100),ts:Date.now()});
-      localStorage.setItem(HIST_KEY,JSON.stringify(arr.slice(0,30)));
-    }catch(e){}
-  };
-  const recent=getRecent(),recentList=recent.length?recent:RECENT_FALLBACK;
   openModal(`<div class="search-panel" role="dialog" aria-modal="true" aria-label="AI 搜索">
     <div class="sp-head">
       <img class="sp-ai-badge" src="data:image/png;base64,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" alt="" width="36" height="36" decoding="sync">
@@ -3148,14 +3162,22 @@ function appSearchModal(){
     </div></div>
     <div class="sp-try">
       <div class="sp-try-title">最近搜索和示例</div>
-      <div class="chips">
-        ${recentList.map(c=>`<button type="button" class="chip" data-chip="${esc(c)}"><span class="ci">${CLOCK_SVG}</span>${esc(c)}</button>`).join('')}
-        ${TRY.map(c=>`<button type="button" class="chip" data-chip="${esc(c)}">${esc(c)}</button>`).join('')}
-      </div>
+      <div class="chips" id="sp-chips"></div>
     </div>
     <div class="sp-results" id="sp-results"></div>
   </div>`,'search-overlay');
-  const q=$('#sp-q'),box=$('#sp-results'),typ=$('#sp-type'),sendBtn=$('#sp-send');
+  const q=$('#sp-q'),box=$('#sp-results'),typ=$('#sp-type'),sendBtn=$('#sp-send'),chipsEl=$('#sp-chips'),panel=$('.search-panel');
+  const renderChips=recent=>{
+    if(!chipsEl||!chipsEl.isConnected)return;
+    chipsEl.innerHTML=recent.map(c=>`<button type="button" class="chip" data-chip="${esc(c)}"><span class="ci">${CLOCK_SVG}</span>${esc(c)}</button>`).join('')
+      +TRY.map(c=>`<button type="button" class="chip" data-chip="${esc(c)}">${esc(c)}</button>`).join('');
+    chipsEl.querySelectorAll('.chip').forEach(ch=>ch.addEventListener('click',()=>{
+      q.value=ch.dataset.chip;if(typ)typ.style.display='none';q.dispatchEvent(new Event('input',{bubbles:true}));q.focus();
+    }));
+  };
+  renderChips(SERVER_RECENT);
+  fetchRecent().then(list=>{if(document.querySelector('.search-panel')===panel)renderChips(list)})
+    .catch(()=>{const loc=localRecent();SERVER_RECENT=loc;if(document.querySelector('.search-panel')===panel)renderChips(loc)});
   /* 打字机示例：逐字打出 → 停顿 → 逐字删 → 下一句；输入时停止 */
   let tIdx=0,tPos=0,tDel=false,tId=0,tAlive=true;
   const REDUCE=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -3179,12 +3201,9 @@ function appSearchModal(){
   }
   typeTick();
   q.addEventListener('input',()=>{if(typ)typ.style.display=q.value?'none':''});
-  document.querySelectorAll('.sp-try .chip').forEach(ch=>ch.addEventListener('click',()=>{
-    q.value=ch.dataset.chip;if(typ)typ.style.display='none';q.dispatchEvent(new Event('input',{bubbles:true}));q.focus();
-  }));
   let seq=0;
   const aiSearch=async v=>{
-    saveRecent(v);const my=++seq;
+    pushRecent(v);const my=++seq;
     box.innerHTML='<div class="sp-hint">正在理解你的描述…</div>';
     try{
       const r=await fetch('/api/ai/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:v})});

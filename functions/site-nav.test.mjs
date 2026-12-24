@@ -56,3 +56,9 @@ test('入口链接是真实路径（整页跳转），不是 SPA 哈希路由', 
   const best = /href="(\/best)"/.exec(html);
   assert.ok(best && best[1].startsWith('/'));
 });
+
+test('固定 Logo 悬停投影限制在圆形内', () => {
+  assert.ok(html.includes('.brand{position:relative;isolation:isolate;overflow:hidden;border-radius:50%'), '圆形裁剪悬停光晕');
+  assert.ok(html.includes('bl-glow'), '保留晶体微光层');
+  assert.ok(html.includes('.brand:hover .bl-glow{opacity:.42;transform:scale(1.12)}'), '悬停光晕调淡且不外扩');
+});

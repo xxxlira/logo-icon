@@ -48,3 +48,13 @@ test('AI搜索弹窗：徽章内联、快捷键12px、显式换行、柔和发�
   assert.ok(!index.includes('inset:-3px;z-index:-1'), '发光层无-3px硬边外扩');
   assert.ok(index.includes('filter:blur(14px);opacity:.5'), '柔和模糊光晕');
 });
+
+test('最近搜索按访客IP读取，无固定兜底词', () => {
+  assert.ok(!index.includes('RECENT_FALLBACK'), '删除固定最近搜索词');
+  assert.ok(index.includes("fetch('/api/recent',{cache:'no-store'})"), '按IP读取服务端历史且不缓存');
+  assert.ok(index.includes("fetch('/api/recent',{method:'POST'"), '搜索词写入服务端历史');
+  const api = fs.readFileSync(new URL('./api/recent.js', import.meta.url), 'utf8');
+  assert.ok(api.includes("request.headers.get('CF-Connecting-IP')"), '读取访客IP');
+  assert.ok(api.includes("crypto.subtle.digest('SHA-256'"), 'IP哈希存储');
+  assert.ok(api.includes('private, no-store'), '禁止共享缓存串号');
+});
