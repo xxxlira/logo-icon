@@ -39,3 +39,12 @@ test('前台：AI搜索已合并到顶部导航（无悬浮按钮）', () => {
   assert.ok(index.includes("fetch('/api/ai/chat'"), '调AI API');
   assert.ok(index.includes('sp-grid'), '结果用首页同款网格');
 });
+
+test('AI搜索弹窗：徽章内联、快捷键12px、显式换行、柔和发光', () => {
+  assert.ok(index.includes('class="sp-ai-badge" src="data:image/png;base64,'), 'AI徽章内联免网络等待');
+  assert.ok(index.includes('font-size:12px;color:var(--muted);background:#f5f5f4'), '快捷键字号12px');
+  assert.ok(index.includes("e.key==='Enter'&&(e.metaKey||e.ctrlKey)"), '显式支持Command/Ctrl+Enter换行');
+  assert.ok(index.includes("e.isComposing||e.keyCode===229"), '保护中文输入法');
+  assert.ok(!index.includes('inset:-3px;z-index:-1'), '发光层无-3px硬边外扩');
+  assert.ok(index.includes('filter:blur(14px);opacity:.5'), '柔和模糊光晕');
+});
