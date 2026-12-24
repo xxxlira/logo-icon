@@ -70,7 +70,7 @@ test('结果页与AI检索：风格字段口径修复+颜色识别+逐级放宽�
 });
 
 test('Workers AI 接入：模型解析结果驱动前台结果页', () => {
-  assert.ok(ai.includes("DEFAULT_WORKERS_MODEL = '@cf/zai-org/glm-4.7-flash'"), '默认 Workers AI 模型');
+  assert.ok(ai.includes("DEFAULT_WORKERS_MODEL = '@cf/qwen/qwen3.8-27b'"), '默认 Workers AI 模型');
   assert.ok(ai.includes('env.AI.run('), '调用 Workers AI 绑定');
   assert.ok(ai.includes("response_format: { type: 'json_object' }"), 'JSON 模式');
   assert.ok(ai.includes("engine = 'workers-ai'"), '标记模型引擎');

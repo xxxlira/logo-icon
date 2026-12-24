@@ -43,7 +43,7 @@ test('Workers AI 绑定后解析结构化条件并驱动检索', async () => {
   const d = await (await ask('蓝色玻璃质感的记账类app', env)).json();
   assert.equal(d.engine, 'workers-ai');
   assert.equal(d.ai, true);
-  assert.equal(d.model, '@cf/zai-org/glm-4.7-flash');
+  assert.equal(d.model, '@cf/qwen/qwen3.8-27b');
   assert.equal(d.query.style, 'gradient');
   assert.deepEqual(d.query.colors, ['blue']);
   assert.deepEqual(d.query.keywords, ['记账']);

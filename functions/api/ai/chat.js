@@ -24,7 +24,7 @@ const CORS = {
 };
 const MODEL = 'gemini-2.5-flash';
 const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/models/' + MODEL + ':generateContent';
-const DEFAULT_WORKERS_MODEL = '@cf/zai-org/glm-4.7-flash';
+const DEFAULT_WORKERS_MODEL = '@cf/qwen/qwen3.8-27b';
 const COLOR_ZH = {
   red: '红色', orange: '橙色', yellow: '黄色', green: '绿色', teal: '青色',
   blue: '蓝色', purple: '紫色', pink: '粉色', white: '白色', gray: '灰色', black: '黑色',
@@ -265,7 +265,7 @@ export async function onRequest(ctx) {
   const aiBound = !!(env.AI && typeof env.AI.run === 'function');
   /* 首选 Workers AI：绑定 AI 即自动生效，超时/报错无缝退回本地解析 */
   if (aiBound && env.AI_ENABLE !== '0') {
-    const candidates = env.AI_MODEL ? [env.AI_MODEL] : [DEFAULT_WORKERS_MODEL, '@cf/qwen/qwen3.8-27b'];
+    const candidates = env.AI_MODEL ? [env.AI_MODEL] : [DEFAULT_WORKERS_MODEL, '@cf/zai-org/glm-4.7-flash'];
     for (const m of candidates) {
       try {
         query = await toWorkersAI(question, { ...env, AI_MODEL: m });
