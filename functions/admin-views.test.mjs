@@ -138,3 +138,12 @@ test('新建写入精确编辑时间，纯日期不当作编辑时间', () => {
   assert.equal(ctx.f({ updatedAt: '2026-12-15', icons: [] }), 0, '纯日期不是编辑时间');
   assert.ok(ctx.f({ updatedAt: '2026-12-15T08:30:00.000Z', icons: [] }) > 0, '带时分秒的才是编辑时间');
 });
+
+test('后台可编辑搜索示例文案，前台从 DB.settings 读取', () => {
+  assert.ok(admin.includes('const DEFAULT_SEARCH_EXAMPLES='), '后台有默认打字机示例');
+  assert.ok(admin.includes('id="se-examples"') && admin.includes('id="se-try"'), '后台有两类示例编辑框');
+  assert.ok(admin.includes("case 'savesearchexamples':") && admin.includes("case 'resetsearchexamples':"), '后台有保存/恢复动作');
+  assert.ok(admin.includes('DB.settings.searchExamples=ex;DB.settings.searchTry=tr;'), '保存写入 settings');
+  assert.ok(index.includes('const searchExamples=()=>') && index.includes('const searchTry=()=>'), '前台按 settings 读取');
+  assert.ok(!index.includes("window.__SEARCH_EXAMPLES=['蓝色玻璃质感的记账类app'"), '前台不再硬编码示例');
+});

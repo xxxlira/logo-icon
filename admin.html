@@ -908,6 +908,9 @@ function readBakedDB(){
     const d=JSON.parse(s);return (d&&Array.isArray(d.apps))?d:null;
   }catch(e){return null}
 }
+/* 搜索示例文案（与前台 index.html 同款默认），后台可编辑并随 settings 发布 */
+const DEFAULT_SEARCH_EXAMPLES=['蓝色玻璃质感的记账类app','日记 App，叶子或月亮','大眼睛的可爱猫咪吉祥物，俏皮一点','极简黑白线条的阅读器'];
+const DEFAULT_SEARCH_TRY=['冥想类产品图标','可爱动物吉祥物 IP','枯白啃设计的图标'];
 function freshDB(){
   const baked=readBakedDB();
   if(baked){
@@ -919,6 +922,8 @@ function freshDB(){
     b.settings=b.settings||{};
     if(!b.settings.brandLogo)b.settings.brandLogo=META_BRAND_LOGO||DEFAULT_BRAND_LOGO;
     if(b.settings.homeCategoryCount===undefined)b.settings.homeCategoryCount=8;
+    if(!Array.isArray(b.settings.searchExamples)||!b.settings.searchExamples.length)b.settings.searchExamples=clone(DEFAULT_SEARCH_EXAMPLES);
+    if(!Array.isArray(b.settings.searchTry)||!b.settings.searchTry.length)b.settings.searchTry=clone(DEFAULT_SEARCH_TRY);
     b.version=5;return b;
   }
   return {
@@ -926,7 +931,7 @@ function freshDB(){
     suggestions:[],about:clone(ABOUT_DEFAULT),
     activity:[{at:nowISO(),text:'已创建空白图标库，等待添加内容'}],
     security:publicSecurity(),
-    settings:{lang:'zh',platform:'ios',brandLogo:META_BRAND_LOGO||DEFAULT_BRAND_LOGO,homeCategoryCount:8},version:5
+    settings:{lang:'zh',platform:'ios',brandLogo:META_BRAND_LOGO||DEFAULT_BRAND_LOGO,homeCategoryCount:8,searchExamples:clone(DEFAULT_SEARCH_EXAMPLES),searchTry:clone(DEFAULT_SEARCH_TRY)},version:5
   };
 }
 
@@ -1012,6 +1017,8 @@ if(!DB.settings.brandLogo)DB.settings.brandLogo=META_BRAND_LOGO||DEFAULT_BRAND_L
 if(!DB.security)DB.security=clone(SECURITY_DEFAULT);
 ensureCategories();ensureStyles();ensureTypes();normalizeDBCategories();
 if(DB.settings.homeCategoryCount===undefined)DB.settings.homeCategoryCount=8;
+if(!Array.isArray(DB.settings.searchExamples)||!DB.settings.searchExamples.length)DB.settings.searchExamples=clone(DEFAULT_SEARCH_EXAMPLES);
+if(!Array.isArray(DB.settings.searchTry)||!DB.settings.searchTry.length)DB.settings.searchTry=clone(DEFAULT_SEARCH_TRY);
 const LOCAL_QUOTA=5*1024*1024; /* 实测 Chrome/Safari 本地存储上限约 5 MiB 字符 */
 
 /* ---------- 在线 CMS ----------
@@ -3880,6 +3887,16 @@ function viewAdminSettings(){
         <div class="mot-info tiny">在上方预览区直接看到当前参数的效果；拖动滑块自动重播。数值作用在前台（logoicon.cn），发布后对所有访客生效。</div>
       </div>
     </div>
+    <div class="panel"><h2>搜索示例文案 <span class="tiny">前台搜索框打字机 + 弹窗示例词</span></h2>
+      <p class="small">每行一条，最多 8 条、单条不超过 40 字。保存后先写入本机草稿，点侧栏「发布到线上」访客才看到。最近搜索按访客 IP 动态记录，不在此设置。</p>
+      <div class="two-col">
+        <label class="field"><span>打字机示例（顶部搜索栏循环展示）</span>
+          <textarea class="input" id="se-examples" rows="5" placeholder="每行一条">${esc((DB.settings.searchExamples||DEFAULT_SEARCH_EXAMPLES).join('\n'))}</textarea></label>
+        <label class="field"><span>弹窗示例词（最近搜索之后展示）</span>
+          <textarea class="input" id="se-try" rows="5" placeholder="每行一条">${esc((DB.settings.searchTry||DEFAULT_SEARCH_TRY).join('\n'))}</textarea></label>
+      </div>
+      <div class="row wrap" style="gap:10px;margin-top:12px"><button class="btn primary" data-act="savesearchexamples">保存并应用</button><button class="btn" data-act="resetsearchexamples">恢复默认</button></div>
+    </div>
     ${offlineMasterHTML()}`);
   mountDropzones();
   if(window.initMotTune)window.initMotTune();
@@ -4401,6 +4418,15 @@ document.addEventListener('click',e=>{
       compressLogo(f).then(url=>{DB.settings.brandLogo=url;log('更新网站 Logo');save();toast('Logo 已更新');render()}).catch(()=>toast('图片读取失败，请换一张图片'));
       break}
     case 'resetlogo':{DB.settings.brandLogo=DEFAULT_BRAND_LOGO;log('恢复默认网站 Logo');save();toast('已恢复默认 Logo');render();break}
+    case 'savesearchexamples':{
+      const parseSE=t=>String(t||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean).slice(0,8).map(x=>x.slice(0,40));
+      const ex=parseSE($('#se-examples')?.value),tr=parseSE($('#se-try')?.value);
+      if(!ex.length||!tr.length){toast('两类示例各至少保留 1 条');break}
+      DB.settings.searchExamples=ex;DB.settings.searchTry=tr;
+      log('更新搜索示例文案');save();toast('搜索示例已保存，发布后生效');render();break}
+    case 'resetsearchexamples':{
+      DB.settings.searchExamples=clone(DEFAULT_SEARCH_EXAMPLES);DB.settings.searchTry=clone(DEFAULT_SEARCH_TRY);
+      log('恢复默认搜索示例文案');save();toast('已恢复默认示例');render();break}
     case 'cmsretry':{
       el.disabled=true;el.textContent='正在重试…';
       probeCMS().then(()=>{if(isAdminPath())render()});

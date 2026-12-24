@@ -1548,6 +1548,11 @@ function applySecurity(){
   if(S().autoNotice&&(navigator.webdriver||/HeadlessChrome/i.test(navigator.userAgent)))showSecBanner('检测到自动化访问环境，站点已启用保护策略','autoNotice');
 }
 function seedSuggestions(){return []}
+/* 搜索示例文案：后台「系统设置 → 搜索示例文案」可编辑，随 DB.settings 发布到前台 */
+const DEFAULT_SEARCH_EXAMPLES=['蓝色玻璃质感的记账类app','日记 App，叶子或月亮','大眼睛的可爱猫咪吉祥物，俏皮一点','极简黑白线条的阅读器'];
+const DEFAULT_SEARCH_TRY=['冥想类产品图标','可爱动物吉祥物 IP','枯白啃设计的图标'];
+const searchExamples=()=>{const a=DB&&DB.settings&&DB.settings.searchExamples;return Array.isArray(a)&&a.length?a:DEFAULT_SEARCH_EXAMPLES};
+const searchTry=()=>{const a=DB&&DB.settings&&DB.settings.searchTry;return Array.isArray(a)&&a.length?a:DEFAULT_SEARCH_TRY};
 /* 可部署版本把当前馆藏内嵌在 #site-db 中；首次访问（localStorage 为空）时作为默认数据 */
 function readBakedDB(){
   try{
@@ -1574,7 +1579,7 @@ function freshDB(){
     suggestions:[],about:clone(ABOUT_DEFAULT),
     activity:[{at:nowISO(),text:'已创建空白图标库，等待添加内容'}],
     security:publicSecurity(),
-    settings:{lang:'zh',platform:'ios',brandLogo:META_BRAND_LOGO||DEFAULT_BRAND_LOGO,homeCategoryCount:8},version:5
+    settings:{lang:'zh',platform:'ios',brandLogo:META_BRAND_LOGO||DEFAULT_BRAND_LOGO,homeCategoryCount:8,searchExamples:clone(DEFAULT_SEARCH_EXAMPLES),searchTry:clone(DEFAULT_SEARCH_TRY)},version:5
   };
 }
 
@@ -2679,46 +2684,111 @@ const STYLE_ALIASES={
   '手绘/插画':['style-mwa1j4ggya0'],'手绘':['style-mwa1j4ggya0'],'插画':['style-mwa1j4ggya0'],'illustration':['style-mwa1j4ggya0'],
   '像素':['pixel'],'黑白':['@monochrome'],'单色':['@monochrome'],'无彩色':['@monochrome'],'monochrome':['@monochrome'],'黑白配色':['@monochrome']
 };
-/* AI 搜索结果页：搜索后关闭弹窗，直接在网站展示匹配图标（首页同款网格） */
+/* 查询词里的颜色词 → 基础色系 key（与首页配色胶囊、matchesColor 同口径） */
+const QUERY_COLORS=(()=>{
+  const m=new Map();
+  for(const g of COLOR_GROUPS){m.set(g.zh,g.key);m.set(g.zh.slice(0,1),g.key);m.set(g.key,g.key)}
+  for(const [w,k] of Object.entries({'青':'teal','cyan':'teal','天蓝':'blue','navy':'blue','宝蓝':'blue','深蓝':'blue',
+    '紫':'purple','violet':'purple','粉':'pink','洋红':'pink','棕':'orange','brown':'orange','金':'yellow','gold':'yellow',
+    '灰':'gray','grey':'gray','银':'gray','白':'white','黑':'black','红':'red'}))m.set(w,k);
+  return m;
+})();
+/* AI 搜索结果页：搜索后关闭弹窗，直接在网站展示匹配图标（首页同款网格）
+   匹配策略：同时理解风格别名、颜色词、文本关键词；逐级放宽约束，保证每次搜索都有结果，
+   并按匹配度排序，让最贴合的描述排在最前。 */
 function viewSearchResults(q){
   const query=String(q||'').trim();
+  /* 消费本次搜索由 /api/ai/chat 解析出的结构化条件（模型或本地兜底）；直接打开链接时只走本地解析 */
+  const pending=AI_RESULT;AI_RESULT=null;
+  const aiHint=(pending&&pending.q===query)?pending:null;
+  const aiQ=aiHint&&aiHint.query||null;
   const rawTerms=query.split(/[\s,，。、]+/).filter(Boolean);
-  /* 用与 /api/ai/chat 一致的本地口径找出匹配图标 */
   const icons=browseIcons();
-  let list=icons;
-  let best=null;
-  const hitAliases=[];
+  const rowStyles=i=>i.styleSlugs||i.styles||[];
+  /* 1. 命中的风格别名（合并全部别名，而非只取最长一个） */
+  const hitAliases=[],styleTargets=[];
+  let mono=false;
   for(const [alias,targets] of Object.entries(STYLE_ALIASES||{})){
     if(query===alias||(alias.length>=2&&query.includes(alias))){
       if(!hitAliases.includes(alias))hitAliases.push(alias);
-      if(!best||alias.length>best.alias.length)best={alias,targets};
+      for(const t of (targets||[])){
+        if(t==='@monochrome')mono=true;
+        else if(!styleTargets.includes(t))styleTargets.push(t);
+      }
     }
   }
-  /* 理解为：展示所有识别出的关键词（分词 + 命中的风格别名），不限制数量 */
-  const terms=[];const seen=new Set();
-  /* 理解为只展示语义关键词，排除应用名本身 */
+  if(aiQ){
+    if(aiQ.monochrome===true)mono=true;
+    let st=String(aiQ.style||'').trim().toLowerCase();
+    if(st&&STYLE_ALIASES[st])st=String((STYLE_ALIASES[st]||[]).find(x=>!x.startsWith('@'))||'');
+    if(st&&!styleTargets.includes(st))styleTargets.push(st);
+  }
+  /* 2. 颜色词：先剔除风格别名（如「黑白」不是黑色），再按最长词提取，每种色系只取一个词 */
+  const queryColorWords=[],colorKeys=[];
+  let resid=query,colorScan=query;
+  const sortedAliases=Array.from(hitAliases).sort((a,b)=>b.length-a.length);
+  for(const a of sortedAliases)colorScan=colorScan.split(a).join(' ');
+  const colorCandidates=Array.from(QUERY_COLORS.keys()).sort((a,b)=>b.length-a.length);
+  for(const w of colorCandidates){
+    const k=QUERY_COLORS.get(w);
+    if(colorKeys.includes(k))continue;
+    if(colorScan.toLowerCase().includes(w.toLowerCase())){queryColorWords.push(w);colorKeys.push(k)}
+  }
+  if(aiQ&&Array.isArray(aiQ.colors))for(const k of aiQ.colors){
+    const g=COLOR_GROUPS.find(x=>x.key===k);
+    if(g&&!colorKeys.includes(g.key)){colorKeys.push(g.key);queryColorWords.push(g.zh)}
+  }
+  for(const w of Array.from(new Set(queryColorWords)).sort((a,b)=>b.length-a.length))resid=resid.split(w).join(' ');
+  for(const a of sortedAliases)resid=resid.split(a).join(' ');
+  /* 3. 剩余文本关键词（去掉停用词与「类app」等后缀） */
+  const textTokens=Array.from(new Set(resid.split(/[\s,，。、的与和]+/)
+    .map(x=>x.trim().toLowerCase().replace(/(类)?(app|应用|图标|产品|风格|质感)$/gi,''))
+    .filter(x=>x.length>=2&&!/^(找|一些|配色|设计|参考|给我|看看|里|中|有|哪些|一款|一个)$/.test(x))));
+  if(aiQ){
+    const extra=(aiQ.keywords||[]).concat(aiQ.q?[aiQ.q]:[]);
+    for(const w of extra){
+      const t=String(w||'').trim().toLowerCase().replace(/(类)?(app|应用|图标|产品|风格|质感)$/gi,'');
+      if(t.length>=2&&!textTokens.includes(t))textTokens.push(t);
+    }
+  }
+  /* 理解为：展示识别出的风格、颜色与文本关键词，排除已被完整解释的长词组和应用名 */
+  const terms=[],seen=new Set();
   const appNames=new Set(icons.map(i=>String(i.app&&i.app.name||'').toLowerCase()));
-  for(const t of hitAliases.concat(rawTerms)){
+  const explained=rawTerms.filter(t=>!(hitAliases.some(a=>t.includes(a))&&queryColorWords.some(w=>t.includes(w))));
+  const aiWords=aiQ&&Array.isArray(aiQ.keywords)?aiQ.keywords:[];
+  for(const t of hitAliases.concat(queryColorWords,aiWords,explained)){
     const k=t.toLowerCase();
     if(k&&!seen.has(k)&&!appNames.has(k)){seen.add(k);terms.push(t)}
   }
-  if(best){
-    const mono=(best.targets||[]).includes('@monochrome');
-    const styles=(best.targets||[]).filter(x=>x!=='@monochrome');
-    if(mono)list=list.filter(i=>i.monochrome===true);
-    if(styles.length)list=list.filter(i=>(i.styles||[]).some(x=>styles.includes(x)));
-    const rest=query.replace(best.alias,'').replace(/的|风格|图标|图片|logo|app|应用|找|一些|配色|设计|参考|给我|看看|里|中|有|哪些/gi,'').trim();
-    if(rest.length>=2){const n=list.filter(i=>textMatchLocal(i,rest));if(n.length)list=n;}
-  }else{
-    const words=terms.filter(w=>w.length>=2);
-    if(words.length){
-      const n=list.filter(i=>words.some(w=>textMatchLocal(i,w)));
-      if(n.length)list=n;
-    }
+  /* 4. 四类判定器：风格 / 黑白 / 颜色 / 文本 */
+  const styleOk=i=>!styleTargets.length||rowStyles(i).some(x=>styleTargets.includes(x));
+  const monoOk=i=>!mono||i.monochrome===true;
+  const colorOk=i=>!colorKeys.length||colorKeys.some(k=>{
+    const g=COLOR_GROUPS.find(x=>x.key===k);
+    return g?matchesColor(i,g.zh):false;
+  });
+  const textAny=i=>!textTokens.length||textTokens.some(w=>textMatchLocal(i,w));
+  const textAll=i=>!textTokens.length||textTokens.every(w=>textMatchLocal(i,w));
+  /* 5. 逐级放宽：全条件 → 放宽文本 → 去掉部分条件 → 全量兜底；取第一个有结果的层级 */
+  const P={style:styleOk,mono:monoOk,color:colorOk,textAll,textAny};
+  const levels=[
+    ['style','mono','color','textAll'],['style','mono','color','textAny'],['style','mono','color'],
+    ['style','color','textAny'],['mono','color','textAny'],['style','mono','textAny'],
+    ['style','mono'],['style','color'],['mono','color'],['color','textAny'],['style'],
+    ['color'],['textAny'],[]
+  ];
+  const score=i=>(styleOk(i)?4:0)+(monoOk(i)?3:0)+(colorOk(i)?3:0)+(textAny(i)?2:0);
+  let list=[];
+  for(const level of levels){
+    const hit=level.reduce((arr,key)=>arr.filter(P[key]),icons);
+    if(hit.length){list=hit.length>1?hit.slice().sort((a,b)=>score(b)-score(a)):hit;break}
   }
+  if(list.length>120)list=list.slice(0,120); /* 兜底全量时只渲染前 120 枚，保持结果页流畅 */
+  const engineTitle=aiHint?(aiHint.engine==='workers-ai'?'Workers AI · '+(aiHint.model||'')
+    :aiHint.engine==='gemini'?'Gemini Flash':'本地语义解析'):'本地语义解析';
   $('#view').innerHTML=`<div class="page wide sr-page">
     <div class="sr-top">
-      <div class="sr-kicker"><span class="sr-ai">AI</span> 搜索结果</div>
+      <div class="sr-kicker"><span class="sr-ai" title="${esc(engineTitle)}">AI</span> 搜索结果</div>
       <h1 class="sr-title">${esc(query)}</h1>
       <div class="sr-meta">相关图标数量：${list.length}</div>
       <div class="sr-acts"><button type="button" class="btn sm" data-act="searchmodify">修改</button><button type="button" class="btn sm primary" data-act="searchclear">清除</button></div>
@@ -2729,7 +2799,10 @@ function viewSearchResults(q){
 }
 function textMatchLocal(icon,needle){
   const n=String(needle||'').trim().toLowerCase();if(!n)return true;
-  const hay=[icon.app&&icon.app.name,icon.app&&icon.app.slug,(icon.categories||[]).join(' '),(icon.styleLabels||icon.styles||[]).join(' '),icon.summary||''].join(' ').toLowerCase();
+  const hay=[icon.app&&icon.app.name,icon.app&&icon.app.slug,icon.summary||'',
+    (icon.categorySlugs||icon.categories||[]).join(' '),
+    (icon.styleSlugs||icon.styleLabels||icon.styles||[]).join(' '),
+    (icon.palette||[]).join(' ')].join(' ').toLowerCase();
   return hay.includes(n);
 }
 function updMonthKey(v){
@@ -3125,7 +3198,7 @@ const localPushRecent=q=>{
     localStorage.setItem(HIST_KEY,JSON.stringify(arr.slice(0,30)));
   }catch(e){}
 };
-let SERVER_RECENT=[];
+let SERVER_RECENT=[],AI_RESULT=null;
 const fetchRecent=async()=>{
   const r=await fetch('/api/recent',{cache:'no-store'});
   if(!r.ok)throw new Error('recent '+r.status);
@@ -3141,8 +3214,8 @@ const pushRecent=q=>{
   catch(e){}
 };
 function appSearchModal(){
-  const EXAMPLES=window.__SEARCH_EXAMPLES||['蓝色玻璃质感的记账类app','日记 App，叶子或月亮','大眼睛的可爱猫咪吉祥物，俏皮一点','极简黑白线条的阅读器'];
-  const TRY=['冥想类产品图标','可爱动物吉祥物 IP','枯白啃设计的图标'];
+  const EXAMPLES=searchExamples();
+  const TRY=searchTry();
   const CLOCK_SVG='<svg width="12" height="12" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="9" stroke="#8A8A8A" stroke-width="2"/><path d="M12 7v5l3 2" stroke="#8A8A8A" stroke-width="2" stroke-linecap="round"/></svg>';
   openModal(`<div class="search-panel" role="dialog" aria-modal="true" aria-label="AI 搜索">
     <div class="sp-head">
@@ -3209,7 +3282,8 @@ function appSearchModal(){
       const r=await fetch('/api/ai/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:v})});
       const ct=r.headers.get('content-type')||'';
       if(!ct.includes('application/json'))throw new Error('服务暂不可用');
-      await r.json();
+      const d=await r.json();
+      AI_RESULT={q:v,query:d&&d.query||null,engine:d&&d.engine||(d&&d.ai?'ai':'local'),model:d&&d.model||''};
       if(my!==seq)return;
       /* 精确应用名直达详情页；Otherwise 显示搜索结果页 */
       const exact=findExactApp(v);
@@ -3820,7 +3894,7 @@ window.addEventListener('error',e=>{
   b.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();press();setTimeout(rel,380)}});
 })();
 /* 顶部搜索框打字机示例：逐字打出 → 停顿 → 逐字删 → 下一句（仅中文） */
-window.__SEARCH_EXAMPLES=['蓝色玻璃质感的记账类app','日记 App，叶子或月亮','大眼睛的可爱猫咪吉祥物，俏皮一点','极简黑白线条的阅读器'];
+window.__SEARCH_EXAMPLES=searchExamples();
 (function(){
   const EX=window.__SEARCH_EXAMPLES;
   let idx=0,pos=0,del=false,timer=null,alive=true;

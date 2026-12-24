@@ -58,3 +58,23 @@ test('最近搜索按访客IP读取，无固定兜底词', () => {
   assert.ok(api.includes("crypto.subtle.digest('SHA-256'"), 'IP哈希存储');
   assert.ok(api.includes('private, no-store'), '禁止共享缓存串号');
 });
+
+test('结果页与AI检索：风格字段口径修复+颜色识别+逐级放宽，保证有结果', () => {
+  assert.ok(index.includes('const rowStyles=i=>i.styleSlugs||i.styles||[]'), 'browseIcons 行用 styleSlugs 匹配风格');
+  assert.ok(index.includes('const QUERY_COLORS='), '识别中文/英文颜色词');
+  assert.ok(index.includes('matchesColor(i,g.zh)'), '按色系与首页配色同口径过滤');
+  assert.ok(index.includes("const levels=["), '逐级放宽约束');
+  assert.ok(index.includes('if(list.length>120)list=list.slice(0,120)'), '兜底展示上限');
+  assert.ok(index.includes('(icon.styleSlugs||icon.styleLabels||icon.styles||[])'), '文本匹配覆盖风格字段');
+  assert.ok(ai.includes("['style', 'color'], ['color', 'text'], ['style'], ['color'], ['text'], [],"), 'AI API 逐级放宽兜底');
+});
+
+test('Workers AI 接入：模型解析结果驱动前台结果页', () => {
+  assert.ok(ai.includes("DEFAULT_WORKERS_MODEL = '@cf/zai-org/glm-4.7-flash'"), '默认 Workers AI 模型');
+  assert.ok(ai.includes('env.AI.run('), '调用 Workers AI 绑定');
+  assert.ok(ai.includes("response_format: { type: 'json_object' }"), 'JSON 模式');
+  assert.ok(ai.includes("engine = 'workers-ai'"), '标记模型引擎');
+  assert.ok(index.includes('AI_RESULT={q:v,query:d&&d.query||null'), '前台保存模型解析条件');
+  assert.ok(index.includes('const aiHint=(pending&&pending.q===query)?pending:null'), '结果页消费模型条件');
+  assert.ok(index.includes("engine==='workers-ai'?'Workers AI · '"), '展示引擎来源');
+});
