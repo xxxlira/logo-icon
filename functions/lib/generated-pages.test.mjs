@@ -115,3 +115,14 @@ test('/best 尾斜杠归一化命中', () => {
 test('HTML 转义正确', () => {
   assert.equal(esc('A & <b> "q" \'x\''), 'A &amp; &lt;b&gt; &quot;q&quot; &#39;x&#39;');
 });
+
+test('生成页默认展示 type=default 图标，不被变体或历史版本顶掉', () => {
+  const withExtra = db.apps.find(a => (a.icons || []).some(i => i.type === 'historical' || i.type === 'variant')
+    && (a.icons || []).some(i => i.type === 'default' && !i.archivedAt));
+  assert.ok(withExtra, '应有同时包含默认版本与变体/历史版本的应用');
+  const def = withExtra.icons.find(i => i.type === 'default' && !i.archivedAt);
+  for (const path of ['/best', '/tools/icon-palette-extractor']) {
+    const p = resolveGeneratedPage(path, db);
+    assert.ok(p.html.includes(def.url), path + ' 应使用默认版本缩略图 ' + def.url);
+  }
+});

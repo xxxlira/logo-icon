@@ -82,7 +82,11 @@ function paletteOf(entry) {
 }
 
 function iconImage(entry) {
-  const first = (entry.icons || [])[0] || {};
+  /* 外部 SEO 图同样以默认版本为准，避免变体/历史版本导入后覆盖默认图 */
+  const icons = (entry && entry.icons) || [];
+  const first = icons.find(i => i && i.type === 'default' && !i.archivedAt)
+    || icons.find(i => i && !i.archivedAt)
+    || icons[0] || {};
   return absolute(first.hdUrl || first.url || entry.defaultIconUrl || '');
 }
 

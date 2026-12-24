@@ -20,6 +20,15 @@ function jsonScript(id, data) {
   return '<script id="' + id + '" type="application/json">' + JSON.stringify(data).replace(/</g, '\\u003c') + '</script>';
 }
 
+/* 外部展示统一取默认版本（type==='default' 且未归档），
+   不被后导入的变体或历史版本顶掉；无默认类型时回退第一枚未归档图标。 */
+function defaultIconOf(entry) {
+  const icons = (entry && entry.icons) || [];
+  return icons.find(i => i && i.type === 'default' && !i.archivedAt)
+    || icons.find(i => i && !i.archivedAt)
+    || icons[0] || {};
+}
+
 /* 与主站一致的设计变量、字体、导航与深色主题。
    这些样式直接取自 index.html，确保生成页看起来就是本站的一部分。 */
 const SITE_CSS = `
@@ -112,7 +121,7 @@ function page(title, description, canonical, body, extraHead, script, db, active
 
 function compactApps(db) {
   return (db && db.apps || []).map(a => {
-    const ic = (a && a.icons && a.icons[0]) || {};
+    const ic = defaultIconOf(a);
     const thumb = String(ic.url || (a && a.defaultIconUrl) || '');
     return {
       n: (a && a.app && a.app.name) || '',
@@ -326,7 +335,7 @@ export function toolPage(db) {
  * ------------------------------------------------------------------ */
 export function bestPage(db) {
   const items = (db && db.apps || []).map(e => {
-    const a = e.app || {}, ic = (e.icons || [])[0] || {};
+    const a = e.app || {}, ic = defaultIconOf(e);
     const thumb = String(ic.url || e.defaultIconUrl || '').replace(/^https?:\/\/logoicon\.cn\/?/, '');
     return { s: a.slug, n: a.name, t: thumb };
   }).filter(x => x.s && x.t && !x.t.startsWith('data:'));

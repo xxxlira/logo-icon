@@ -589,3 +589,33 @@ test('published catalog badges follow the open section', () => {
   assert.ok(api.activeColorGroups(web).every(c => c.count > 0));
   assert.ok(api.activeColorGroups(app).every(c => c.count > 0));
 });
+
+test('public display keeps the default version when variants or historical icons are imported', () => {
+  const DB = {
+    apps: [
+      {
+        app: { slug: 'clear', name: 'Clear', categories: [] },
+        defaultIconUrl: 'thumbs/clear-historical.webp',
+        icons: [
+          { id: 'hist', type: 'historical', date: '2026-08-01', url: 'thumbs/clear-historical.webp', platform: 'ios', styles: [] },
+          { id: 'def', type: 'default', date: '2026-09-01', url: 'thumbs/clear-default.webp', platform: 'ios', styles: [] },
+          { id: 'var', type: 'variant', variantName: 'Dark Mode', date: '2026-12-03', url: 'thumbs/clear-dark.webp', platform: 'ios', styles: [] },
+        ],
+      },
+      {
+        app: { slug: 'only-variant', name: 'Only Variant', categories: [] },
+        icons: [
+          { id: 'v1', type: 'variant', date: '2026-11-01', url: 'thumbs/v1.webp', platform: 'ios', styles: [] },
+          { id: 'v2', type: 'variant', date: '2026-12-01', url: 'thumbs/v2.webp', platform: 'ios', styles: [] },
+        ],
+      },
+    ],
+  };
+  const names = ['iconTime', 'defaultIcon', 'latestIcon', 'iconStyles', 'isClock', 'appEntryTime', 'appEditTime', 'iconBrowseRow', 'browseIcons', 'galleryIcons', 'wallIcons'];
+  const api = new Function('DB', names.map(n => extractFunction(pub, n)).join('\n') + '\nreturn {' + names.join(',') + '};')(DB);
+  assert.equal(api.latestIcon(DB.apps[0]).id, 'def');
+  assert.equal(api.browseIcons().find(x => x.app.slug === 'clear').url, 'thumbs/clear-default.webp');
+  assert.equal(api.galleryIcons().find(x => x.appSlug === 'clear').url, 'thumbs/clear-default.webp');
+  assert.equal(api.wallIcons().filter(x => x.slug === 'clear').length, 3, '图标墙仍展示全部变体');
+  assert.equal(api.latestIcon(DB.apps[1]).id, 'v2', '无默认类型时回退最新变体');
+});

@@ -107,3 +107,13 @@ test('缺少 title/canonical 锚点时不抛错，仅注入可用部分', () => 
   assert.ok(out.includes('seo-index-card'));
   assert.ok(!out.includes('<title>'));
 });
+
+test('SEO 图片取默认版本而非变体或历史版本', () => {
+  const withExtra = db.apps.find(a => (a.icons || []).some(i => i.type === 'historical' || i.type === 'variant')
+    && (a.icons || []).some(i => i.type === 'default' && !i.archivedAt));
+  assert.ok(withExtra, '应有同时包含默认版本与变体/历史版本的应用');
+  const def = withExtra.icons.find(i => i.type === 'default' && !i.archivedAt);
+  const meta = resolveSeoMeta(db, '/apps/' + withExtra.app.slug);
+  const ogImage = meta.metaTags.find(t => t[0] === 'og:image')?.[1] || '';
+  assert.ok(ogImage.endsWith(def.hdUrl || def.url), 'OG 图片应为默认版本，实际为 ' + ogImage);
+});

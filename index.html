@@ -1979,15 +1979,19 @@ function iconTime(i){
   const frac=(u>=d&&u<d+86400000)?(u-d)/86400000:0;
   return d+frac;
 }
-/* 每个应用取「时间上最新」的未归档变体；时间相同则取数组靠后的一枚，
-   全部无时间时回退到 defaultIcon，保证老数据行为不变。 */
+/* 外部展示统一取「默认版本」：优先未归档的 type==='default' 图标，
+   后台导入新变体或历史版本时不会顶掉默认展示图；
+   同类多枚默认稿仍按时间取最新（保留设计师署名口径），
+   完全没有默认类型时才回退到时间最新的未归档变体。 */
 function latestIcon(a){
   const list=(a&&a.icons||[]).filter(i=>!i.archivedAt);
   if(!list.length)return defaultIcon(a);
-  let best=list[0],bt=iconTime(best);
-  for(let k=1;k<list.length;k++){
-    const t=iconTime(list[k]);
-    if(t>bt||(t===bt&&t>0)){best=list[k];bt=t}
+  const defaults=list.filter(i=>i.type==='default');
+  const pool=defaults.length?defaults:list;
+  let best=pool[0],bt=iconTime(best);
+  for(let k=1;k<pool.length;k++){
+    const t=iconTime(pool[k]);
+    if(t>bt||(t===bt&&t>0)){best=pool[k];bt=t}
   }
   return bt===0?(defaultIcon(a)||best):best;
 }
@@ -3025,8 +3029,8 @@ function viewApp(slug){
       <button class="btn sm" data-act="suggestdesigner" data-slug="${esc(slug)}">✎ ${esc(t('suggestDesigner'))}</button>
     </div>`}
     <h2>${bi('related')}</h2>
-    <div class="related">${related.map(x=>`<a class="tile" href="#${appPath(x.app.slug)}">${imgTag(x.defaultIconUrl,'',x.app.name)}</a>`).join('')||'<span class="muted small">—</span>'}</div>
-    ${sameDev.length?`<h2>同开发者应用</h2><div class="related">${sameDev.map(x=>`<a class="tile" href="#${appPath(x.app.slug)}" title="${esc(x.app.name)}">${imgTag(x.defaultIconUrl,'',x.app.name)}</a>`).join('')}</div>`:''}
+    <div class="related">${related.map(x=>`<a class="tile" href="#${appPath(x.app.slug)}">${imgTag((defaultIcon(x)?.url||x.defaultIconUrl),'',x.app.name)}</a>`).join('')||'<span class="muted small">—</span>'}</div>
+    ${sameDev.length?`<h2>同开发者应用</h2><div class="related">${sameDev.map(x=>`<a class="tile" href="#${appPath(x.app.slug)}" title="${esc(x.app.name)}">${imgTag((defaultIcon(x)?.url||x.defaultIconUrl),'',x.app.name)}</a>`).join('')}</div>`:''}
   </div>`;
   const dm=$('#detail-main'),openLb=()=>openIconLightbox(ic?.url,a.app.name,ic?.hdUrl);
   dm.addEventListener('click',openLb);
