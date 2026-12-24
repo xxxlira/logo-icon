@@ -261,14 +261,19 @@ export async function onRequest(ctx) {
   if (!question) return reply({ error: '请输入问题' }, 400);
 
   const fallback = normalizeQuery(localQuery(question), {});
-  let query = fallback, engine = 'local', model = '';
+  let query = fallback, engine = 'local', model = '', aiError = '';
+  const aiBound = !!(env.AI && typeof env.AI.run === 'function');
   /* 首选 Workers AI：绑定 AI 即自动生效，超时/报错无缝退回本地解析 */
-  if (env.AI && typeof env.AI.run === 'function' && env.AI_ENABLE !== '0') {
-    try {
-      query = await toWorkersAI(question, env);
-      engine = 'workers-ai';
-      model = env.AI_MODEL || DEFAULT_WORKERS_MODEL;
-    } catch (e) { query = fallback; }
+  if (aiBound && env.AI_ENABLE !== '0') {
+    const candidates = env.AI_MODEL ? [env.AI_MODEL] : [DEFAULT_WORKERS_MODEL, '@cf/qwen/qwen3.8-27b'];
+    for (const m of candidates) {
+      try {
+        query = await toWorkersAI(question, { ...env, AI_MODEL: m });
+        engine = 'workers-ai';
+        model = m;
+        break;
+      } catch (e) { aiError = String(e && e.message || e).slice(0, 200); query = fallback; }
+    }
   }
   /* Gemini 为可选增强，默认关闭（Workers 出站到 Google 在部分环境 502） */
   if (engine === 'local' && env.GEMINI_API_KEY && env.GEMINI_ENABLE === '1') {
@@ -283,7 +288,7 @@ export async function onRequest(ctx) {
     let items = await searchIcons(query);
     if (!items.length && usedAI) { query = fallback; items = await searchIcons(query); }
     const summary = items.length ? ('找到 ' + items.length + ' 个匹配图标') : '没找到匹配的图标，换个说法试试';
-    return reply({ query, items, summary, count: items.length, ai: usedAI, engine, model });
+    return reply({ query, items, summary, count: items.length, ai: usedAI, engine, model, aiBound, ...(aiError ? { aiError } : {}) });
   } catch (e) {
     return reply({ error: '检索暂时不可用：' + (e && e.message ? e.message : '未知错误') }, 502);
   }
