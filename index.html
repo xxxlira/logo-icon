@@ -476,19 +476,24 @@ html[data-theme="dark"] .dl-opt.on{background:#f4f4f2;color:#1a1a19;border-color
 .overlay.search-overlay{background:rgba(0,0,0,.42);backdrop-filter:blur(3px);align-items:center;padding:20px 16px}
 .search-panel{width:min(700px,94vw);background:var(--bg);border:1px solid var(--border);border-radius:30px;box-shadow:0 28px 80px rgba(0,0,0,.28);overflow:hidden}
 .sp-head{display:flex;align-items:flex-start;gap:12px;padding:22px 24px 14px}
-.sp-ai-badge{width:36px;height:36px;border-radius:50%;object-fit:cover;flex-shrink:0;display:block;box-shadow:0 2px 10px rgba(255,79,163,.28)}
 .sp-title{font-size:17px;font-weight:700;letter-spacing:-.02em;line-height:1.3}
 .sp-sub{font-size:12.5px;color:var(--muted);margin-top:2px}
 .sp-clear{border:0;background:none;color:var(--muted);font-size:22px;line-height:1;cursor:pointer;padding:2px 4px;margin-left:auto}
-/* 渐变边框的文本域容器 */
-/* 渐变边框发光：@property 注册角度驱动 conic 流光 + 模糊光晕副本，reduced-motion 下静止 */
+/* 渐变边框 + 外阴影流光旋转：@property 角度驱动 conic 光带与双层模糊光晕，输入聚焦时加速增亮 */
 @property --sp-glow-angle{syntax:"<angle>";inherits:true;initial-value:0deg}
 .sp-box{position:relative;isolation:isolate;margin:0 24px;border-radius:16px;padding:1.5px;
-  background:rgba(150,140,190,.28);
-  animation:spGlowSpin 6s linear infinite}
-.sp-box::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:16px;
-  background:conic-gradient(from var(--sp-glow-angle),#c4b5fd,#93c5fd 33%,#f9a8d4 66%,#c4b5fd);
-  filter:blur(14px);opacity:.5;pointer-events:none;transform:scale(1.03)}
+  background:conic-gradient(from var(--sp-glow-angle),#e9d5ff,#bfdbfe 28%,#fbcfe8 58%,#ddd6fe 82%,#e9d5ff);
+  box-shadow:0 4px 14px rgba(167,139,250,.10),0 0 12px rgba(249,168,212,.07);
+  animation:spGlowSpin 5.5s linear infinite;transition:box-shadow .3s ease}
+.sp-box::before{content:"";position:absolute;inset:-1px;z-index:-1;border-radius:17px;
+  background:conic-gradient(from var(--sp-glow-angle),#c4b5fd,#93c5fd 28%,#f9a8d4 62%,#c4b5fd);
+  filter:blur(8px);opacity:.28;pointer-events:none;transform:scale(1.015)}
+.sp-box::after{content:"";position:absolute;inset:-3px;z-index:-2;border-radius:19px;
+  background:conic-gradient(from calc(var(--sp-glow-angle) + 140deg),rgba(196,181,253,0),rgba(147,197,253,.5) 24%,rgba(249,168,212,.5) 55%,rgba(196,181,253,0) 84%);
+  filter:blur(13px);opacity:.21;pointer-events:none}
+.sp-box:focus-within{box-shadow:0 5px 18px rgba(167,139,250,.15),0 0 15px rgba(249,168,212,.11);animation-duration:3.4s}
+.sp-box:focus-within::before{opacity:.42}
+.sp-box:focus-within::after{opacity:.32}
 @keyframes spGlowSpin{to{--sp-glow-angle:360deg}}
 @media(prefers-reduced-motion:reduce){.sp-box{animation:none}}
 .sp-box-in{position:relative;background:var(--bg);border-radius:14.5px;padding:16px 16px 12px;min-height:170px;display:flex;flex-direction:column}
@@ -505,7 +510,7 @@ html[data-theme="dark"] .dl-opt.on{background:#f4f4f2;color:#1a1a19;border-color
 .sp-send{margin-left:auto;border:0;border-radius:17px;padding:0 16px;height:34px;background:#202021;color:#fff;font-size:12.5px;font-weight:600;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;gap:6px}
 .sp-send:hover{background:#333336}
 .sp-send:disabled{opacity:.5;cursor:default}
-/* 最近搜索和示例 */
+/* 最近搜索与示例 */
 .sp-try{padding:14px 24px 22px}
 .sp-try-title{font-size:12px;color:var(--muted);margin-bottom:10px}
 .sp-try .chips{display:flex;gap:8px;flex-wrap:wrap}
@@ -3223,7 +3228,6 @@ function appSearchModal(){
   const CLOCK_SVG='<svg width="12" height="12" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="9" stroke="#8A8A8A" stroke-width="2"/><path d="M12 7v5l3 2" stroke="#8A8A8A" stroke-width="2" stroke-linecap="round"/></svg>';
   openModal(`<div class="search-panel" role="dialog" aria-modal="true" aria-label="AI 搜索">
     <div class="sp-head">
-      <img class="sp-ai-badge" src="data:image/png;base64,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" alt="" width="36" height="36" decoding="sync">
       <div><div class="sp-title">AI 搜索</div><div class="sp-sub">用自然语言描述图标（配色、主体、风格、氛围...），或者搜索某个app。</div></div>
       <button class="sp-clear" data-act="closemodal" aria-label="关闭搜索">×</button>
     </div>
@@ -3238,7 +3242,7 @@ function appSearchModal(){
       </div>
     </div></div>
     <div class="sp-try">
-      <div class="sp-try-title">最近搜索和示例</div>
+      <div class="sp-try-title">最近搜索与示例</div>
       <div class="chips" id="sp-chips"></div>
     </div>
     <div class="sp-results" id="sp-results"></div>

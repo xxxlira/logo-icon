@@ -32,7 +32,7 @@ test('前台：AI搜索已合并到顶部导航（无悬浮按钮）', () => {
   assert.ok(!index.includes('ai-fab'), '悬浮按钮已移除');
   assert.ok(!index.includes('id="ai-panel"'), '独立面板已移除');
   assert.ok(index.includes('id="sp-type"') && index.includes('EXAMPLES='), '打字机示例文案');
-  assert.ok(index.includes('sp-ai-badge') && index.includes('AI 搜索'), 'AI搜索对话框');
+  assert.ok(!index.includes('sp-ai-badge') && index.includes('AI 搜索'), 'AI搜索对话框（无图片徽章）');
   assert.ok(index.includes('nav-search-hint'), '动态提示span');
   assert.ok(index.includes('__SEARCH_EXAMPLES='), '共用示例文案');
   assert.ok(index.includes('nav-cur'), '顶部打字机光标');
@@ -40,13 +40,15 @@ test('前台：AI搜索已合并到顶部导航（无悬浮按钮）', () => {
   assert.ok(index.includes('sp-grid'), '结果用首页同款网格');
 });
 
-test('AI搜索弹窗：徽章内联、快捷键12px、显式换行、柔和发光', () => {
-  assert.ok(index.includes('class="sp-ai-badge" src="data:image/png;base64,'), 'AI徽章内联免网络等待');
+test('AI搜索弹窗：无图片徽章、快捷键12px、显式换行、外阴影流光旋转', () => {
+  assert.ok(!index.includes('class="sp-ai-badge"'), '弹窗内无图片徽章');
   assert.ok(index.includes('font-size:12px;color:var(--muted);background:#f5f5f4'), '快捷键字号12px');
   assert.ok(index.includes("e.key==='Enter'&&(e.metaKey||e.ctrlKey)"), '显式支持Command/Ctrl+Enter换行');
   assert.ok(index.includes("e.isComposing||e.keyCode===229"), '保护中文输入法');
   assert.ok(!index.includes('inset:-3px;z-index:-1'), '发光层无-3px硬边外扩');
-  assert.ok(index.includes('filter:blur(14px);opacity:.5'), '柔和模糊光晕');
+  assert.ok(index.includes('inset:-1px;z-index:-1') && index.includes('inset:-3px;z-index:-2'), '双层外扩流光光晕');
+  assert.ok(index.includes('filter:blur(8px);opacity:.28'), '柔和模糊光晕（减半）');
+  assert.ok(index.includes('sp-box:focus-within{') && index.includes('animation-duration:3.4s'), '输入聚焦时流光加速增亮');
 });
 
 test('最近搜索按访客IP读取，无固定兜底词', () => {
