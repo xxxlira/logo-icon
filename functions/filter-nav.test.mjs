@@ -81,7 +81,7 @@ test('显式排序优先于自由探索洗牌（否则点排序毫无变化）',
 });
 
 test('APP/Web 合并为 APP，平台显示全部平台', () => {
-  assert.ok(html.includes('>品牌设计</a>') && !html.includes('>Web</a>'), '导航 Web 改为品牌设计');
+  assert.ok(html.includes('const SHOW_BRAND_NAV=false;') && html.includes('${SHOW_BRAND_NAV?`<a') && !html.includes('>Web</a>'), '导航暂只显示 APP，品牌设计入口可通过开关展示');
   assert.ok(!html.includes("if(pf==='app')out=out.filter(i=>!isWebPlatform"), 'APP 不再排除 Web 图标');
   assert.ok(html.includes("if(p.get('type'))out=out.filter(i=>i.platform===p.get('type'));"), '平台筛选覆盖全部平台');
 });

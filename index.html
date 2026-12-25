@@ -2368,6 +2368,7 @@ function homePath(p){
   if(p.get('sort')==='updated')return base+'/updated';
   return base;
 }
+const SHOW_BRAND_NAV=false; /* 暂时隐藏前台「品牌设计」入口；需要展示时改为 true 并发布 */
 function isBrandView(p){return !!(p&&p.get&&p.get('view')==='brand')}
 function brandURL(){return '/'+urlLang()+'/app?view=brand'}
 function platformURL(pf){
@@ -2493,7 +2494,7 @@ function renderNav(){
     <div class="nav-menu">
       <div class="nav-primary">
         <a class="nav-link ${appNavActive(pf,r.path,p.get('sort'))&&!p.get('view')?'active':''}" href="#${platformURL('app')}">APP</a>
-        <a class="nav-link ${p.get('view')==='brand'?'active':''}" href="#${brandURL()}">品牌设计</a>
+        ${SHOW_BRAND_NAV?`<a class="nav-link ${p.get('view')==='brand'?'active':''}" href="#${brandURL()}">品牌设计</a>`:''}
       </div>
       <div class="nav-search">
         <button class="nav-search-btn" data-act="appsearch" aria-label="搜索 APP 名称">${searchIconSVG()}<span id="nav-search-hint">AI 搜索</span></button>
