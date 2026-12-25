@@ -255,6 +255,14 @@ header.nav{position:relative;background:#fff;border:0}
 @media(prefers-reduced-motion:reduce){.explore-btn.tap,.explore-btn:active{animation:none}}
 .hero-sub b{color:var(--fg);font-variant-numeric:tabular-nums}
 
+/* 品牌设计：纯图片瀑布流（花瓣网风格，无文字卡片，自适应列数） */
+.waterfall{max-width:1440px;margin:0 auto;padding:20px 20px 60px;columns:6 190px;column-gap:8px}
+.wf-card{break-inside:avoid;margin:0 0 8px;border-radius:10px;overflow:hidden;background:var(--secondary);cursor:pointer;transition:transform .18s ease,box-shadow .18s ease}
+.wf-card:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(0,0,0,.10)}
+.wf-card img{width:100%;height:auto;display:block;object-fit:contain}
+@media(max-width:1100px){.waterfall{columns:5 170px}}
+@media(max-width:760px){.waterfall{columns:3 130px}}
+@media(max-width:480px){.waterfall{columns:2 120px}}
 /* ---------- filter bar ---------- */
 
 /* ---------- icon wall grid ---------- */
@@ -1548,6 +1556,16 @@ const DEFAULT_SEARCH_EXAMPLES=['蓝色玻璃质感的记账类app','日记 App�
 const DEFAULT_SEARCH_TRY=['冥想类产品图标','可爱动物吉祥物 IP','枯白啃设计的图标'];
 const searchExamples=()=>{const a=DB&&DB.settings&&DB.settings.searchExamples;return Array.isArray(a)&&a.length?a:DEFAULT_SEARCH_EXAMPLES};
 const searchTry=()=>{const a=DB&&DB.settings&&DB.settings.searchTry;return Array.isArray(a)&&a.length?a:DEFAULT_SEARCH_TRY};
+const DEFAULT_APP_TAB_ORDER=['all','indie','category','color','style','type','designer','sort'];
+const DEFAULT_BRAND_TAB_ORDER=['all','industry','brandstyle','brandcolor','brandsort'];
+const APP_TAB_LABELS={all:'全部图标',indie:'独立开发者',category:'分类',color:'配色',style:'风格',type:'平台',designer:'设计师',sort:'排序'};
+const BRAND_TAB_LABELS={all:'全部品牌',industry:'行业',brandstyle:'品牌风格',brandcolor:'配色',brandsort:'排序'};
+const cleanTabOrder=(arr,def)=>{
+  const src=Array.isArray(arr)?arr:[],seen=new Set(),out=[];
+  for(const k of src)if(def.includes(k)&&!seen.has(k)){seen.add(k);out.push(k)}
+  for(const k of def)if(!seen.has(k))out.push(k);
+  return out;
+};
 /* 可部署版本把当前馆藏内嵌在 #site-db 中；首次访问（localStorage 为空）时作为默认数据 */
 function readBakedDB(){
   try{
@@ -1567,6 +1585,9 @@ function freshDB(){
     b.settings=b.settings||{};
     if(!b.settings.brandLogo)b.settings.brandLogo=META_BRAND_LOGO||DEFAULT_BRAND_LOGO;
     if(b.settings.homeCategoryCount===undefined)b.settings.homeCategoryCount=8;
+    b.settings.filterTabOrder=cleanTabOrder(b.settings.filterTabOrder,DEFAULT_APP_TAB_ORDER);
+    b.settings.brandFilterOrder=cleanTabOrder(b.settings.brandFilterOrder,DEFAULT_BRAND_TAB_ORDER);
+    if(!Array.isArray(b.brandDesigns))b.brandDesigns=[];
     b.version=5;return b;
   }
   return {
@@ -1574,7 +1595,7 @@ function freshDB(){
     suggestions:[],about:clone(ABOUT_DEFAULT),
     activity:[{at:nowISO(),text:'已创建空白图标库，等待添加内容'}],
     security:publicSecurity(),
-    settings:{lang:'zh',platform:'ios',brandLogo:META_BRAND_LOGO||DEFAULT_BRAND_LOGO,homeCategoryCount:8,searchExamples:clone(DEFAULT_SEARCH_EXAMPLES),searchTry:clone(DEFAULT_SEARCH_TRY)},version:5
+    settings:{lang:'zh',platform:'ios',brandLogo:META_BRAND_LOGO||DEFAULT_BRAND_LOGO,homeCategoryCount:8,searchExamples:clone(DEFAULT_SEARCH_EXAMPLES),searchTry:clone(DEFAULT_SEARCH_TRY),filterTabOrder:clone(DEFAULT_APP_TAB_ORDER),brandFilterOrder:clone(DEFAULT_BRAND_TAB_ORDER)},brandDesigns:[],version:5
   };
 }
 
@@ -1593,6 +1614,7 @@ function dbFromManifest(m){
   if(Array.isArray(m.categories)&&m.categories.length)b.categories=m.categories;
   if(m.about)b.about=Object.assign({},b.about,m.about);
   if(m.settings)b.settings=Object.assign({},b.settings,m.settings);
+  if(Array.isArray(m.brandDesigns))b.brandDesigns=m.brandDesigns;
   b.activity=[{at:nowISO(),text:'已从站点清单载入 '+b.apps.length+' 个应用'}];
   return b;
 }
@@ -1639,6 +1661,9 @@ async function loadExternalSiteDB(){
     DB=dbFromManifest(m);
     ensureCategories();ensureStyles();ensureTypes();normalizeDBCategories();
     if(DB.settings.homeCategoryCount===undefined)DB.settings.homeCategoryCount=8;
+DB.settings.filterTabOrder=cleanTabOrder(DB.settings.filterTabOrder,DEFAULT_APP_TAB_ORDER);
+DB.settings.brandFilterOrder=cleanTabOrder(DB.settings.brandFilterOrder,DEFAULT_BRAND_TAB_ORDER);
+if(!Array.isArray(DB.brandDesigns))DB.brandDesigns=[];
     /* 覆盖成功后写回 localStorage：否则访客（尤其手机）每次打开都从旧的残缺快照
        重新起步，一旦 fetch 又被缓存卡住就永远停在旧数据量。写回后一次更新即持久生效。 */
     try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}
@@ -1655,6 +1680,9 @@ if(!DB.settings.brandLogo)DB.settings.brandLogo=META_BRAND_LOGO||DEFAULT_BRAND_L
 if(!DB.security)DB.security=clone(SECURITY_DEFAULT);
 ensureCategories();ensureStyles();ensureTypes();normalizeDBCategories();
 if(DB.settings.homeCategoryCount===undefined)DB.settings.homeCategoryCount=8;
+DB.settings.filterTabOrder=cleanTabOrder(DB.settings.filterTabOrder,DEFAULT_APP_TAB_ORDER);
+DB.settings.brandFilterOrder=cleanTabOrder(DB.settings.brandFilterOrder,DEFAULT_BRAND_TAB_ORDER);
+if(!Array.isArray(DB.brandDesigns))DB.brandDesigns=[];
 const LOCAL_QUOTA=5*1024*1024; /* 实测 Chrome/Safari 本地存储上限约 5 MiB 字符 */
 
 /* ---------- 在线 CMS ----------
@@ -2177,15 +2205,11 @@ const COLOR_ALIAS={silver:'gray',charcoal:'black',slate:'gray',cream:'white',bei
 /* 旧风格 slug。数据里已经并入新 slug，筛选和规范地址仍要认这些历史值。 */
 const STYLE_LEGACY={'three-d':'3d','hand-drawn':'style-mwa1j4ggya0','style-mwob8jy4wq2':'gradient'};
 function applyFilters(list,p){
-  /* browseIcons 已保证每应用一枚默认图标；顶部 APP / Web 按平台类型分组 */
+  /* APP 为统一馆藏：不再按 APP / Web 拆分，平台筛选可显示全部平台 */
   let out=list;
-  const pf=p.get('platform')||'app'; /* 默认首页即 APP，Web 单独一页 */
-  if(pf==='app')out=out.filter(i=>!isWebPlatform(i.platform));
-  if(pf==='web')out=out.filter(i=>isWebPlatform(i.platform));
   if(p.get('tab')==='indie')out=out.filter(i=>i.indie);
   if(p.get('category'))out=out.filter(i=>i.categorySlugs.includes(p.get('category')));
-  /* 类型筛选仅 APP 板块有效：Web 页无此筛选项，若 URL 残留 type=ios 会把 Web 图标全过滤掉 */
-  if(p.get('type')&&pf!=='web')out=out.filter(i=>i.platform===p.get('type'));
+  if(p.get('type'))out=out.filter(i=>i.platform===p.get('type'));
   if(p.get('designer'))out=out.filter(i=>i.designerSlug===p.get('designer'));
   if(p.get('developer'))out=out.filter(i=>i.developerSlug===p.get('developer'));
   if(p.get('color'))out=out.filter(i=>matchesColor(i,p.get('color')));
@@ -2197,6 +2221,15 @@ function applyFilters(list,p){
    不再二次点击退回时间序。seed 化洗牌保证站内导航 / 筛选 / resize 顺序稳定，
    整页刷新同样换一批。若需回到按时间排序，点击导航栏「当日更新」徽标。 */
 const EXPLORE_KEY='iconmuseum_explore',EXPLORE_SEED_KEY='iconmuseum_explore_seed';
+const BRAND_EXPLORE_KEY='iconmuseum_brand_explore';
+const BRAND_EXPLORE=(()=>{
+  let on=false,seed=0;
+  const fresh=()=>((Date.now()^(Math.random()*0xffffffff))>>>0)||1;
+  try{on=localStorage.getItem(BRAND_EXPLORE_KEY)==='1'}catch(e){}
+  seed=fresh();
+  return {get on(){return on},get seed(){return seed},
+    toggle(){on=!on;seed=fresh();try{localStorage.setItem(BRAND_EXPLORE_KEY,on?'1':'0')}catch(e){}}};
+})();
 const EXPLORE=(()=>{
   let on=false,seed=0;
   const fresh=()=>((Date.now()^(Math.random()*0xffffffff))>>>0)||1;
@@ -2242,7 +2275,7 @@ function todayUpdates(){
 function updatesNavActive(path,sort){return path==='/updated'||sort==='updated'}
 function appNavActive(platform,path,sort){
   if(updatesNavActive(path,sort))return false;
-  return platform==='app'||(!platform&&path==='/');
+  return platform==='app'||platform==='web'||(!platform&&path==='/');
 }
 /* 数量只有在确实大于 0 时才显示。0、缺失、NaN 都回到「更新记录」，避免空数字。 */
 function updatesNavState(count){
@@ -2335,13 +2368,15 @@ function homePath(p){
   if(p.get('sort')==='updated')return base+'/updated';
   return base;
 }
+function isBrandView(p){return !!(p&&p.get&&p.get('view')==='brand')}
+function brandURL(){return '/'+urlLang()+'/app?view=brand'}
 function platformURL(pf){
   const p=new URLSearchParams();p.set('platform',pf);
   return homeURL(p);
 }
-const HOME_FILTER_KEYS=['tab','category','color','style','designer','developer','more','sort','type','order'];
+const HOME_FILTER_KEYS=['tab','category','color','style','designer','developer','more','sort','type','order','industry','brandstyle','brandcolor','brandsort'];
 function clearHomeFilters(p){HOME_FILTER_KEYS.forEach(k=>p.delete(k))}
-function homeFilterKey(tab){return ({category:'category',color:'color',style:'style',designer:'designer',type:'type',sort:'order'})[tab]||null}
+function homeFilterKey(tab){return ({category:'category',color:'color',style:'style',designer:'designer',type:'type',sort:'order',industry:'industry',brandstyle:'brandstyle',brandcolor:'brandcolor',brandsort:'brandsort'})[tab]||null}
 function homeURL(p){
   const q=new URLSearchParams(p);
   q.delete('platform');q.delete('sort');q.delete('tab');q.delete('lang');
@@ -2457,8 +2492,8 @@ function renderNav(){
     </div>
     <div class="nav-menu">
       <div class="nav-primary">
-        <a class="nav-link ${appNavActive(pf,r.path,p.get('sort'))?'active':''}" href="#${platformURL('app')}">APP</a>
-        <a class="nav-link ${pf==='web'?'active':''}" href="#${platformURL('web')}">Web</a>
+        <a class="nav-link ${appNavActive(pf,r.path,p.get('sort'))&&!p.get('view')?'active':''}" href="#${platformURL('app')}">APP</a>
+        <a class="nav-link ${p.get('view')==='brand'?'active':''}" href="#${brandURL()}">品牌设计</a>
       </div>
       <div class="nav-search">
         <button class="nav-search-btn" data-act="appsearch" aria-label="搜索 APP 名称">${searchIconSVG()}<span id="nav-search-hint">AI 搜索</span></button>
@@ -2490,23 +2525,19 @@ function closeNavMenu(){
 
 /* ---------- home ---------- */
 function heroHTML(loading){
-  const web=route().p.get('platform')==='web';
   /* 统计按真实图标记录数，变体也要计入；browseIcons 每应用只取一枚，不能用于统计 */
   const all=DB.apps.flatMap(a=>(a.icons||[]).filter(i=>!i.archivedAt).map(i=>({a,i})));
-  const list=all.filter(x=>web?isWebPlatform(x.i.platform):!isWebPlatform(x.i.platform));
+  const list=all;
   const appCount=new Set(list.map(x=>x.a.app.slug)).size,iconCount=list.length;
   return `<section class="hero">
-    <h1>${web?'web logo':'app logo'}</h1>
+    <h1>app logo</h1>
     <p class="hero-sub"><span class="line1">${loading?'正在同步线上馆藏…':`<b>${appCount}</b> 个应用｜<b>${iconCount}</b> 枚图标`}</span></p>
     <p class="hero-explore"><button type="button" class="line2 explore-btn ${EXPLORE.on?'on':''}" data-act="explore" aria-pressed="${EXPLORE.on}">自由探索</button></p>
   </section>`;
 }
 /* ---------- home filter: level 1 dimensions + level 2 options ---------- */
 function homeTab(p){
-  const t=p.get('tab'),web=p.get('platform')==='web';
-  /* Web 板块隐藏「类型」与「排序」：即使 URL 残留这些参数也一律按「全部」处理，
-     否则 Web 页会出现没有对应 tab 高亮、却渲染子选项的错乱状态。 */
-  if(web)return (t==='category'||t==='color'||t==='designer'||t==='style'||t==='indie')?t:'all';
+  const t=p.get('tab');
   if(t==='category'||t==='color'||t==='designer'||t==='style'||t==='indie'||t==='type'||t==='sort')return t;
   if(p.get('category'))return 'category';
   if(p.get('color'))return 'color';
@@ -2518,26 +2549,61 @@ function homeTab(p){
 }
 /* 筛选徽标与「全部」只统计当前板块。口径与网格一致：每应用一枚未归档图标，再按 APP / Web 分开。
    实际匹配为 0 的分类、配色、风格、设计师不显示。后台「显示数量」只在本板块确实有图标时覆盖数字。 */
-function sectionIcons(p){
-  const list=browseIcons();
-  const pf=(p&&p.get&&p.get('platform'))||'app';
-  if(pf==='web')return list.filter(i=>isWebPlatform(i.platform));
-  return list.filter(i=>!isWebPlatform(i.platform));
+function sectionIcons(){return browseIcons()}
+function sectionVariantIcons(){return allIconRows()}
+/* ---------- 品牌设计：独立筛选项 + 纯图片瀑布流 ---------- */
+function brandHeroHTML(){
+  const list=DB.brandDesigns||[];
+  const brands=new Set(list.map(b=>String(b.name||'').trim()).filter(Boolean)).size;
+  return `<section class="hero">
+    <h1>brand logo</h1>
+    <p class="hero-sub"><span class="line1">${SITE_DB_LOADING&&!DB.apps.length?'正在同步线上馆藏…':`<b>${brands}</b> 个品牌｜<b>${list.length}</b> 枚设计`}</span></p>
+    <p class="hero-explore"><button type="button" class="line2 explore-btn ${BRAND_EXPLORE.on?'on':''}" data-act="explorebrand" aria-pressed="${BRAND_EXPLORE.on}">自由探索</button></p>
+  </section>`;
 }
-function sectionVariantIcons(p){
-  const list=allIconRows();
-  const pf=(p&&p.get&&p.get('platform'))||'app';
-  if(pf==='web')return list.filter(i=>isWebPlatform(i.platform));
-  return list.filter(i=>!isWebPlatform(i.platform));
+function brandFilterOptions(list){
+  const count=(key)=>{
+    const m=new Map();for(const b of list){const v=String(b[key]||'').trim();if(v)m.set(v,(m.get(v)||0)+1)}
+    return Array.from(m.entries()).map(([v,n])=>({v,n})).sort((a,b)=>b.n-a.n);
+  };
+  return {
+    industry:count('industry'),brandstyle:count('style'),brandcolor:count('color'),
+    brandsort:[{v:'new',label:'最新上传'},{v:'name',label:'名称 A-Z'}]
+  };
+}
+function filteredBrandDesigns(p){
+  let list=(DB.brandDesigns||[]).slice();
+  if(p.get('industry'))list=list.filter(b=>b.industry===p.get('industry'));
+  if(p.get('brandstyle'))list=list.filter(b=>b.style===p.get('brandstyle'));
+  if(p.get('brandcolor'))list=list.filter(b=>b.color===p.get('brandcolor'));
+  if(p.get('brandsort')==='name')list.sort((a,b)=>String(a.name).localeCompare(String(b.name),'zh'));
+  else list.sort((a,b)=>(b.ts||0)-(a.ts||0));
+  if(BRAND_EXPLORE.on&&!p.get('brandsort'))list=seededShuffle(list,BRAND_EXPLORE.seed);
+  return list;
+}
+function brandWaterfallHTML(list){
+  if(!list.length)return '<div class="empty"><div class="icons">'+Array.from({length:5},()=>'<span class="empty-tile"></span>').join('')+'</div><div style="font-size:17px;font-weight:600">还没有品牌设计</div><p class="muted small" style="margin-top:4px">在后台「品牌设计」中上传，发布后会出现在这里。</p></div>';
+  return '<div class="waterfall">'+list.map(b=>`<div class="wf-card"><img src="${esc(asset(b.url||b.thumbUrl))}" alt="${esc(b.name||'品牌设计')}" loading="lazy"></div>`).join('')+'</div>';
+}
+function brandFilterNav(p){
+  const tab=p.get('tab')||'all',order=cleanTabOrder(DB.settings.brandFilterOrder,DEFAULT_BRAND_TAB_ORDER);
+  const row1=order.map(k=>`<button class="f-pill ${tab===k?'on':''}" data-act="ftab" data-v="${k}">${BRAND_TAB_LABELS[k]}</button>`).join('');
+  let row2='';
+  if(tab!=='all'){
+    const opts=brandFilterOptions(DB.brandDesigns||[]),key=tab,cur=p.get(key);
+    const items=(opts[tab]||[]).map(o=>({v:o.v,label:o.label||o.v,n:o.n}));
+    row2='<div class="f-row sub">'+[`<button class="f-pill ${!cur?'on':''}" data-act="fclear">全部</button>`]
+      .concat(items.map(o=>`<button class="f-pill ${cur===o.v?'on':''}" data-act="fpick" data-k="${key}" data-t="${tab}" data-v="${esc(o.v)}">${esc(o.label)}${o.n?`<sup>${o.n}</sup>`:''}</button>`)).join('')+'</div>';
+  }
+  return `<nav class="filter-nav"><div class="f-row main">${row1}</div>${row2}</nav>`;
 }
 function filterNav(p){
   const tab=homeTab(p),more=p.get('more')==='1';
-  /* Web 板块不提供「类型 / 排序」筛选（Web 只有网站一类，排序入口也不需要） */
-  const allTabs=[['all','全部图标'],['indie','独立开发者'],['category','分类'],['color','配色'],['style','风格'],['type','平台'],['designer','设计师'],['sort','排序']];
-  const tabs=p.get('platform')==='web'?allTabs.filter(([k])=>k!=='type'&&k!=='sort'):allTabs;
+  const order=cleanTabOrder(DB.settings.filterTabOrder,DEFAULT_APP_TAB_ORDER);
+  const tabs=order.map(k=>[k,APP_TAB_LABELS[k]]);
   const row1=tabs.map(([k,label])=>`<button class="f-pill ${tab===k?'on':''}" data-act="ftab" data-v="${k}">${label}</button>`).join('');
   let row2='';
-  if(tab!=='all'&&tab!=='indie'){
+  if(tab!=='all'&&tab!=='indie'&&!isBrandView(p)){
     const icons=sectionIcons(p);
     const lim=+DB.settings.homeCategoryCount||0;
     /* key = 该 tab 选项对应的 URL 参数名。排序/类型必须用 order/type，
@@ -2656,7 +2722,12 @@ function wireHomeSentinel(){
   HOME_BATCH.io.observe(s);
 }
 function viewHome(){
-  const p=route().p,icons=orderedIcons(p);
+  const p=route().p;
+  if(isBrandView(p)){
+    $('#view').innerHTML=brandHeroHTML()+brandFilterNav(p)+`<div id="grid">${brandWaterfallHTML(filteredBrandDesigns(p))}</div>`;
+    return;
+  }
+  const icons=orderedIcons(p);
   const loading=!!(SITE_DB_LOADING&&!DB.apps.length);
   const tab=homeTab(p);
   HOME_BATCH.total=icons.length;
@@ -3632,6 +3703,7 @@ document.addEventListener('click',e=>{
       if(EXPLORE.on)EXPLORE.set(false);
       go('/'+urlLang()+'/app/updated');
       break}
+    case 'explorebrand':{BRAND_EXPLORE.toggle();const b=$('.explore-btn');if(b){b.classList.toggle('on',BRAND_EXPLORE.on);b.setAttribute('aria-pressed',String(BRAND_EXPLORE.on));b.classList.remove('tap');void b.offsetWidth;b.classList.add('tap');setTimeout(()=>b.classList.remove('tap'),360)}go(brandURL());break}
     case 'explore':{
       EXPLORE.reshuffle(); /* 第 53 轮：每次点击都换一批，不再二次点击退回时间序 */
       if(route().path!=='/'){go('/');break}

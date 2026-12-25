@@ -812,6 +812,7 @@ function buildManifest(p) {
   if (p.types) m.types = p.types;
   if (p.about) m.about = p.about;
   if (p.settings) m.settings = p.settings;
+  if (Array.isArray(p.brandDesigns)) m.brandDesigns = p.brandDesigns;
   /* 关键：安全策略必须写进 manifest.json。访客端 loadSiteManifest() 会用清单
      覆盖内嵌快照，若此处漏掉，管理员发布的开关会在刷新后被 publicSecurity(undefined)
      重置为默认值 —— 这正是「后台改了不生效」的根因。 */
@@ -833,7 +834,7 @@ function buildDBSnapshot(p) {
   return safeInlineJSON({
     generatedAt: p.generatedAt, apps: p.apps, designers: p.designers,
     categories: p.categories, styles: p.styles, types: p.types, about: p.about,
-    settings: p.settings, security: p.security, version: 5,
+    settings: p.settings, security: p.security, brandDesigns: p.brandDesigns || [], version: 5,
     ...(p.publishId ? { publishId: p.publishId } : {}),
   });
 }

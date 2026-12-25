@@ -33,7 +33,7 @@ test('更新记录已移出一级导航，收进更多菜单', () => {
   const primary = /<div class="nav-primary">([\s\S]*?)<\/div>/.exec(renderNav);
   assert.ok(primary, '应有 nav-primary');
   assert.ok(!primary[1].includes('updateBadgeHTML'), '更新记录不应在一级导航');
-  assert.ok(primary[1].includes('APP') && primary[1].includes('Web'), 'APP/Web 应保留在一级');
+  assert.ok(primary[1].includes('APP') && primary[1].includes('品牌设计') && !primary[1].includes('>Web</a>'), '一级导航为 APP + 品牌设计');
   // 更多菜单里保留更新记录（带徽标）
   assert.ok(renderNav.includes('#/app/updated'), '更新记录应在更多菜单');
   assert.ok(renderNav.includes('more-badge'), '更新数量徽标应显示在更多菜单');

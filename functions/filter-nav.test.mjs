@@ -5,9 +5,8 @@ import fs from 'node:fs';
 const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
 test('筛选新增「平台」与「排序」两个 tab', () => {
-  const nav = html.slice(html.indexOf('const allTabs=['), html.indexOf('const row1='));
-  assert.ok(nav.includes("['type','平台']"), '缺少平台 tab');
-  assert.ok(nav.includes("['sort','排序']"), '缺少排序 tab');
+  assert.ok(html.includes("const DEFAULT_APP_TAB_ORDER=['all','indie','category','color','style','type','designer','sort'];"), '默认 APP 筛选项含平台与排序');
+  assert.ok(html.includes("type:'平台',designer:'设计师',sort:'排序'"), '缺少平台/排序文案');
 });
 
 test('四种排序：更新时间正/倒序、上线时间正/倒序', () => {
@@ -23,7 +22,7 @@ test('四种排序：更新时间正/倒序、上线时间正/倒序', () => {
 test('类型筛选走查询参数，不进路径（边缘路由白名单不含 type/sort）', () => {
   assert.ok(html.includes("if(tab==='type'||tab==='sort')return base"), 'type/sort 不应生成路径段');
   assert.ok(html.includes("HOME_FILTER_KEYS=['tab'"), 'HOME_FILTER_KEYS 应含新键');
-  assert.ok(html.includes("'type','order']"), '应清理 type/order 参数');
+  assert.ok(html.includes("'type','order','industry','brandstyle','brandcolor','brandsort']"), '应清理 type/order 与品牌筛选参数');
 });
 
 test('设计师统计按当前板块口径，且无匹配不显示', () => {
@@ -81,10 +80,23 @@ test('显式排序优先于自由探索洗牌（否则点排序毫无变化）',
   assert.ok(html.includes("p.get('order')&&EXPLORE.on)EXPLORE.set(false)"), '排序视图应统一关闭探索');
 });
 
-test('Web 板块隐藏类型与排序筛选，且不被残留参数过滤成空', () => {
-  assert.ok(html.includes("k!=='type'&&k!=='sort'"), 'Web tab 应过滤掉类型/排序');
-  assert.ok(html.includes("if(web)return (t==='category'"), 'Web 下 homeTab 应忽略类型/排序');
-  assert.ok(html.includes("p.get('type')&&pf!=='web'"), 'Web 下类型过滤应跳过');
+test('APP/Web 合并为 APP，平台显示全部平台', () => {
+  assert.ok(html.includes('>品牌设计</a>') && !html.includes('>Web</a>'), '导航 Web 改为品牌设计');
+  assert.ok(!html.includes("if(pf==='app')out=out.filter(i=>!isWebPlatform"), 'APP 不再排除 Web 图标');
+  assert.ok(html.includes("if(p.get('type'))out=out.filter(i=>i.platform===p.get('type'));"), '平台筛选覆盖全部平台');
+});
+
+test('品牌设计独立筛选项 + 纯图片瀑布流 + 后台两套排序', () => {
+  assert.ok(html.includes('function brandFilterNav(p){'), '品牌设计独立筛选栏');
+  assert.ok(html.includes('function brandWaterfallHTML(list){') && html.includes('class="wf-card"'), '纯图片瀑布流');
+  assert.ok(html.includes('function brandHeroHTML(){') && html.includes('<h1>brand logo</h1>') && html.includes('data-act="explorebrand"'), '品牌页顶部与 APP 一致');
+  assert.ok(!html.includes('brand-cap') && !html.includes('brand-stage'), '卡片不展示文字');
+  assert.ok(html.includes('DEFAULT_BRAND_TAB_ORDER') && html.includes('DEFAULT_APP_TAB_ORDER'), '两套独立顺序配置');
+  assert.ok(html.includes('cleanTabOrder(DB.settings.filterTabOrder,DEFAULT_APP_TAB_ORDER)'), '前台按配置顺序渲染 APP 筛选项');
+  const admin = fs.readFileSync(new URL('../admin.html', import.meta.url), 'utf8');
+  assert.ok(admin.includes('function initTabOrder(){') && admin.includes('id="to-list-app"') && admin.includes('id="to-list-brand"'), '后台两套排序面板');
+  assert.ok(admin.includes("case 'uploadbrand':") && admin.includes("'/admin/brand'"), '后台品牌设计上传入口');
+  assert.ok(admin.includes('brandDesigns'), '品牌设计数据随发布写入');
 });
 
 test('工具页采用主站设计规范', () => {
