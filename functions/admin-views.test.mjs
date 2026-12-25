@@ -147,3 +147,14 @@ test('后台可编辑搜索示例文案，前台从 DB.settings 读取', () => {
   assert.ok(index.includes('const searchExamples=()=>') && index.includes('const searchTry=()=>'), '前台按 settings 读取');
   assert.ok(!index.includes("window.__SEARCH_EXAMPLES=['蓝色玻璃质感的记账类app'"), '前台不再硬编码示例');
 });
+
+test('未发布草稿保护不依赖 CMS 登录态，避免自动同步覆盖', () => {
+  const fn = s => /function draftInfo\(\)\{[\s\S]*?\n\}/.exec(s)[0];
+  for (const [name, src] of [['后台', admin], ['前台', index]]) {
+    const f = fn(src);
+    assert.ok(!f.includes('CLOUD.available'), name + ' 草稿标记不应依赖 CLOUD.available');
+    assert.ok(!f.includes('CLOUD.authed'), name + ' 草稿标记不应依赖 CLOUD.authed');
+    assert.ok(f.includes('localStorage.getItem(DRAFT_KEY)'), name + ' 应读取本机草稿标记');
+  }
+  assert.ok(admin.includes("toast('本地空间已满：改动暂存于当前会话"), '配额溢出时明确提示');
+});

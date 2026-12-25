@@ -1689,7 +1689,8 @@ const PRE_PROBE_BUDGET=20000;
 const PUB_FIELDS=['apps','designers','categories','styles','types','about','settings','security'];
 const DRAFT_KEY='iconmuseum_draft_v1';
 function draftInfo(){
-  if(!CLOUD.available||!CLOUD.authed)return null;
+  /* 草稿标记只看本地是否存在未发布改动，不依赖当前页面的 CMS 登录态：
+     probeCMS 超时、sessionStorage 过期或前台未登录时，仍必须阻止自动同步覆盖本机草稿。 */
   try{const d=JSON.parse(localStorage.getItem(DRAFT_KEY)||'null');return d&&d.at?d:null}catch(e){return null}
 }
 function log(text){

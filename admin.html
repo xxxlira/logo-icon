@@ -1243,7 +1243,8 @@ function publicDB(){
  * 点「发布到线上」才 POST 一次，这样改十几次也只产生一次 Pages 构建。 */
 const DRAFT_KEY='iconmuseum_draft_v1';
 function draftInfo(){
-  if(!CLOUD.available||!CLOUD.authed)return null;
+  /* 草稿标记只看本地是否存在未发布改动，不依赖当前页面的 CMS 登录态：
+     probeCMS 超时、sessionStorage 过期或前台未登录时，仍必须阻止自动同步覆盖本机草稿。 */
   try{const d=JSON.parse(localStorage.getItem(DRAFT_KEY)||'null');return d&&d.at?d:null}catch(e){return null}
 }
 function syncLabel(){
@@ -1565,8 +1566,8 @@ function viewCloudLogin(){
 function save(iconFallback){
   const str=()=>JSON.stringify(DB);
   const done=()=>{markDraft();return true};
-  const cloudOnly=()=>{  /* 在线 CMS 模式下 localStorage 只是暂存区，写满不阻断发布 */
-    if(CLOUD.available&&CLOUD.authed){done();return true}
+  const cloudOnly=()=>{  /* 在线 CMS 模式下 localStorage 只是暂存区，写满不阻断发布，但必须明确提示 */
+    if(CLOUD.available&&CLOUD.authed){done();toast('本地空间已满：改动暂存于当前会话，请尽快发布或清理旧图');return true}
     return false;
   };
   try{localStorage.setItem(KEY,str());return done()}catch(e){
