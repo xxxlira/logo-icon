@@ -402,15 +402,6 @@ img[data-fb]{background:var(--secondary)}
 .detail .detail-title{font-size:22px;margin:0}
 .detail .detail-summary{font-size:14px;font-weight:400;line-height:1.75;color:#666;margin:8px auto 0;max-width:34em;white-space:pre-wrap;overflow-wrap:anywhere}
 .detail .detail-actions{justify-content:center;margin-top:8px}
-.dl-more{position:relative;display:inline-flex}
-.dl-more>summary{list-style:none;cursor:pointer}
-.dl-more>summary::-webkit-details-marker{display:none}
-.dl-panel{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);z-index:8;width:210px;padding:12px;background:var(--bg);border:1px solid var(--border);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.14)}
-.dl-label{font-size:11px;color:var(--muted);margin:2px 0 6px;font-weight:600}
-.dl-opts{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px}
-.dl-opt{border:1px solid var(--border);background:var(--secondary);color:var(--fg);border-radius:8px;padding:6px 9px;font-size:12px;cursor:pointer;transition:border-color .15s,background .15s,color .15s}
-.dl-opt.on{border-color:var(--fg);background:var(--fg);color:#fff}
-html[data-theme="dark"] .dl-opt.on{background:#f4f4f2;color:#1a1a19;border-color:#f4f4f2}
 @media(max-width:640px){.detail .detail-main{width:112px;height:112px}}
 
 /* ---------- 本地存储容量条 ---------- */
@@ -810,7 +801,6 @@ html[data-theme="dark"] #fx-panel input[type=range]{accent-color:#f4f4f2}
 .swatch:hover{border-color:var(--accent);transform:translateY(-2px)}
 .related-imgs .ri:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(0,0,0,.09)}
 .link-btn:hover{color:var(--fg)}
-.dl-opt:hover{border-color:var(--fg)}
 .suggest-modal .btn:hover{color:#222}
 .sp-clear:hover{background:#e4e4e3;color:#222}
 .sp-item:hover{background:#f6f6f5}
@@ -2989,20 +2979,7 @@ function viewApp(slug){
         <div class="row wrap detail-actions">
           ${storeUrl?`<a class="btn sm primary" href="${esc(storeUrl)}" target="_blank" rel="noopener">${externalIconSVG()}${esc(storeLabel)}</a>`:''}
           ${appSite?`<a class="btn sm" href="${esc(appSite)}" target="_blank" rel="noopener">${externalIconSVG()}${esc(t('website'))}</a>`:''}
-          <details class="dl-more">
-            <summary class="btn sm" title="选择格式与尺寸后下载">${downloadIconSVG()}${esc(t('download'))}</summary>
-            <div class="dl-panel" data-u="${esc(ic?.url)}" data-n="${esc(a.app.name)}">
-              <div class="dl-label">格式</div>
-              <div class="dl-opts">
-                <button class="dl-opt on" data-act="dlformat" data-format="png">PNG</button>
-                <button class="dl-opt" data-act="dlformat" data-format="webp">WebP</button>
-              </div>
-              <div class="dl-label">尺寸 · 点击下载</div>
-              <div class="dl-opts">
-                ${[1024,512,180,120].map(sz=>`<button class="dl-opt" data-act="downloadicon" data-u="${esc(ic?.url)}" data-n="${esc(a.app.name)}" data-format="png" data-size="${sz}">${sz}px</button>`).join('')}
-              </div>
-            </div>
-          </details>
+          <button type="button" class="btn sm" data-act="downloadicon" data-u="${esc(ic?.url)}" data-n="${esc(a.app.name)}" title="下载上传的高清原图">${downloadIconSVG()}${esc(t('download'))}</button>
         </div>
       </div>
     </div>
@@ -3089,7 +3066,7 @@ function wirePromoStrip(){
   document.addEventListener('mouseup',()=>{dn=false;track.classList.remove('dragging')});
   track._promoMoved=()=>mv;
 }
-/* 点击详情页主图：弹窗放大预览，并可直接下载 1024 × 1024 高清图 */
+/* 点击详情页主图：弹窗放大预览，并可直接下载上传的高清原图 */
 function openIconLightbox(url,name,hd){
   openModal(`<div class="lightbox" role="dialog" aria-modal="true" aria-label="${esc(name)} 图标预览">
     <button class="lb-close" data-act="closemodal" aria-label="关闭">×</button>
@@ -3103,48 +3080,46 @@ function safeFileName(name){
   const s=String(name||'图标').trim().replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').replace(/[. ]+$/,'').slice(0,80);
   return s||'图标';
 }
-/* 统一下载 1024 × 1024 PNG：渐进 2× 放大 + 高质量插值，居中裁成方形 */
-/* size 输出边长，format 为 png/webp；默认 1024 png 保持原行为。
-   下载区让用户按需取 512/180/120 等常见尺寸，不必都下 1024 再自己裁。 */
-async function downloadIcon(url,name,hd,size,format){
-  const file=safeFileName(name),S=Math.max(16,Math.min(4096,+size||1024));
-  const fmt=format==='webp'?'webp':'png',mime=fmt==='webp'?'image/webp':'image/png';
-  const trigger=(href,note)=>{
-    const a=document.createElement('a');a.href=href;a.download=file+'.'+fmt;a.click();toast('已下载 '+file+'.'+fmt+(note||''));
-  };
-  const sources=[];
-  if(hd){const h=asset(hd);if(h)sources.push(h)}
-  const base=asset(url);if(base&&!sources.includes(base))sources.push(base);
-  const load=(source,cross)=>new Promise((resolve,reject)=>{
-    const im=new Image();
-    if(cross)im.crossOrigin='anonymous';
-    im.onload=()=>resolve(im);im.onerror=()=>reject(new Error('image load failed'));
-    im.src=source;
-  });
-  const render=(im)=>{
+/* 直接下载后台上传的高清原图：保持原格式与原分辨率，不弹格式/尺寸选择，不二次转码。
+   优先 hdUrl（1024px 高清原图），缺失时退回默认图标；同源/DataURL 直接触发下载，
+   跨域外链先取 blob 再下载；原图不可用时才回退到画布导出。 */
+async function downloadIcon(url,name,hd){
+  const file=safeFileName(name);
+  const raw=asset(hd||url);
+  if(raw&&raw!==PLACEHOLDER){
+    const ext=(/^data:image\/([a-z0-9+.-]+)/i.exec(raw)?.[1]||/\.([a-z0-9]+)(?:\?|$)/i.exec(raw)?.[1]||'webp')
+      .toLowerCase().replace('jpeg','jpg').replace('svg+xml','svg');
+    const fname=file+'.'+ext;
+    let href=raw;
+    if(!/^(data:|blob:|https?:\/\/|\/)/i.test(href))href='/'+href.replace(/^\.\//,'');
+    const trigger=target=>{
+      const a=document.createElement('a');a.href=target;a.download=fname;
+      document.body.appendChild(a);a.click();a.remove();toast('已下载 '+fname);
+    };
+    if(/^(data:|blob:)/i.test(href)||!/^https?:\/\//i.test(href)||new URL(href,location.href).origin===location.origin){
+      trigger(href);return;
+    }
+    try{
+      const r=await fetch(href,{mode:'cors'});
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      const obj=URL.createObjectURL(await r.blob());
+      trigger(obj);setTimeout(()=>URL.revokeObjectURL(obj),3000);return;
+    }catch(e){}
+  }
+  /* 兜底：仅当原图不可用时才用画布导出 PNG */
+  const src=asset(url),S=1024,mime='image/png';
+  if(!src||src===PLACEHOLDER){toast('暂无可下载的图标');return}
+  try{
+    const im=await new Promise((res,rej)=>{const x=new Image();x.crossOrigin='anonymous';x.onload=()=>res(x);x.onerror=rej;x.src=src});
     const out=document.createElement('canvas');out.width=S;out.height=S;
     const ctx=out.getContext('2d');ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
-    const w=im.naturalWidth||im.width||S,h=im.naturalHeight||im.height||S;
-    let step=document.createElement('canvas');step.width=w;step.height=h;
-    step.getContext('2d').drawImage(im,0,0,w,h);
-    while(Math.min(step.width,step.height)*2<=S){
-      const n=document.createElement('canvas');n.width=step.width*2;n.height=step.height*2;
-      const nx=n.getContext('2d');nx.imageSmoothingEnabled=true;nx.imageSmoothingQuality='high';
-      nx.drawImage(step,0,0,n.width,n.height);step=n;
-    }
-    const side=Math.min(step.width,step.height);
-    ctx.drawImage(step,(step.width-side)/2,(step.height-side)/2,side,side,0,0,S,S);
-    return out.toDataURL(mime,fmt==='webp'?0.92:undefined); /* 外链未开放 CORS 时此处会因画布污染抛错 */
-  };
-  /* 依次尝试：高清原图（跨域/普通）→ 缩略图 → 首字占位图；保证始终产出 1024 × 1024 文件 */
-  const tries=[];
-  sources.forEach(s=>{tries.push([s,true]);tries.push([s,false])});
-  tries.push([placeholderFor(name),false]);
-  for(let i=0;i<tries.length;i++){
-    try{const im=await load(tries[i][0],tries[i][1]);trigger(render(im),hd&&i===0?'（高清原图）':'');return}catch(e){}
-  }
-  toast('图片加载失败，请检查图标链接');
+    const w=im.naturalWidth||S,h=im.naturalHeight||S,side=Math.min(w,h);
+    ctx.drawImage(im,(w-side)/2,(h-side)/2,side,side,0,0,S,S);
+    const a=document.createElement('a');a.href=out.toDataURL(mime);a.download=file+'.png';
+    document.body.appendChild(a);a.click();a.remove();toast('已下载 '+file+'.png');
+  }catch(e){toast('图片下载失败，请稍后再试')}
 }
+
 function suggestDesignerModal(slug){
   const a=appBySlug(slug);if(!a)return;
   openModal(`<div class="modal suggest-modal" role="dialog" aria-modal="true" aria-label="补充设计师署名">
@@ -3675,16 +3650,8 @@ document.addEventListener('click',e=>{
         setTimeout(()=>b.classList.remove('tap'),360)}
       break}
     case 'copyhex':copy(el.dataset.c);break;
-    case 'dlformat':{/* 格式与尺寸联动：切换选中格式，尺寸按钮沿用当前格式，不立即下载 */
-      const panel=el.closest('.dl-panel');if(panel){
-        panel.querySelectorAll('[data-act="dlformat"]').forEach(b=>b.classList.toggle('on',b===el));
-        panel.querySelectorAll('[data-act="downloadicon"]').forEach(b=>b.dataset.format=el.dataset.format);
-      }
-      break}
     case 'downloadicon':{const ic=currentDetailIcon();
-      const panel=el.closest('.dl-panel');
-      const fmt=panel?(panel.querySelector('[data-act="dlformat"].on')?.dataset.format||el.dataset.format):el.dataset.format;
-      downloadIcon(el.dataset.u,el.dataset.n||'图标',ic?.hdUrl,el.dataset.size||1024,fmt);break}
+      downloadIcon(el.dataset.u,el.dataset.n||'图标',ic?.hdUrl);break}
     case 'suggestdesigner':suggestDesignerModal(el.dataset.slug);break;
     case 'appsearch':{if(window.__halo&&window.__halo.fire)window.__halo.fire(el);closeNavMenu();appSearchModal();break}
     case 'closemodal':closeModal();break;

@@ -34,15 +34,13 @@ test('sitemap 包含配色与设计师目录页', () => {
   assert.ok(designerPages >= 1, '应有设计师页');
 });
 
-test('详情页下载矩阵支持多尺寸与格式', () => {
-  assert.ok(index.includes('function downloadIcon(url,name,hd,size,format)'), '下载函数应支持 size/format');
-  assert.ok(index.includes("format==='webp'?'webp':'png'"), '应支持 webp');
-  assert.ok(index.includes('data-size="${sz}"'), '应有尺寸按钮');
-  assert.ok(index.includes('data-format="webp"') && index.includes('data-format="png"'), '应有格式按钮');
-  assert.ok(index.includes('dl-panel'), '应有下载面板');
-  assert.ok(index.includes("case 'dlformat'"), '应有格式选择联动');
-  assert.ok(index.includes('panel.querySelector(\'[data-act="dlformat"].on\')?.dataset.format'), '下载时读取当前选中格式');
-  assert.ok(!index.includes('更多尺寸 / 格式'), '旧的两个按钮文案应移除');
+test('详情页下载：无弹窗，直接下载上传的高清原图', () => {
+  assert.ok(!index.includes('dl-panel') && !index.includes('case \'dlformat\''), '格式/尺寸弹窗已移除');
+  assert.ok(!index.includes('data-size="${sz}"') && !index.includes('data-format="webp"'), '无尺寸/格式按钮');
+  assert.ok(index.includes('async function downloadIcon(url,name,hd){'), '下载函数改为原图直下');
+  assert.ok(index.includes('const raw=asset(hd||url);'), '优先高清原图 hdUrl');
+  assert.ok(index.includes('a.download=fname;'), '保留原文件格式名');
+  assert.ok(index.includes('data-act="downloadicon" data-u="${esc(ic?.url)}" data-n="${esc(a.app.name)}"'), '详情页按钮直接触发下载');
 });
 
 test('按钮为 token 化拟物组件：五变体/五材质层/两尺寸', () => {
