@@ -1061,11 +1061,11 @@ let PUBLISH_TIMER=null;
 const PUB_KEY='iconmuseum_pubid_v1',PUB_TTL=30*60*1000;
 /* 第 44 轮：跨境链路实测 /api/cms GET 会到 28~40s，旧版 15s 硬门槛会在
    真正发出 save 之前把发布掐死；放宽前置探测、提交超时与重试次数。 */
-const POST_TIMEOUT=150000,POST_RETRIES=4,CMS_GET_TIMEOUT=30000;
-const PRE_SESSION_TIMEOUT=45000,PRE_VERIFY_TIMEOUT=30000;
+const POST_TIMEOUT=150000,POST_RETRIES=4,CMS_GET_TIMEOUT=15000;
+const PRE_SESSION_TIMEOUT=12000,PRE_VERIFY_TIMEOUT=12000;
 /* 第 45 轮：三道只读核对并行，且总预算 20 秒。核对只是「尽力而为」，
    超时直接提交，服务端仍会校验登录态（401）与 publishId 幂等，不会误发布。 */
-const PRE_PROBE_BUDGET=20000;
+const PRE_PROBE_BUDGET=6000;   /* 跨境链路每请求 3~6s，前置核对最多等 6s 就提交 */
 /* 统计本次发布要上传的新图数量，把「大包上传慢」如实告诉管理员 */
 function countDataURL(db){
   let n=0;
@@ -1179,7 +1179,7 @@ function publishSignature(o){
 /* 发布前先看线上是否已经与本机一致，避免断连后重复点「发布」产生重复提交 */
 async function alreadySynced(){
   try{
-    const cloud=await cmsGetRetry('manifest',PRE_VERIFY_TIMEOUT,2);
+    const cloud=await cmsGetRetry('manifest',PRE_VERIFY_TIMEOUT,1);
     return !!(cloud&&Array.isArray(cloud.apps)&&
       publishSignature(cloud)===publishSignature(publicDB()));
   }catch(e){return false}
@@ -1190,7 +1190,7 @@ async function alreadySynced(){
    避免跨境链路读到 CDN 上尚未更新的旧清单，把刚发布的元数据冲回去。 */
 async function alignPublishedImages(){
   if(!CLOUD.available||!hasIconDataURL(DB))return;
-  let m=null;try{m=await cmsGetRetry('manifest',PRE_VERIFY_TIMEOUT,2)}catch(e){}
+  let m=null;try{m=await cmsGetRetry('manifest',PRE_VERIFY_TIMEOUT,1)}catch(e){}
   if(!m||!Array.isArray(m.apps))return;
   const SITE=/^(\.\/)?(icons|thumbs|related|promo)\//,isData=v=>String(v||'').startsWith('data:');
   const bySlug=new Map(m.apps.map(a=>[a&&a.app&&a.app.slug,a]));
@@ -1432,7 +1432,7 @@ async function finishPublish(o){
     sha:o.sha||'',skippedBuild:!!o.skippedBuild,chunks:o.chunks||0,total:o.total||0,
     already:!!o.already,synced:!!o.synced,serverMs:o.serverMs||0};
   clearDraft();
-  await alignPublishedImages();
+  if(!(o.refs&&o.refs.length))await alignPublishedImages();
   /* 第 63 轮：后端检出同应用内两枚图标字节完全相同时，发布后立刻点名提示 */
   if((o.dupes||[]).length)toast('注意：本次发布有 '+o.dupes.length+' 组变体图片内容完全相同，请到后台检查对应应用的图标',7000);
   toast(o.synced?'线上内容与本机一致，无需重复发布':
@@ -1472,7 +1472,7 @@ async function publishNow(){
      断连/重试场景里，上一批图片其实已经写进仓库，只是前端没拿到回执；
      不对齐的话每批请求都要携带全部高清图 dataURL（可达十几 MB），
      跨境链路下极易再次超时，形成「永远发布失败」的死循环。 */
-  if(hasIconDataURL(DB))await alignPublishedImages();
+  if(pendingPubId()&&hasIconDataURL(DB))await alignPublishedImages();
   const homeIconPng=await buildHomeIconPNG();
   try{
     /* 第 44 轮：登录态复查改为「尽力而为」，不再做 15s 硬门槛。
@@ -1486,13 +1486,12 @@ async function publishNow(){
     let preErr=null;
     const probe=Promise.all([
       cmsGet('session',PRE_SESSION_TIMEOUT).catch(e=>{preErr=e;return null}),
-      verifyPublish(pubId),
-      alreadySynced().catch(()=>false)
+      verifyPublish(pubId)
     ]);
-    const budget=new Promise(r=>setTimeout(()=>r(['__r45_budget__',null,false]),PRE_PROBE_BUDGET));
+    const budget=new Promise(r=>setTimeout(()=>r(['__r45_budget__',null]),PRE_PROBE_BUDGET));
     const row=await Promise.race([probe,budget]);
     const budgetHit=row[0]==='__r45_budget__';
-    const s=budgetHit?null:row[0],v=row[1],synced=row[2];
+    const s=budgetHit?null:row[0],v=row[1],synced=false;
     if(budgetHit){
       CLOUD.diag='前置核对超过 '+Math.round(PRE_PROBE_BUDGET/1000)+' 秒，已直接开始提交（服务端会校验登录态与重复发布）';
       CLOUD.progress='跨境链路较慢，跳过等待直接提交';
@@ -1550,7 +1549,8 @@ async function publishNow(){
     }
     if(!j||j.chunk)throw new Error('发布批次异常中断，请重试');
     await finishPublish({sha:j.sha||'',generatedAt:j.generatedAt,
-      skippedBuild:!!j.skippedBuild,chunks,total:total||j.total||0,serverMs:j.serverMs||0,dupes:j.dupes||[]});
+      skippedBuild:!!j.skippedBuild,chunks,total:total||j.total||0,serverMs:j.serverMs||0,dupes:j.dupes||[],
+      refs:(j.refs||[]).concat(j.mapped||[])});
   }catch(e){
     CLOUD.error=readableNetError(e)+
       (isNetworkError(e)?'。请点「重试发布」，会先自动核对线上状态，不会重复提交。':'');

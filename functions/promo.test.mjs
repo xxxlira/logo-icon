@@ -100,7 +100,7 @@ test('同步进度：分阶段文字+扫光进度条+等待计时', () => {
 
 test('发布重试：宣传图 dataURL 能对齐成相对路径，避免死循环', () => {
   assert.ok(admin.includes("(icons|thumbs|related|promo)\\/"), 'alignPublishedImages 的 SITE 正则含 promo');
-  assert.ok(admin.includes('if(hasIconDataURL(DB))await alignPublishedImages();'), '发布前先对齐已上传图片');
+  assert.ok(admin.includes('if(pendingPubId()&&hasIconDataURL(DB))await alignPublishedImages();'), '发布前先对齐已上传图片');
   assert.ok(admin.includes("for(const pm of ((a.app||{}).promoImages)||[])"), 'hasIconDataURL 检测 promo');
 });
 

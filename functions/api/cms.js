@@ -50,7 +50,7 @@ const MAX_BODY = 20 * 1024 * 1024;
    commit、tree、patch 以及最后一批额外写 site-db.json，30 张图会贴近上限并触发
    "Too many subrequests"。降到 20 后每批约 30 次子请求，留出安全余量。
    图片更多时拆成多次调用，中间批次用 [CI Skip] 跳过 Pages 构建，最后一批写清单。 */
-const BATCH_SIZE = 20;
+const BATCH_SIZE = 30;  /* 并发创建 blob 后每批约 35 次子请求，仍在免费版 50 次上限内 */
 /* 一次「发布到线上」生成唯一 pubId，随每个批次一起提交。
    跨境链路下响应可能在回程丢失，前端重试同一个 pubId：
    - 清单已是本次发布的结果 → 直接返回成功，绝不重复写入、不重复触发构建；
@@ -260,9 +260,22 @@ async function gitBlobSha(b64) {
 }
 /* 发布前调用：把内容已在仓库中的 dataURL 改回对应的站内路径。
    只有仓库里找不到相同字节的才是真正新图，交给 extractImages 上传。 */
+const TREE_CACHE_KEY = new Request('https://cms.local/__git_tree__');
+async function repoTree(env) {
+  const c = cacheObj();
+  if (c) {
+    try { const hit = await c.match(TREE_CACHE_KEY); if (hit) return await hit.json(); } catch (e) {}
+  }
+  const tree = await gh('/repos/' + REPO + '/git/trees/' + BRANCH + '?recursive=1', env);
+  if (c) {
+    try { await c.put(TREE_CACHE_KEY, new Response(JSON.stringify(tree),
+      { headers: { 'Cache-Control': 'public, max-age=20' } })); } catch (e) {}
+  }
+  return tree;
+}
 async function dedupeExistingImages(p, env) {
   try {
-    const tree = await gh('/repos/' + REPO + '/git/trees/' + BRANCH + '?recursive=1', env);
+    const tree = await repoTree(env);
     const bySha = new Map();
     for (const it of (tree && tree.tree) || []) {
       if (it && it.type === 'blob' && /^(icons|thumbs|related|promo)\//.test(it.path || '') && !bySha.has(it.sha)) {
@@ -919,16 +932,25 @@ async function atomicCommit(items, env, message) {
   const baseSha = ref.object.sha;
   const baseCommit = await gh('/repos/' + REPO + '/git/commits/' + baseSha, env);
   const entries = [];
-  // 串行创建 blob，避免并发触发 GitHub 的二级限流
-  for (const it of items) {
-    /* sha:null 是 GitHub Git Trees API 的删除语义，用于回收已删应用的孤儿图片 */
-    if (it.remove) { entries.push({ path: it.path, mode: '100644', type: 'blob', sha: null }); continue; }
-    const blob = await gh('/repos/' + REPO + '/git/blobs', env, {
-      method: 'POST',
-      body: JSON.stringify({ content: it.base64, encoding: 'base64' }),
-    });
-    entries.push({ path: it.path, mode: '100644', type: 'blob', sha: blob.sha });
-  }
+  /* 有界并发创建 blob：5 路并发把 30 次串行往返压成约 6 波，
+     同时避开 GitHub 二级限流（约 80 req/min）。按 items 顺序回填结果。 */
+  const rewritten = new Array(items.length);
+  const CONC = 5;
+  let cursor = 0;
+  await Promise.all(Array.from({ length: Math.min(CONC, items.length) }, async () => {
+    while (cursor < items.length) {
+      const i = cursor++;
+      const it = items[i];
+      /* sha:null 是 GitHub Git Trees API 的删除语义，用于回收已删应用的孤儿图片 */
+      if (it.remove) { rewritten[i] = { path: it.path, mode: '100644', type: 'blob', sha: null }; continue; }
+      const blob = await gh('/repos/' + REPO + '/git/blobs', env, {
+        method: 'POST',
+        body: JSON.stringify({ content: it.base64, encoding: 'base64' }),
+      });
+      rewritten[i] = { path: it.path, mode: '100644', type: 'blob', sha: blob.sha };
+    }
+  }));
+  for (const e of rewritten) entries.push(e);
   const tree = await gh('/repos/' + REPO + '/git/trees', env, {
     method: 'POST',
     body: JSON.stringify({ base_tree: baseCommit.tree.sha, tree: entries }),
@@ -1261,7 +1283,8 @@ async function handlePost(ctx) {
     const message = '站内编辑：' + p.apps.length + ' 个应用 · ' + new Date().toISOString();
     const sha = await atomicCommit(items, env, message);
     const c = cacheObj();
-    if (c) { try { await c.delete(cacheKey(url)); } catch (e) { /* ignore */ } }
+    if (c) { try { await c.delete(cacheKey(url)); } catch (e) { /* ignore */ }
+      try { await c.delete(TREE_CACHE_KEY); } catch (e) { /* ignore */ } }
     return json({ ok: true, sha, files: items.length, generatedAt: p.generatedAt,
       skippedBuild, total: totalForUI, deduped, protectedIcons: merge.kept || 0,
       deletedSlugs: merge.deletedSlugs || [], deleted: merge.deleted || {},

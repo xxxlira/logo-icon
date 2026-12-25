@@ -50,3 +50,14 @@ test('首屏图片高优先级，其余懒加载', () => {
   assert.ok(high.includes('fetchpriority="high"') && high.includes('loading="eager"'), '首屏图应高优先级且立即加载');
   assert.ok(lazy.includes('class="lazy-img') && lazy.includes('data-src='), '其余图应懒加载');
 });
+
+test('发布提速：前置等待缩短 + 并发写 blob + 目录树缓存', () => {
+  const admin = fs.readFileSync(new URL('../admin.html', import.meta.url), 'utf8');
+  const cms = fs.readFileSync(new URL('./api/cms.js', import.meta.url), 'utf8');
+  assert.ok(admin.includes('const PRE_PROBE_BUDGET=6000;'), '前置核对预算降到 6s');
+  assert.ok(admin.includes('CMS_GET_TIMEOUT=15000;') && admin.includes('PRE_VERIFY_TIMEOUT=12000'), 'GET 超时缩短');
+  assert.ok(!admin.includes("cmsGet('session',PRE_SESSION_TIMEOUT).catch(e=>{preErr=e;return null}),\n      verifyPublish(pubId),\n      alreadySynced()"), '前置核对不再下载 1.1MB 清单');
+  assert.ok(admin.includes('if(!(o.refs&&o.refs.length))await alignPublishedImages();'), '发布成功后不再重复拉清单');
+  assert.ok(cms.includes('const BATCH_SIZE = 30;') && cms.includes('const CONC = 5;'), '并发写 blob 且单批 30 张');
+  assert.ok(cms.includes('async function repoTree(env)'), '目录树缓存');
+});
