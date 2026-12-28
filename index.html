@@ -321,8 +321,13 @@ header.nav{position:relative;background:#fff;border:0}
 /* ---------- app detail ---------- */
 .detail{max-width:760px;margin:0 auto;padding:28px 24px 100px}
 .detail-head{display:flex;gap:22px;align-items:flex-start;flex-wrap:wrap}
-.detail-main{width:172px;height:172px;border-radius:22.37%;overflow:hidden;background:var(--secondary);flex-shrink:0}
-.detail-main img{width:100%;height:100%;object-fit:cover}
+.detail-main{position:relative;width:172px;height:172px;border-radius:22.37%;overflow:hidden;background:var(--secondary);flex-shrink:0}
+.detail-main img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.detail-main img.img-cur{opacity:0;transition:opacity .28s ease}
+.detail-main img.img-cur.in{opacity:1}
+.detail-main img.img-prev{z-index:1;opacity:1;transition:opacity .28s ease;pointer-events:none}
+.detail-main img.img-prev.out{opacity:0}
+.detail-main img.imgfx-in{animation:none} /* 详情主图不做缩放/模糊揭示，变体切换走平滑淡入 */
 .detail-title{font-size:24px;font-weight:700;letter-spacing:-.03em;margin:2px 0 3px;line-height:1.2}
 .meta-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 22px;margin-top:18px}
 .meta-item{border-top:1px solid var(--border);padding-top:9px}
@@ -332,10 +337,13 @@ header.nav{position:relative;background:#fff;border:0}
 .swatch{flex:0 0 auto;min-width:86px;border:1px solid var(--border);background:#fff;border-radius:11px;padding:7px;display:flex;flex-direction:column;gap:7px;transition:border-color .2s,transform .2s;cursor:pointer}
 .swatch i{display:block;width:100%;height:46px;border-radius:7px;border:1px solid rgba(0,0,0,.06)}
 .swatch span{font-size:11px;color:var(--muted);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;text-align:center;letter-spacing:.01em}
-.variant-row{display:flex;gap:9px;overflow-x:auto;padding:4px 0 10px}
-.variant{border:2px solid transparent;border-radius:22.37%;overflow:hidden;width:58px;height:58px;flex-shrink:0;background:var(--secondary);padding:0}
-.variant.active{border-color:var(--accent)}
-.variant img{width:100%;height:100%;object-fit:cover}
+.variant-row{display:flex;gap:11px;overflow-x:auto;padding:4px 0 10px}
+.variant-card{display:flex;flex-direction:column;align-items:center;gap:6px;width:76px;flex-shrink:0;text-decoration:none;color:var(--muted)}
+.variant-thumb{display:block;width:62px;height:62px;border-radius:22.37%;overflow:hidden;background:var(--secondary);border:2px solid transparent;box-sizing:border-box;transition:border-color .18s}
+.variant-card.active .variant-thumb{border-color:var(--accent)}
+.variant-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.variant-name{font-size:11.5px;line-height:1.3;color:var(--muted);max-width:76px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}
+.variant-card.active .variant-name{color:var(--fg);font-weight:600}
 /* 相关图片：便当式排布。固定高度 + 按原图宽高比自动定宽，多图自由换行 */
 .related-imgs{--ri-h:210px;display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px;margin-top:14px}
 .related-imgs .ri{display:block;flex:0 0 auto;height:var(--ri-h);width:calc(var(--ri-h) * var(--ri-ar,1.4));max-width:100%;border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;background:var(--secondary);cursor:zoom-in;transition:transform .18s ease,box-shadow .18s ease}
@@ -392,7 +400,7 @@ img[data-fb]{background:var(--secondary)}
 .detail .divider{margin:26px 0}
 .detail h2{font-size:19px;line-height:1.4;letter-spacing:-.01em;margin:34px 0 15px}
 .detail .variant-row{gap:12px;padding:6px 0 14px}
-.detail .variant{width:64px;height:64px}
+.detail .variant-thumb{width:64px;height:64px}.variant-card{width:80px}
 .detail .meta-grid{gap:20px 30px;margin-top:22px}
 .detail .meta-item{padding-top:14px}
 .detail .meta-item .k{font-size:12.5px;letter-spacing:.04em;line-height:1.5;margin-bottom:6px;color:#7f7f7c}
@@ -1794,8 +1802,9 @@ function imgHasRealImage(el){
 }
 function revealImg(el){
   fxStop(el);
-  el.classList.add('imgfx-in');
   el.classList.remove('imgfx-on');
+  if(el.closest&&el.closest('.detail-main'))return; /* 详情主图走 crossfade，不做缩放/模糊 */
+  el.classList.add('imgfx-in');
 }
 function imgReady(el){
   if(el.dataset.fxDone)return;
@@ -3019,7 +3028,27 @@ function renderPromoLightbox(first){
 function developerKey(d){
   const s=d?.slug||d?.id||d?.name;return s?String(s).toLowerCase().trim():'';
 }
+/* 详情主图变体切换：旧图留底、新图解码后 280ms 淡入，旧图淡出，全程无缩放/模糊 */
+function smoothDetailSwap(prevSrc){
+  const box=$('#detail-main'),cur=box&&box.querySelector('img');
+  if(!box||!cur)return;
+  cur.classList.add('img-cur');
+  const finish=()=>{
+    if(!cur.isConnected)return;
+    const prev=prevSrc&&prevSrc!==FX_TRANSPARENT&&prevSrc!==(cur.currentSrc||cur.src)?prevSrc:'';
+    if(prev){
+      const pre=document.createElement('img');pre.src=prev;pre.className='img-prev';pre.alt='';
+      box.insertBefore(pre,cur);
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{
+        cur.classList.add('in');pre.classList.add('out');setTimeout(()=>pre.remove(),320);
+      }));
+    }else cur.classList.add('in');
+  };
+  if(cur.complete&&cur.naturalWidth>0)requestAnimationFrame(finish);
+  else{cur.addEventListener('load',finish,{once:true});cur.addEventListener('error',finish,{once:true})}
+}
 function viewApp(slug){
+  const prevMain=$('#detail-main img'),prevSrc=prevMain?(prevMain.currentSrc||prevMain.src||''):'';
   const a=appBySlug(slug);if(!a){view404();return}
   const p=route().p,all=a.icons.filter(i=>!i.archivedAt);
   /* appPath 生成的是 1 基序号（/apps/name/2），老链接也可能直接带图标 id；
@@ -3043,7 +3072,7 @@ function viewApp(slug){
     <button type="button" class="back" data-act="goback" style="background:none;border:0;padding:0;cursor:pointer;line-height:inherit;font-family:inherit">← ${esc(t('back'))}</button>
     <div class="detail-head">
       <div class="detail-logo">
-        <div class="detail-main" id="detail-main" role="button" tabindex="0" aria-label="放大查看 ${esc(a.app.name)} 图标">${imgTag(ic?.url,'',a.app.name)}</div>
+        <div class="detail-main" id="detail-main" role="button" tabindex="0" aria-label="放大查看 ${esc(a.app.name)} 图标">${imgTag(ic?.url,'',a.app.name,true)}</div>
       </div>
       <div class="detail-info">
         <h1 class="detail-title">${esc(a.app.name)}</h1>
@@ -3057,7 +3086,7 @@ function viewApp(slug){
     </div>
     <div class="divider"></div>
     <h2>${bi('allVariants')}</h2>
-    <div class="variant-row">${all.map(i=>`<a class="variant ${i.id===ic?.id?'active':''}" href="#${appPath(slug,i.id)}" title="${esc(i.variantName||'默认')}" data-updated="${esc(fmtUpd(i.updatedAt||a.updatedAt))}">${imgTag(i.url,'',a.app.name)}</a>`).join('')}</div>
+    <div class="variant-row">${all.map(i=>`<a class="variant-card ${i.id===ic?.id?'active':''}" href="#${appPath(slug,i.id)}" title="${esc(i.variantName||'默认')}" data-updated="${esc(fmtUpd(i.updatedAt||a.updatedAt))}"><span class="variant-thumb">${imgTag(i.url,'',a.app.name,true)}</span><span class="variant-name">${esc(i.variantName||'默认')}</span></a>`).join('')}</div>
     ${promoImagesSection(a)}
     ${relatedImagesSection(a)}
     <div class="meta-grid">
@@ -3088,6 +3117,7 @@ function viewApp(slug){
     ${sameDev.length?`<h2>同开发者应用</h2><div class="related">${sameDev.map(x=>`<a class="tile" href="#${appPath(x.app.slug)}" title="${esc(x.app.name)}">${imgTag((defaultIcon(x)?.url||x.defaultIconUrl),'',x.app.name)}</a>`).join('')}</div>`:''}
   </div>`;
   const dm=$('#detail-main'),openLb=()=>openIconLightbox(ic?.url,a.app.name,ic?.hdUrl);
+  smoothDetailSwap(prevSrc);
   dm.addEventListener('click',openLb);
   dm.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openLb()}});
   wirePromoStrip();

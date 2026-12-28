@@ -61,3 +61,11 @@ test('发布提速：前置等待缩短 + 并发写 blob + 目录树缓存', () 
   assert.ok(cms.includes('const BATCH_SIZE = 30;') && cms.includes('const CONC = 5;'), '并发写 blob 且单批 30 张');
   assert.ok(cms.includes('async function repoTree(env)'), '目录树缓存');
 });
+
+test('详情页变体丝滑切换（无缩放）+ 变体名称', () => {
+  assert.ok(html.includes('.detail-main img.imgfx-in{animation:none}'), '详情主图跳过缩放揭示动画');
+  assert.ok(html.includes('function smoothDetailSwap(prevSrc){'), '变体切换走 crossfade');
+  assert.ok(html.includes("pre.className='img-prev'") && html.includes("'img-cur'"), '旧图留底淡出、新图淡入');
+  assert.ok(html.includes('class="variant-name">${esc(i.variantName||\'默认\')}'), '变体图下显示变体名称');
+  assert.ok(html.includes("imgTag(ic?.url,'',a.app.name,true)"), '详情主图直接加载避免占位闪烁');
+});
