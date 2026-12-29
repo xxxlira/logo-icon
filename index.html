@@ -2337,12 +2337,6 @@ function orderedFestivals(p){
   if(p.get('type'))list=list.filter(i=>i.platform===p.get('type'));
   if(p.get('color'))list=list.filter(i=>matchesColor(i,p.get('color')));
   if(p.get('designer'))list=list.filter(i=>i.designerSlug===p.get('designer'));
-  const order=p.get('order');
-  if(order==='updated-asc')return list.slice().sort((a,b)=>iconUpdateStamp(a)-iconUpdateStamp(b));
-  if(order==='updated-desc')return list.slice().sort((a,b)=>iconUpdateStamp(b)-iconUpdateStamp(a));
-  const releaseOf=i=>{const g=i.globalRelease&&Date.parse(i.globalRelease);return (g&&g<=Date.now())?g:0};
-  if(order==='date-asc')return list.slice().sort((a,b)=>releaseOf(a)-releaseOf(b)||entryTime(a)-entryTime(b));
-  if(order==='date-desc')return list.slice().sort((a,b)=>releaseOf(b)-releaseOf(a)||entryTime(b)-entryTime(a));
   const festOrder=DB.settings.festivals||DEFAULT_FESTIVALS;
   return list.slice().sort((a,b)=>festOrder.indexOf(a.festival)-festOrder.indexOf(b.festival)||Date.parse(b.updatedDate||'')-Date.parse(a.updatedDate||'')||(b.iconUpdatedAt||0)-(a.iconUpdatedAt||0));
 }
@@ -2425,7 +2419,7 @@ function platformURL(pf){
   const p=new URLSearchParams();p.set('platform',pf);
   return homeURL(p);
 }
-const HOME_FILTER_KEYS=['tab','category','color','style','designer','developer','more','sort','type','order','festival','sortmode','industry','brandstyle','brandcolor','brandsort'];
+const HOME_FILTER_KEYS=['tab','category','color','style','designer','developer','more','sort','type','order','festival','industry','brandstyle','brandcolor','brandsort'];
 function clearHomeFilters(p){HOME_FILTER_KEYS.forEach(k=>p.delete(k))}
 function homeFilterKey(tab){return ({category:'category',color:'color',style:'style',designer:'designer',type:'type',sort:'order',festival:'festival',industry:'industry',brandstyle:'brandstyle',brandcolor:'brandcolor',brandsort:'brandsort'})[tab]||null}
 function homeURL(p){
@@ -2693,7 +2687,7 @@ function filterNav(p){
     const lim=+DB.settings.homeCategoryCount||0;
     /* key = 该 tab 选项对应的 URL 参数名。排序/类型必须用 order/type，
        否则会误用 designer（旧默认值），点排序变成按 designer=updated-desc 过滤 → 空列表。 */
-    const key=tab==='sort'||(tab==='festival'&&p.get('sortmode')==='1')?'order':tab==='festival'?'festival':tab==='category'?'category':tab==='color'?'color':tab==='style'?'style':tab==='type'?'type':'designer';
+    const key=tab==='sort'?'order':tab==='festival'?'festival':tab==='category'?'category':tab==='color'?'color':tab==='style'?'style':tab==='type'?'type':'designer';
     let all=[];
     if(tab==='category'){
       all=ensureCategories().filter(c=>c.visible!==false).slice().sort((a,b)=>(a.order||0)-(b.order||0))
@@ -2718,8 +2712,6 @@ function filterNav(p){
         .filter(Boolean);
     }else if(tab==='sort'){
       all=(DB.settings.sortOptions||DEFAULT_SORT_OPTIONS).map(o=>({v:o.v,label:o.label,count:null,dot:''}));
-    }else if(tab==='festival'&&p.get('sortmode')==='1'){
-      all=(DB.settings.sortOptions||DEFAULT_SORT_OPTIONS).map(o=>({v:o.v,label:o.label,count:null,dot:''}));
     }else if(tab==='festival'){
       const rows=festivalRows(),byName=new Map();
       for(const i of rows)byName.set(i.festival,(byName.get(i.festival)||0)+1);
@@ -2735,11 +2727,10 @@ function filterNav(p){
     /* 配色/类型/排序不受「筛选项展示数量」限制；排序没有计数不上「全部」按钮 */
     const full=(tab==='color'||tab==='type'||tab==='sort');
     const list=full?all:((lim>0&&!more)?all.slice(0,lim):all);
-    const chips=tab==='festival'?(p.get('sortmode')==='1'?['<button class="f-pill" data-act="festsortback">← 节日</button>']:[`<button class="f-pill ${!cur?'on':''}" data-act="fclear">全部节日<sup>${festivalRows().length}</sup></button>`]):(tab==='sort'?[]:[`<button class="f-pill ${!cur?'on':''}" data-act="fclear">全部<sup>${icons.length}</sup></button>`]);
+    const chips=tab==='festival'?[`<button class="f-pill ${!cur?'on':''}" data-act="fclear">全部节日<sup>${festivalRows().length}</sup></button>`]:(tab==='sort'?[]:[`<button class="f-pill ${!cur?'on':''}" data-act="fclear">全部<sup>${icons.length}</sup></button>`]);
     list.forEach(o=>chips.push(
       `<button class="f-pill ${cur===o.v?'on':''}" data-act="fpick" data-k="${key}" data-t="${tab}" data-v="${esc(o.v)}" title="${tab==='sort'?'按':''}${esc(o.label)}${tab==='sort'?'排序':'筛选'}">${o.dot?`<i class="f-dot" style="background:${esc(o.dot)}"></i>`:''}${esc(o.label)}${o.count!=null?`<sup>${esc(o.count)}</sup>`:''}</button>`));
     if(!full&&lim>0&&!more&&all.length>list.length)chips.push(`<button class="f-pill more" data-act="fmore">＋ 更多 (${all.length-list.length})</button>`);
-    if(tab==='festival'&&p.get('sortmode')!=='1')chips.push(`<button class="f-pill more" data-act="festsort">排序 ▾</button>`);
     row2=`<div class="f-row sub">${chips.join('')}</div>`;
   }
   return `<nav class="filter-nav"><div class="f-row main">${row1}</div>${row2}</nav>`;
@@ -3852,8 +3843,6 @@ document.addEventListener('click',e=>{
       if(i>=0)openPromoLightbox(list,i,ap.app.name);break}
     case 'promolb':{const n=+el.dataset.v||0,total=PROMO_LB.list.length;if(total){PROMO_LB.i=(PROMO_LB.i+n+total)%total;renderPromoLightbox()}break}
     /* admin */
-    case 'festsort':{const p=route().p;p.set('tab','festival');p.set('sortmode','1');go(homeURL(p));break}
-    case 'festsortback':{const p=route().p;p.delete('sortmode');p.delete('order');p.set('tab','festival');go(homeURL(p));break}
     case 'ftab':{const p=route().p;clearHomeFilters(p);if(v!=='all')p.set('tab',v);go(homeURL(p));break}
     case 'fclear':{const p=route().p;const key=homeFilterKey(homeTab(p));if(key)p.delete(key);p.delete('more');go(homeURL(p));break}
     case 'fpick':{const p=route().p;clearHomeFilters(p);p.set('tab',el.dataset.t);p.set(el.dataset.k,v);go(homeURL(p));break}

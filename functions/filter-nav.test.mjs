@@ -22,7 +22,7 @@ test('四种排序：更新时间正/倒序、上线时间正/倒序', () => {
 test('类型筛选走查询参数，不进路径（边缘路由白名单不含 type/sort）', () => {
   assert.ok(html.includes("if(tab==='type'||tab==='sort'||tab==='festival')return base"), 'type/sort 不应生成路径段');
   assert.ok(html.includes("HOME_FILTER_KEYS=['tab'"), 'HOME_FILTER_KEYS 应含新键');
-  assert.ok(html.includes("'type','order','festival','sortmode','industry','brandstyle','brandcolor','brandsort']"), '应清理 type/order 与品牌筛选参数');
+  assert.ok(html.includes("'type','order','festival','industry','brandstyle','brandcolor','brandsort']"), '应清理 type/order 与品牌筛选参数');
 });
 
 test('设计师统计按当前板块口径，且无匹配不显示', () => {
@@ -39,7 +39,7 @@ test('更新入口只在更多菜单，无外部更新按钮', () => {
 });
 
 test('排序/类型选项的 data-k 必须是 order/type（误用 designer 会导致空列表）', () => {
-  assert.ok(html.includes("tab==='sort'||(tab==='festival'&&p.get('sortmode')==='1')?'order':tab==='festival'?'festival'"), 'key 映射必须包含 type→type、sort→order、festival→festival');
+  assert.ok(html.includes("tab==='sort'?'order':tab==='festival'?'festival'"), 'key 映射必须包含 type→type、sort→order、festival→festival');
   assert.ok(html.includes("fpick")); // 确认 fpick 用 el.dataset.k 作为过滤键
   assert.ok(html.includes("p.set('tab',el.dataset.t);p.set(el.dataset.k,v)"), 'fpick 应以 dataset.k 为参数名');
 });
@@ -116,12 +116,12 @@ test('工具页采用主站设计规范', () => {
   assert.ok(gp.includes('class="btn sm"'), '应用主站 btn 规范');
 });
 
-test('节日版 Logo：变体级标注、空节日自动隐藏、同款网格与自由排序', () => {
+test('节日版 Logo：变体级标注、空节日自动隐藏、同款网格（不含节日内排序）', () => {
   assert.ok(html.includes("festival:'节日'") && html.includes("const DEFAULT_FESTIVALS="), '筛选项新增节日与默认节日');
   assert.ok(html.includes('function orderedFestivals(p){') && html.includes('festivalRows()'), '只取节日变体');
   assert.ok(html.includes('iconBrowseRow') && html.includes('festival:ic.festival||null'), '节日标注挂在变体级');
   assert.ok(html.includes('filter(f=>byName.get(f)>0)'), '无内容的节日自动隐藏');
-  assert.ok(html.includes('data-act="festsort"') && html.includes('DEFAULT_SORT_OPTIONS'), '二级排序选项可自由排序');
+  assert.ok(!html.includes('data-act="festsort"') && html.includes('DEFAULT_SORT_OPTIONS'), '节日内不提供排序入口，一级排序保留');
   const admin = fs.readFileSync(new URL('../admin.html', import.meta.url), 'utf8');
   assert.ok(admin.includes('id="iu-festival"') && admin.includes('i.festival=$(\'#iu-festival\')?.value||null;'), '后台变体编辑可标注节日');
   assert.ok(admin.includes('function initFestivalAdmin(){') && admin.includes('id="fest-order-list"') && admin.includes('id="sort-order-list"'), '后台节日与排序选项管理');
