@@ -944,9 +944,18 @@ function readBakedDB(){
 /* 搜索示例文案（与前台 index.html 同款默认），后台可编辑并随 settings 发布 */
 const DEFAULT_SEARCH_EXAMPLES=['蓝色玻璃质感的记账类app','日记 App，叶子或月亮','大眼睛的可爱猫咪吉祥物，俏皮一点','极简黑白线条的阅读器'];
 const DEFAULT_SEARCH_TRY=['冥想类产品图标','可爱动物吉祥物 IP','枯白啃设计的图标'];
-const DEFAULT_APP_TAB_ORDER=['all','indie','category','color','style','type','designer','sort'];
+const DEFAULT_APP_TAB_ORDER=['all','indie','category','color','style','type','designer','sort','festival'];
+const DEFAULT_FESTIVALS=['春节','圣诞节','促销','情人节','中秋节'];
+const DEFAULT_SORT_OPTIONS=[{v:'updated-desc',label:'更新时间 ↓'},{v:'updated-asc',label:'更新时间 ↑'},{v:'date-desc',label:'上线时间 ↓'},{v:'date-asc',label:'上线时间 ↑'}];
+const cleanFestivals=arr=>Array.isArray(arr)?Array.from(new Set(arr.map(x=>String(x||'').trim().slice(0,20)).filter(Boolean))).slice(0,40):clone(DEFAULT_FESTIVALS);
+const cleanSortOptions=arr=>{
+  const byV=new Map();
+  for(const o of (Array.isArray(arr)?arr:[]))if(o&&DEFAULT_SORT_OPTIONS.some(d=>d.v===o.v)&&!byV.has(o.v))byV.set(o.v,{v:o.v,label:String(o.label||'').trim().slice(0,20)||DEFAULT_SORT_OPTIONS.find(d=>d.v===o.v).label});
+  for(const d of DEFAULT_SORT_OPTIONS)if(!byV.has(d.v))byV.set(d.v,clone(d));
+  return Array.from(byV.values());
+};
 const DEFAULT_BRAND_TAB_ORDER=['all','industry','brandcolor','brandstyle','brandsort'];
-const APP_TAB_LABELS={all:'全部图标',indie:'独立开发者',category:'分类',color:'配色',style:'风格',type:'平台',designer:'设计师',sort:'排序'};
+const APP_TAB_LABELS={all:'全部图标',indie:'独立开发者',category:'分类',color:'配色',style:'风格',type:'平台',designer:'设计师',sort:'排序',festival:'节日'};
 const BRAND_TAB_LABELS={all:'全部图标',industry:'分类',brandstyle:'风格',brandcolor:'配色',brandsort:'排序'};
 const tabLabels=(saved,def)=>{const out=Object.assign({},def);if(saved&&typeof saved==='object')for(const k of Object.keys(def))if(typeof saved[k]==='string'&&saved[k].trim())out[k]=saved[k].trim().slice(0,20);return out};
 const cleanTabOrder=(arr,defOrder)=>{
@@ -970,6 +979,8 @@ function freshDB(){
     b.settings.brandFilterOrder=cleanTabOrder(b.settings.brandFilterOrder,DEFAULT_BRAND_TAB_ORDER);
     b.settings.appTabLabels=tabLabels(b.settings.appTabLabels,APP_TAB_LABELS);
     b.settings.brandTabLabels=tabLabels(b.settings.brandTabLabels,BRAND_TAB_LABELS);
+    b.settings.festivals=cleanFestivals(b.settings.festivals);
+    b.settings.sortOptions=cleanSortOptions(b.settings.sortOptions);
     if(!Array.isArray(b.brandDesigns))b.brandDesigns=[];
     if(!Array.isArray(b.settings.searchExamples)||!b.settings.searchExamples.length)b.settings.searchExamples=clone(DEFAULT_SEARCH_EXAMPLES);
     if(!Array.isArray(b.settings.searchTry)||!b.settings.searchTry.length)b.settings.searchTry=clone(DEFAULT_SEARCH_TRY);
@@ -980,7 +991,7 @@ function freshDB(){
     suggestions:[],about:clone(ABOUT_DEFAULT),
     activity:[{at:nowISO(),text:'已创建空白图标库，等待添加内容'}],
     security:publicSecurity(),
-    settings:{lang:'zh',platform:'ios',brandLogo:META_BRAND_LOGO||DEFAULT_BRAND_LOGO,homeCategoryCount:8,searchExamples:clone(DEFAULT_SEARCH_EXAMPLES),searchTry:clone(DEFAULT_SEARCH_TRY),filterTabOrder:clone(DEFAULT_APP_TAB_ORDER),brandFilterOrder:clone(DEFAULT_BRAND_TAB_ORDER),appTabLabels:clone(APP_TAB_LABELS),brandTabLabels:clone(BRAND_TAB_LABELS)},brandDesigns:[],version:5
+    settings:{lang:'zh',platform:'ios',brandLogo:META_BRAND_LOGO||DEFAULT_BRAND_LOGO,homeCategoryCount:8,searchExamples:clone(DEFAULT_SEARCH_EXAMPLES),searchTry:clone(DEFAULT_SEARCH_TRY),filterTabOrder:clone(DEFAULT_APP_TAB_ORDER),brandFilterOrder:clone(DEFAULT_BRAND_TAB_ORDER),appTabLabels:clone(APP_TAB_LABELS),brandTabLabels:clone(BRAND_TAB_LABELS),festivals:clone(DEFAULT_FESTIVALS),sortOptions:clone(DEFAULT_SORT_OPTIONS)},brandDesigns:[],version:5
   };
 }
 
@@ -1071,6 +1082,8 @@ DB.settings.filterTabOrder=cleanTabOrder(DB.settings.filterTabOrder,DEFAULT_APP_
 DB.settings.brandFilterOrder=cleanTabOrder(JSON.stringify(DB.settings.brandFilterOrder)===JSON.stringify(['all','industry','brandstyle','brandcolor','brandsort'])?DEFAULT_BRAND_TAB_ORDER:DB.settings.brandFilterOrder,DEFAULT_BRAND_TAB_ORDER);
 DB.settings.appTabLabels=tabLabels(DB.settings.appTabLabels,APP_TAB_LABELS);
 DB.settings.brandTabLabels=tabLabels(DB.settings.brandTabLabels,BRAND_TAB_LABELS);
+DB.settings.festivals=cleanFestivals(DB.settings.festivals);
+DB.settings.sortOptions=cleanSortOptions(DB.settings.sortOptions);
 if(!Array.isArray(DB.brandDesigns))DB.brandDesigns=[];
 if(!Array.isArray(DB.settings.searchExamples)||!DB.settings.searchExamples.length)DB.settings.searchExamples=clone(DEFAULT_SEARCH_EXAMPLES);
 if(!Array.isArray(DB.settings.searchTry)||!DB.settings.searchTry.length)DB.settings.searchTry=clone(DEFAULT_SEARCH_TRY);
@@ -3580,6 +3593,7 @@ function iconEditHTML(a,i){
         <span class="tag" title="类型">${esc(typeName(i.platform))}</span>
         <span class="tag" title="版本">${esc(kind)}</span>
         ${i.variantName?`<span class="tag">${esc(i.variantName)}</span>`:''}
+        ${i.festival?`<span class="tag" title="节日变体">${esc(i.festival)}</span>`:''}
         ${i.archivedAt?'<span class="status archived">已归档</span>':''}
       </div>
       <div class="icon-edit-meta">${esc(i.designer?.name||'未署名设计师')} · ${esc(styleLabel(i))} · ${esc((i.date||'').slice(0,10)||'未填日期')}</div>
@@ -3736,6 +3750,7 @@ function iconUpdate(slug,iconId){
     <div class="form-row"><label class="field"><span>日期</span><input class="input" type="date" id="iu-date" value="${(i.date||'').slice(0,10)}"></label>
     <label class="field"><span>版本</span><select class="input" id="iu-type"><option value="default" ${i.type==='default'?'selected':''}>默认</option><option value="variant" ${i.type==='variant'?'selected':''}>变体</option><option value="historical" ${i.type==='historical'?'selected':''}>历史版本</option></select></label></div>
     <label class="field"><span>类型</span><select class="input" id="iu-platform">${typeOptions(i.platform||defaultTypeSlug())}</select></label>
+    <label class="field"><span>节日标注（仅本变体，选填）</span><select class="input" id="iu-festival"><option value="">无（不参与节日筛选）</option>${(DB.settings.festivals||DEFAULT_FESTIVALS).map(f=>`<option value="${esc(f)}" ${i.festival===f?'selected':''}>${esc(f)}</option>`).join('')}</select></label>
     <label class="field"><span>设计师</span><select class="input" id="iu-designer"><option value="">无</option>${DB.designers.map(d=>`<option value="${esc(d.slug)}" ${i.designer?.slug===d.slug?'selected':''}>${esc(d.name)}</option>`).join('')}</select></label>
     <label class="field"><span>图标风格 <span class="hint">可多选</span></span></label>${styleCheckboxes(iconStyles(i),'iu-styles')}
     <div class="foot"><button class="btn" data-act="closemodal">${esc(t('cancel'))}</button><button class="btn primary" data-act="saveiconupdate" data-slug="${esc(slug)}" data-icon="${esc(iconId)}">保存</button></div></div>`);
@@ -3745,6 +3760,7 @@ function saveIconUpdate(slug,id){
   const v=$('#iu-variant').value.trim(),type=$('#iu-type').value;
   if(type==='variant'&&!v){toast('请填写变体名称');return}
   i.variantName=v||null;i.type=type;i.date=$('#iu-date').value||'';i.platform=$('#iu-platform').value;
+  i.festival=$('#iu-festival')?.value||null;
   const dslug=$('#iu-designer')?.value||'';
   const dsg=DB.designers.find(x=>x.slug===dslug);
   i.designer=dsg?{id:dsg.id,slug:dsg.slug,name:dsg.name,avatarUrl:dsg.avatarUrl,twitter:dsg.twitter,website:dsg.website}:null;
@@ -3998,6 +4014,19 @@ function viewAdminSettings(){
       </div>
       <div class="row wrap" style="gap:10px;margin-top:12px"><button class="btn primary" data-act="savesearchexamples">保存并应用</button><button class="btn" data-act="resetsearchexamples">恢复默认</button></div>
     </div>
+    <div class="panel"><h2>节日管理与前端排序 <span class="tiny">空节日自动隐藏，按此处顺序显示</span></h2>
+      <p class="small">可编辑具体节日名称、调整前台「节日」二级筛选项顺序、新增或删除。某个节日下还没有任何变体时，前台自动隐藏，等有内容再出现。</p>
+      <div id="fest-order-list"></div>
+      <div class="row wrap" style="gap:8px;margin-top:12px"><input class="input" id="new-festival" placeholder="新增节日，如：元旦" style="max-width:220px">
+        <button class="btn" id="add-festival-btn" type="button">添加</button><button class="btn primary" data-act="savefestivals">保存并应用</button><button class="btn" data-act="resetfestivals">恢复默认</button></div>
+      <div class="row wrap" id="fest-order-preview" style="gap:6px;margin-top:12px"></div>
+    </div>
+    <div class="panel"><h2>二级「排序」选项排序</h2>
+      <p class="small">调整前台「排序」二级选项的名称与展示顺序，保存并发布后生效。</p>
+      <div id="sort-order-list"></div>
+      <div class="row wrap" style="gap:8px;margin-top:12px"><button class="btn primary" data-act="savesortoptions">保存并应用</button><button class="btn" data-act="resetsortoptions">恢复默认</button></div>
+      <div class="row wrap" id="sort-order-preview" style="gap:6px;margin-top:12px"></div>
+    </div>
     <div class="panel"><h2>筛选项自由排序 <span class="tiny">APP 与品牌设计两套独立配置</span></h2>
       <p class="small">拖动 ⋮⋮ 或点 ↑ / ↓ 调整前台筛选胶囊顺序，两套分类互不影响；保存后先写本机草稿，点侧栏「发布到线上」对所有访客生效。</p>
       <div class="two-col">
@@ -4013,6 +4042,58 @@ function viewAdminSettings(){
   mountDropzones();
   if(window.initMotTune)window.initMotTune();
   initTabOrder();
+  initFestivalAdmin();
+}
+/* 节日列表与二级排序选项：可改名、上下移、增删并实时预览 */
+function initFestivalAdmin(){
+  const fl=document.getElementById('fest-order-list'),sl=document.getElementById('sort-order-list');
+  if(fl){
+    let list=(DB.settings.festivals||DEFAULT_FESTIVALS).slice();
+    const draw=()=>{
+      fl.innerHTML=list.map((f,i)=>`<div class="sort-item" draggable="true" data-i="${i}">
+        <span class="grip">⋮⋮</span><input class="input fest-name" value="${esc(f)}" data-i="${i}" style="flex:1;padding:5px 8px;font-size:12.5px" maxlength="20">
+        <span class="mv"><button data-m="up" data-i="${i}" ${i===0?'disabled':''}>↑</button><button data-m="down" data-i="${i}" ${i===list.length-1?'disabled':''}>↓</button><button data-m="del" data-i="${i}">×</button></span></div>`).join('');
+      const preview=()=>{const p=document.getElementById('fest-order-preview');if(p)p.innerHTML=list.filter(Boolean).map(f=>`<span class="f-pill">${esc(f)}</span>`).join('');
+        DB.settings.festivals=cleanFestivals(list)};
+      fl.querySelectorAll('.fest-name').forEach(inp=>inp.oninput=()=>{list[+inp.dataset.i]=inp.value;preview()});
+      fl.querySelectorAll('.mv button').forEach(b=>b.onclick=()=>{const i=+b.dataset.i,m=b.dataset.m;
+        if(m==='up'&&i>0){[list[i],list[i-1]]=[list[i-1],list[i]]}
+        else if(m==='down'&&i<list.length-1){[list[i],list[i+1]]=[list[i+1],list[i]]}
+        else if(m==='del')list.splice(i,1);preview();draw()});
+      let dragFrom=-1;
+      fl.querySelectorAll('.sort-item').forEach(it=>{
+        it.addEventListener('dragstart',()=>{dragFrom=+it.dataset.i;it.classList.add('drag')});
+        it.addEventListener('dragend',()=>it.classList.remove('drag'));
+        it.addEventListener('dragover',e=>{e.preventDefault();it.classList.add('over')});
+        it.addEventListener('dragleave',()=>it.classList.remove('over'));
+        it.addEventListener('drop',e=>{e.preventDefault();it.classList.remove('over');const to=+it.dataset.i;
+          if(dragFrom<0||dragFrom===to)return;const [x]=list.splice(dragFrom,1);list.splice(to,0,x);preview();draw()});
+      });
+      preview();
+    };
+    draw();
+    const add=()=>{const inp=document.getElementById('new-festival'),v=inp?.value.trim();if(!v){toast('请输入节日名称');return}
+      if(list.includes(v)){toast('该节日已存在');return}list.push(v);inp.value='';preview();draw()};
+    const btn=document.getElementById('add-festival-btn');
+    if(btn)btn.onclick=add;
+    const inp=document.getElementById('new-festival');
+    if(inp)inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();add()}});
+  }
+  if(sl){
+    let list=(DB.settings.sortOptions||DEFAULT_SORT_OPTIONS).map(x=>Object.assign({},x));
+    const draw=()=>{
+      sl.innerHTML=list.map((o,i)=>`<div class="sort-item" data-i="${i}">
+        <span class="grip">⋮⋮</span><input class="input sort-opt-label" value="${esc(o.label)}" data-i="${i}" style="width:140px;padding:5px 8px;font-size:12.5px" maxlength="20">
+        <span class="key">${o.v}</span>
+        <span class="mv" style="margin-left:auto"><button data-m="up" data-i="${i}" ${i===0?'disabled':''}>↑</button><button data-m="down" data-i="${i}" ${i===list.length-1?'disabled':''}>↓</button></span></div>`).join('');
+      const preview=()=>{const p=document.getElementById('sort-order-preview');if(p)p.innerHTML=list.map(o=>`<span class="f-pill">${esc(o.label)}</span>`).join('')};
+      sl.querySelectorAll('.sort-opt-label').forEach(inp=>inp.oninput=()=>{list[+inp.dataset.i].label=inp.value;preview()});
+      sl.querySelectorAll('.mv button').forEach(b=>b.onclick=()=>{const i=+b.dataset.i,j=b.dataset.m==='up'?i-1:i+1;
+        if(j<0||j>=list.length)return;[list[i],list[j]]=[list[j],list[i]];preview();draw()});
+      preview();
+    };
+    draw();
+  }
 }
 const SEC_ITEMS=[
   ['contextMenu','禁用右键菜单','阻止通过右键查看图片、页面菜单与元素信息'],
@@ -4644,6 +4725,10 @@ document.addEventListener('click',e=>{
       if(!ex.length||!tr.length){toast('两类示例各至少保留 1 条');break}
       DB.settings.searchExamples=ex;DB.settings.searchTry=tr;
       log('更新搜索示例文案');save();toast('搜索示例已保存，发布后生效');render();break}
+    case 'savefestivals':{DB.settings.festivals=cleanFestivals(DB.settings.festivals);log('更新节日列表与前端顺序');save();toast('节日设置已保存，发布后生效');render();break}
+    case 'resetfestivals':{DB.settings.festivals=clone(DEFAULT_FESTIVALS);log('恢复默认节日');save();toast('已恢复默认');render();break}
+    case 'savesortoptions':{DB.settings.sortOptions=cleanSortOptions(DB.settings.sortOptions);log('更新排序选项顺序');save();toast('排序选项已保存，发布后生效');render();break}
+    case 'resetsortoptions':{DB.settings.sortOptions=clone(DEFAULT_SORT_OPTIONS);log('恢复默认排序选项');save();toast('已恢复默认');render();break}
     case 'saveapptaborder':{DB.settings.filterTabOrder=cleanTabOrder(DB.settings.filterTabOrder,DEFAULT_APP_TAB_ORDER);DB.settings.appTabLabels=tabLabels(DB.settings.appTabLabels,APP_TAB_LABELS);log('调整APP筛选项顺序与文案');save();toast('APP 筛选项已保存，发布后生效');render();break}
     case 'resetapptaborder':{DB.settings.filterTabOrder=clone(DEFAULT_APP_TAB_ORDER);DB.settings.appTabLabels=clone(APP_TAB_LABELS);log('恢复APP筛选项默认');save();toast('已恢复默认');render();break}
     case 'savebrandtaborder':{DB.settings.brandFilterOrder=cleanTabOrder(JSON.stringify(DB.settings.brandFilterOrder)===JSON.stringify(['all','industry','brandstyle','brandcolor','brandsort'])?DEFAULT_BRAND_TAB_ORDER:DB.settings.brandFilterOrder,DEFAULT_BRAND_TAB_ORDER);

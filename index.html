@@ -1563,9 +1563,18 @@ const DEFAULT_SEARCH_EXAMPLES=['蓝色玻璃质感的记账类app','日记 App�
 const DEFAULT_SEARCH_TRY=['冥想类产品图标','可爱动物吉祥物 IP','枯白啃设计的图标'];
 const searchExamples=()=>{const a=DB&&DB.settings&&DB.settings.searchExamples;return Array.isArray(a)&&a.length?a:DEFAULT_SEARCH_EXAMPLES};
 const searchTry=()=>{const a=DB&&DB.settings&&DB.settings.searchTry;return Array.isArray(a)&&a.length?a:DEFAULT_SEARCH_TRY};
-const DEFAULT_APP_TAB_ORDER=['all','indie','category','color','style','type','designer','sort'];
+const DEFAULT_APP_TAB_ORDER=['all','indie','category','color','style','type','designer','sort','festival'];
+const DEFAULT_FESTIVALS=['春节','圣诞节','促销','情人节','中秋节'];
+const DEFAULT_SORT_OPTIONS=[{v:'updated-desc',label:'更新时间 ↓'},{v:'updated-asc',label:'更新时间 ↑'},{v:'date-desc',label:'上线时间 ↓'},{v:'date-asc',label:'上线时间 ↑'}];
+const cleanSortOptions=arr=>{
+  const byV=new Map();
+  for(const o of (Array.isArray(arr)?arr:[]))if(o&&DEFAULT_SORT_OPTIONS.some(d=>d.v===o.v)&&!byV.has(o.v))byV.set(o.v,{v:o.v,label:String(o.label||'').trim().slice(0,20)||DEFAULT_SORT_OPTIONS.find(d=>d.v===o.v).label});
+  for(const d of DEFAULT_SORT_OPTIONS)if(!byV.has(d.v))byV.set(d.v,clone(d));
+  return Array.from(byV.values());
+};
+const cleanFestivals=arr=>Array.isArray(arr)?Array.from(new Set(arr.map(x=>String(x||'').trim().slice(0,20)).filter(Boolean))).slice(0,40):clone(DEFAULT_FESTIVALS);
 const DEFAULT_BRAND_TAB_ORDER=['all','industry','brandcolor','brandstyle','brandsort'];
-const APP_TAB_LABELS={all:'全部图标',indie:'独立开发者',category:'分类',color:'配色',style:'风格',type:'平台',designer:'设计师',sort:'排序'};
+const APP_TAB_LABELS={all:'全部图标',indie:'独立开发者',category:'分类',color:'配色',style:'风格',type:'平台',designer:'设计师',sort:'排序',festival:'节日'};
 const BRAND_TAB_LABELS={all:'全部图标',industry:'分类',brandstyle:'风格',brandcolor:'配色',brandsort:'排序'};
 const tabLabels=(saved,def)=>{const out=Object.assign({},def);if(saved&&typeof saved==='object')for(const k of Object.keys(def))if(typeof saved[k]==='string'&&saved[k].trim())out[k]=saved[k].trim().slice(0,20);return out};
 const cleanTabOrder=(arr,def)=>{
@@ -1597,6 +1606,8 @@ function freshDB(){
     b.settings.brandFilterOrder=cleanTabOrder(b.settings.brandFilterOrder,DEFAULT_BRAND_TAB_ORDER);
     b.settings.appTabLabels=tabLabels(b.settings.appTabLabels,APP_TAB_LABELS);
     b.settings.brandTabLabels=tabLabels(b.settings.brandTabLabels,BRAND_TAB_LABELS);
+    b.settings.festivals=cleanFestivals(b.settings.festivals);
+    b.settings.sortOptions=cleanSortOptions(b.settings.sortOptions);
     if(!Array.isArray(b.brandDesigns))b.brandDesigns=[];
     b.version=5;return b;
   }
@@ -1605,7 +1616,7 @@ function freshDB(){
     suggestions:[],about:clone(ABOUT_DEFAULT),
     activity:[{at:nowISO(),text:'已创建空白图标库，等待添加内容'}],
     security:publicSecurity(),
-    settings:{lang:'zh',platform:'ios',brandLogo:META_BRAND_LOGO||DEFAULT_BRAND_LOGO,homeCategoryCount:8,searchExamples:clone(DEFAULT_SEARCH_EXAMPLES),searchTry:clone(DEFAULT_SEARCH_TRY),filterTabOrder:clone(DEFAULT_APP_TAB_ORDER),brandFilterOrder:clone(DEFAULT_BRAND_TAB_ORDER),appTabLabels:clone(APP_TAB_LABELS),brandTabLabels:clone(BRAND_TAB_LABELS)},brandDesigns:[],version:5
+    settings:{lang:'zh',platform:'ios',brandLogo:META_BRAND_LOGO||DEFAULT_BRAND_LOGO,homeCategoryCount:8,searchExamples:clone(DEFAULT_SEARCH_EXAMPLES),searchTry:clone(DEFAULT_SEARCH_TRY),filterTabOrder:clone(DEFAULT_APP_TAB_ORDER),brandFilterOrder:clone(DEFAULT_BRAND_TAB_ORDER),appTabLabels:clone(APP_TAB_LABELS),brandTabLabels:clone(BRAND_TAB_LABELS),festivals:clone(DEFAULT_FESTIVALS),sortOptions:clone(DEFAULT_SORT_OPTIONS)},brandDesigns:[],version:5
   };
 }
 
@@ -1675,6 +1686,8 @@ DB.settings.filterTabOrder=cleanTabOrder(DB.settings.filterTabOrder,DEFAULT_APP_
 DB.settings.brandFilterOrder=cleanTabOrder(JSON.stringify(DB.settings.brandFilterOrder)===JSON.stringify(['all','industry','brandstyle','brandcolor','brandsort'])?DEFAULT_BRAND_TAB_ORDER:DB.settings.brandFilterOrder,DEFAULT_BRAND_TAB_ORDER);
 DB.settings.appTabLabels=tabLabels(DB.settings.appTabLabels,APP_TAB_LABELS);
 DB.settings.brandTabLabels=tabLabels(DB.settings.brandTabLabels,BRAND_TAB_LABELS);
+DB.settings.festivals=cleanFestivals(DB.settings.festivals);
+DB.settings.sortOptions=cleanSortOptions(DB.settings.sortOptions);
 if(!Array.isArray(DB.brandDesigns))DB.brandDesigns=[];
     /* 覆盖成功后写回 localStorage：否则访客（尤其手机）每次打开都从旧的残缺快照
        重新起步，一旦 fetch 又被缓存卡住就永远停在旧数据量。写回后一次更新即持久生效。 */
@@ -1696,6 +1709,8 @@ DB.settings.filterTabOrder=cleanTabOrder(DB.settings.filterTabOrder,DEFAULT_APP_
 DB.settings.brandFilterOrder=cleanTabOrder(JSON.stringify(DB.settings.brandFilterOrder)===JSON.stringify(['all','industry','brandstyle','brandcolor','brandsort'])?DEFAULT_BRAND_TAB_ORDER:DB.settings.brandFilterOrder,DEFAULT_BRAND_TAB_ORDER);
 DB.settings.appTabLabels=tabLabels(DB.settings.appTabLabels,APP_TAB_LABELS);
 DB.settings.brandTabLabels=tabLabels(DB.settings.brandTabLabels,BRAND_TAB_LABELS);
+DB.settings.festivals=cleanFestivals(DB.settings.festivals);
+DB.settings.sortOptions=cleanSortOptions(DB.settings.sortOptions);
 if(!Array.isArray(DB.brandDesigns))DB.brandDesigns=[];
 const LOCAL_QUOTA=5*1024*1024; /* 实测 Chrome/Safari 本地存储上限约 5 MiB 字符 */
 
@@ -2115,6 +2130,7 @@ function iconBrowseRow(a,ic){
     designerSlug:(ic.designer&&ic.designer.slug)||null,
     developerSlug:a.app.developer?.slug||null,indie:!!a.app.indie,
     styleSlugs:iconStyles(ic),styleSlug:iconStyles(ic)[0]||null,isHistorical:!!ic.isHistorical,
+    festival:ic.festival||null,iconUpdatedAt:isClock(ic.updatedAt)||0,
     enteredAt:entryMs?new Date(entryMs).toISOString():'',
     updatedAt:editMs?new Date(editMs).toISOString():'',
     /* 全球首发日期（iTunes releaseDate），只用于用户点选的「上线时间」排序 */
@@ -2312,7 +2328,28 @@ function updateBadgeHTML(active){
   const body=nav.count!=null?`<span>${nav.label}</span> <span class="upd-count">+${nav.count}</span>`:nav.label;
   return `<button type="button" class="nav-link${active?' active':''}" data-act="updates" data-nav="updates"${active?' aria-current="page"':''} title="查看当日更新，按图片上传时间排序">${body}</button>`;
 }
+/* 节日视图：遍历所有未归档变体，只取带 festival 标记的那一枚；
+   没内容的节日由 filterNav 自动隐藏，与分类/配色/风格口径一致。 */
+function festivalRows(){
+  return allIconRows().filter(i=>i.festival);
+}
+function orderedFestivals(p){
+  const want=p.get('festival');
+  let list=festivalRows().filter(i=>!want||i.festival===want);
+  if(p.get('type'))list=list.filter(i=>i.platform===p.get('type'));
+  if(p.get('color'))list=list.filter(i=>matchesColor(i,p.get('color')));
+  if(p.get('designer'))list=list.filter(i=>i.designerSlug===p.get('designer'));
+  const order=p.get('order');
+  if(order==='updated-asc')return list.slice().sort((a,b)=>editTime(a)-editTime(b));
+  if(order==='updated-desc')return list.slice().sort((a,b)=>editTime(b)-editTime(a));
+  const releaseOf=i=>{const g=i.globalRelease&&Date.parse(i.globalRelease);return (g&&g<=Date.now())?g:0};
+  if(order==='date-asc')return list.slice().sort((a,b)=>releaseOf(a)-releaseOf(b)||entryTime(a)-entryTime(b));
+  if(order==='date-desc')return list.slice().sort((a,b)=>releaseOf(b)-releaseOf(a)||entryTime(b)-entryTime(a));
+  const festOrder=DB.settings.festivals||DEFAULT_FESTIVALS;
+  return list.slice().sort((a,b)=>festOrder.indexOf(a.festival)-festOrder.indexOf(b.festival)||(b.iconUpdatedAt||0)-(a.iconUpdatedAt||0));
+}
 function orderedIcons(p){
+  if(p.get('tab')==='festival'||p.get('festival'))return orderedFestivals(p);
   /* 设计师筛选必须覆盖全部变体，不能只取每应用最新图标 */
   const list=applyFilters(p.get('designer')?allIconRows():browseIcons(),p);
   const order=p.get('order');
@@ -2376,8 +2413,8 @@ function route(){
 function homePath(p){
   const base='/'+urlLang()+(p.get('platform')==='web'?'/web':'/app');
   const tab=p.get('tab');
-  /* type / sort 走查询参数，不进路径：边缘路由只认 category/color/style/designer/indie */
-  if(tab==='type'||tab==='sort')return base;
+  /* type / sort / festival 走查询参数，不进路径：边缘路由只认 category/color/style/designer/indie */
+  if(tab==='type'||tab==='sort'||tab==='festival')return base;
   /* tab 优先：更新页点「配色」应走 /color?sort=updated，不能被 /updated 吃掉 */
   if(tab&&tab!=='all')return base+'/'+encodeURIComponent(tab);
   if(p.get('sort')==='updated')return base+'/updated';
@@ -2390,9 +2427,9 @@ function platformURL(pf){
   const p=new URLSearchParams();p.set('platform',pf);
   return homeURL(p);
 }
-const HOME_FILTER_KEYS=['tab','category','color','style','designer','developer','more','sort','type','order','industry','brandstyle','brandcolor','brandsort'];
+const HOME_FILTER_KEYS=['tab','category','color','style','designer','developer','more','sort','type','order','festival','sortmode','industry','brandstyle','brandcolor','brandsort'];
 function clearHomeFilters(p){HOME_FILTER_KEYS.forEach(k=>p.delete(k))}
-function homeFilterKey(tab){return ({category:'category',color:'color',style:'style',designer:'designer',type:'type',sort:'order',industry:'industry',brandstyle:'brandstyle',brandcolor:'brandcolor',brandsort:'brandsort'})[tab]||null}
+function homeFilterKey(tab){return ({category:'category',color:'color',style:'style',designer:'designer',type:'type',sort:'order',festival:'festival',industry:'industry',brandstyle:'brandstyle',brandcolor:'brandcolor',brandsort:'brandsort'})[tab]||null}
 function homeURL(p){
   const q=new URLSearchParams(p);
   q.delete('platform');q.delete('sort');q.delete('tab');q.delete('lang');
@@ -2401,7 +2438,7 @@ function homeURL(p){
   if(key&&p.get(key)){path+='/'+encodeURIComponent(p.get(key));q.delete(key)}
   /* type / sort 不做路径段，tab 必须留在查询参数里，否则 homeTab() 认不出当前
      tab，筛选栏退回「全部」、排序/类型选项消失（排序点了没反应的根因）。 */
-  if(p.get('tab')==='type'||p.get('tab')==='sort'){q.set('tab',p.get('tab'))}
+  if(p.get('tab')==='type'||p.get('tab')==='sort'||p.get('tab')==='festival'){q.set('tab',p.get('tab'))}
   if(p.get('more')==='1'){path+='/more';q.delete('more')}
   if(p.get('fxdev')){path+='/fxdev';q.delete('fxdev')}
   const s=q.toString();return path+(s?'?'+s:'');
@@ -2542,25 +2579,27 @@ function closeNavMenu(){
 /* ---------- home ---------- */
 function heroHTML(loading){
   /* 统计按真实图标记录数，变体也要计入；browseIcons 每应用只取一枚，不能用于统计 */
-  const all=DB.apps.flatMap(a=>(a.icons||[]).filter(i=>!i.archivedAt).map(i=>({a,i})));
+  const fest=route().p.get('tab')==='festival'||route().p.get('festival');
+  const all=fest?festivalRows():DB.apps.flatMap(a=>(a.icons||[]).filter(i=>!i.archivedAt).map(i=>({a,i})));
   const list=all;
-  const appCount=new Set(list.map(x=>x.a.app.slug)).size,iconCount=list.length;
+  const appCount=new Set(list.map(x=>fest?x.app.slug:x.a.app.slug)).size,iconCount=list.length;
   return `<section class="hero">
     <h1>app logo</h1>
-    <p class="hero-sub"><span class="line1">${loading?'正在同步线上馆藏…':`<b>${appCount}</b> 个应用｜<b>${iconCount}</b> 枚图标`}</span></p>
+    <p class="hero-sub"><span class="line1">${loading?'正在同步线上馆藏…':fest?`<b>${iconCount}</b> 枚节日图标`:`<b>${appCount}</b> 个应用｜<b>${iconCount}</b> 枚图标`}</span></p>
     <p class="hero-explore"><button type="button" class="line2 explore-btn ${EXPLORE.on?'on':''}" data-act="explore" aria-pressed="${EXPLORE.on}">自由探索</button></p>
   </section>`;
 }
 /* ---------- home filter: level 1 dimensions + level 2 options ---------- */
 function homeTab(p){
   const t=p.get('tab');
-  if(t==='category'||t==='color'||t==='designer'||t==='style'||t==='indie'||t==='type'||t==='sort')return t;
+  if(t==='category'||t==='color'||t==='designer'||t==='style'||t==='indie'||t==='type'||t==='sort'||t==='festival')return t;
   if(p.get('category'))return 'category';
   if(p.get('color'))return 'color';
   if(p.get('designer'))return 'designer';
   if(p.get('style'))return 'style';
   if(p.get('type'))return 'type';
   if(p.get('order'))return 'sort';
+  if(p.get('festival'))return 'festival';
   return 'all';
 }
 /* 筛选徽标与「全部」只统计当前板块。口径与网格一致：每应用一枚未归档图标，再按 APP / Web 分开。
@@ -2656,7 +2695,7 @@ function filterNav(p){
     const lim=+DB.settings.homeCategoryCount||0;
     /* key = 该 tab 选项对应的 URL 参数名。排序/类型必须用 order/type，
        否则会误用 designer（旧默认值），点排序变成按 designer=updated-desc 过滤 → 空列表。 */
-    const key=tab==='category'?'category':tab==='color'?'color':tab==='style'?'style':tab==='type'?'type':tab==='sort'?'order':'designer';
+    const key=tab==='sort'||(tab==='festival'&&p.get('sortmode')==='1')?'order':tab==='festival'?'festival':tab==='category'?'category':tab==='color'?'color':tab==='style'?'style':tab==='type'?'type':'designer';
     let all=[];
     if(tab==='category'){
       all=ensureCategories().filter(c=>c.visible!==false).slice().sort((a,b)=>(a.order||0)-(b.order||0))
@@ -2680,12 +2719,14 @@ function filterNav(p){
           return real>0?{v:t.slug,label:t.zh||t.name,count:real,dot:''}:null;})
         .filter(Boolean);
     }else if(tab==='sort'){
-      all=[
-        {v:'updated-desc',label:'更新时间 ↓',count:null,dot:''},
-        {v:'updated-asc',label:'更新时间 ↑',count:null,dot:''},
-        {v:'date-desc',label:'上线时间 ↓',count:null,dot:''},
-        {v:'date-asc',label:'上线时间 ↑',count:null,dot:''},
-      ];
+      all=(DB.settings.sortOptions||DEFAULT_SORT_OPTIONS).map(o=>({v:o.v,label:o.label,count:null,dot:''}));
+    }else if(tab==='festival'&&p.get('sortmode')==='1'){
+      all=(DB.settings.sortOptions||DEFAULT_SORT_OPTIONS).map(o=>({v:o.v,label:o.label,count:null,dot:''}));
+    }else if(tab==='festival'){
+      const rows=festivalRows(),byName=new Map();
+      for(const i of rows)byName.set(i.festival,(byName.get(i.festival)||0)+1);
+      all=(DB.settings.festivals||DEFAULT_FESTIVALS).filter(f=>byName.get(f)>0)
+        .map(f=>({v:f,label:f,count:byName.get(f),dot:''}));
     }else{
       /* 按当前板块统计，但要数到每一枚变体自己的设计师，不能只看每应用最新图标。 */
       all=DB.designers.map(d=>({v:d.slug,label:d.name,count:designerCount(d.slug,sectionVariantIcons(p)),dot:''}))
@@ -2696,10 +2737,11 @@ function filterNav(p){
     /* 配色/类型/排序不受「筛选项展示数量」限制；排序没有计数不上「全部」按钮 */
     const full=(tab==='color'||tab==='type'||tab==='sort');
     const list=full?all:((lim>0&&!more)?all.slice(0,lim):all);
-    const chips=tab==='sort'?[]:[`<button class="f-pill ${!cur?'on':''}" data-act="fclear">全部<sup>${icons.length}</sup></button>`];
+    const chips=tab==='festival'?(p.get('sortmode')==='1'?['<button class="f-pill" data-act="festsortback">← 节日</button>']:[`<button class="f-pill ${!cur?'on':''}" data-act="fclear">全部节日<sup>${festivalRows().length}</sup></button>`]):(tab==='sort'?[]:[`<button class="f-pill ${!cur?'on':''}" data-act="fclear">全部<sup>${icons.length}</sup></button>`]);
     list.forEach(o=>chips.push(
       `<button class="f-pill ${cur===o.v?'on':''}" data-act="fpick" data-k="${key}" data-t="${tab}" data-v="${esc(o.v)}" title="${tab==='sort'?'按':''}${esc(o.label)}${tab==='sort'?'排序':'筛选'}">${o.dot?`<i class="f-dot" style="background:${esc(o.dot)}"></i>`:''}${esc(o.label)}${o.count!=null?`<sup>${esc(o.count)}</sup>`:''}</button>`));
     if(!full&&lim>0&&!more&&all.length>list.length)chips.push(`<button class="f-pill more" data-act="fmore">＋ 更多 (${all.length-list.length})</button>`);
+    if(tab==='festival'&&p.get('sortmode')!=='1')chips.push(`<button class="f-pill more" data-act="festsort">排序 ▾</button>`);
     row2=`<div class="f-row sub">${chips.join('')}</div>`;
   }
   return `<nav class="filter-nav"><div class="f-row main">${row1}</div>${row2}</nav>`;
@@ -3811,6 +3853,8 @@ document.addEventListener('click',e=>{
       if(i>=0)openPromoLightbox(list,i,ap.app.name);break}
     case 'promolb':{const n=+el.dataset.v||0,total=PROMO_LB.list.length;if(total){PROMO_LB.i=(PROMO_LB.i+n+total)%total;renderPromoLightbox()}break}
     /* admin */
+    case 'festsort':{const p=route().p;p.set('tab','festival');p.set('sortmode','1');go(homeURL(p));break}
+    case 'festsortback':{const p=route().p;p.delete('sortmode');p.delete('order');p.set('tab','festival');go(homeURL(p));break}
     case 'ftab':{const p=route().p;clearHomeFilters(p);if(v!=='all')p.set('tab',v);go(homeURL(p));break}
     case 'fclear':{const p=route().p;const key=homeFilterKey(homeTab(p));if(key)p.delete(key);p.delete('more');go(homeURL(p));break}
     case 'fpick':{const p=route().p;clearHomeFilters(p);p.set('tab',el.dataset.t);p.set(el.dataset.k,v);go(homeURL(p));break}
