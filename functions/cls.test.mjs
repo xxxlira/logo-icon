@@ -29,7 +29,7 @@ test('CLS⑤ 保留 Open Runde 但用度量覆盖消除 swap 跳动', () => {
   assert.ok(index.includes('as="font"'), '首页保留字体 preload 加速加载');
 });
 
-test('入场动效：tokens + 4类动画 + reduced-motion + 调参面板', () => {
+test('入场动效：tokens + 4类动画 + reduced-motion', () => {
   assert.ok(index.includes('--mot-speed:1'), 'speed token');
   assert.ok(index.includes('--menu-squash:.86') && index.includes('--menu-offset:6px'), 'menu tokens');
   assert.ok(index.includes('.mot-in{animation:motIn'), '弹窗入场');
@@ -39,9 +39,9 @@ test('入场动效：tokens + 4类动画 + reduced-motion + 调参面板', () =>
   assert.ok(index.includes('.mot-out{animation:motOut'), '关闭动画');
   assert.ok(index.includes('@media(prefers-reduced-motion:reduce){.mot-in'), 'reduced-motion');
   assert.ok(index.includes('logoicon_motion_tokens'), '前台读取后台保存的token');
-  assert.ok(admin.includes('function initMotTune')||admin.includes('window.initMotTune'), '面板在后台');
+  assert.ok(!admin.includes('initMotTune') && !admin.includes('id="mot-tune"'), '后台已移除调参面板');
   assert.ok(!index.includes('tune=1'), '前台无tune参数');
-  assert.ok(admin.includes('data-a="copy"'), 'Copy tokens 在后台');
+  assert.ok(!admin.includes('data-a="copy"'), '后台无 Copy tokens');
 });
 
 test('冲击波光环：纯色环版（无截图/WebGL）+ 双触发 + 降级', () => {
@@ -76,11 +76,8 @@ test('移动端适配：PWA + 触屏hover + Safari颜色', () => {
   assert.ok(index.includes('media="(prefers-color-scheme: dark)"'),'theme-color双色');
 });
 
-test('调参面板：后台内置效果预览舞台', () => {
-  assert.ok(admin.includes('id="mot-stage"'), '预览舞台');
-  assert.ok(admin.includes('id="mot-demo"'), '预览元素');
-  assert.ok(admin.includes('@keyframes motDemoIn'), '预览keyframes');
-  assert.ok(admin.includes('demo.classList.add(\'play-\'+cur.toLowerCase())'), '重播动画');
-  assert.ok(admin.includes("addEventListener('change',()=>play())"), '滑块change自动重播');
-  assert.ok(admin.includes('--menu-dur:360ms'), '后台有动效token');
+test('入场动效调参模块已从后台移除', () => {
+  assert.ok(!admin.includes('id="mot-stage"') && !admin.includes('id="mot-demo"'), '预览舞台已移除');
+  assert.ok(!admin.includes('@keyframes motDemoIn'), '预览keyframes已移除');
+  assert.ok(!admin.includes('--menu-dur:360ms'), '后台动效调参token已移除');
 });
