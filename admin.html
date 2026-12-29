@@ -237,6 +237,24 @@ html.admin-mode body{background:#f6f6f5}
 .icon-view:hover .icon-view-zoom,.icon-view:focus-visible .icon-view-zoom{opacity:1}
 .icon-view-zoom .adm-ico{width:13px;height:13px}
 .icon-lightbox .ri-stage img{max-width:min(90vw,900px);max-height:82vh;width:auto;height:auto;object-fit:contain}
+/* 全屏大图灯箱：黑底 + 左右点击热区 + 键盘方向键切换 */
+.overlay.lb-overlay{align-items:center;padding:0;background:#000;backdrop-filter:none}
+.lb-overlay .lightbox{width:100%;height:100%;max-width:none;background:transparent;border-radius:0;box-shadow:none;padding:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px}
+.lb-overlay .lb-close{position:absolute;top:20px;right:24px;z-index:4;width:34px;height:34px;border:1px solid rgba(255,255,255,.22);border-radius:50%;background:rgba(255,255,255,.12);color:#fff;font-size:22px;line-height:1;padding:0;display:flex;align-items:center;justify-content:center}
+.lb-overlay .lb-stage,.lb-overlay .ri-stage{width:auto;height:auto;max-width:none;max-height:none;aspect-ratio:auto;background:transparent;border-radius:0;overflow:visible;display:flex;align-items:center;justify-content:center}
+.lb-overlay .lb-bar{position:absolute;left:0;right:0;bottom:28px;z-index:3;display:flex;align-items:center;justify-content:center;gap:14px;font-size:12px;color:rgba(255,255,255,.62);pointer-events:none}
+.lb-overlay .lb-bar b{color:rgba(255,255,255,.88);font-weight:600}
+.lb-hot{position:absolute;top:0;bottom:0;width:50%;z-index:2;border:0;background:transparent;padding:0;cursor:pointer}
+.lb-hot.left{left:0}.lb-hot.right{right:0}
+.lb-hot .arrow{position:absolute;top:50%;transform:translateY(-50%);width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff;font-size:24px;line-height:1;display:flex;align-items:center;justify-content:center;opacity:.45;transition:opacity .18s,background .18s,transform .18s}
+.lb-hot.left .arrow{left:24px}.lb-hot.right .arrow{right:24px}
+.lb-hot:hover .arrow{opacity:1;background:rgba(255,255,255,.22)}
+.lb-hot.left:hover .arrow{transform:translateY(-50%) translateX(-3px)}
+.lb-hot.right:hover .arrow{transform:translateY(-50%) translateX(3px)}
+.lb-hot.disabled .arrow{opacity:.15;cursor:default}
+.ri-lb-img{opacity:1;transition:opacity .18s ease}.ri-lb-img.fade{opacity:0}
+@media(max-width:640px){.lb-overlay .lightbox{padding:16px}.lb-hot .arrow{width:38px;height:38px;font-size:22px;opacity:.7}.lb-hot.left .arrow{left:10px}.lb-hot.right .arrow{right:10px}}
+@media(prefers-reduced-motion:reduce){.lb-hot .arrow,.ri-lb-img{transition:none}}
 .icon-edit-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
 .icon-edit-tags,.icon-edit-actions,.icon-edit-pal{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .icon-edit-meta{color:var(--adm-muted);font-size:13.5px;line-height:1.5}
@@ -1918,7 +1936,8 @@ function download(name,content,mime='text/plain'){
   a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);
   toast('已下载 '+name);
 }
-function openModal(html,cls=''){$('#layer').innerHTML=`<div class="overlay${cls?' '+cls:''}" id="overlay">${html}</div>`;
+let LB_NAV=null;
+function openModal(html,cls=''){LB_NAV=null;$('#layer').innerHTML=`<div class="overlay${cls?' '+cls:''}" id="overlay">${html}</div>`;
   /* 点击遮罩（弹窗外任何位置）关闭，Esc 关闭由全局键盘事件处理。
      cls 含 drawer-overlay 时，同一层遮罩改为右侧抽屉，不另写开关逻辑。 */
   const ov=$('#overlay');
@@ -1929,6 +1948,7 @@ function openModal(html,cls=''){$('#layer').innerHTML=`<div class="overlay${cls?
   mountDropzones(ov);
 }
 function closeModal(){
+  LB_NAV=null;
   document.querySelectorAll('#layer .dropzone').forEach(z=>{
     (z._urls||[]).forEach(u=>{try{if(!ADMIN||u!==ADMIN.iconPreviewURL)URL.revokeObjectURL(u)}catch(e){}});
   });
@@ -2470,13 +2490,43 @@ function relatedImagesOf(a){
   const v=a?.app?.relatedImages;
   return Array.isArray(v)?v.filter(x=>x&&x.url):[];
 }
-function openRelatedLightbox(url,name){
+/* 大图灯箱通用左右切换：左右半屏点击热区 + 键盘 ← →，仅作用于当前打开的灯箱 */
+function lbHotHTML(){return `<button class="lb-hot left" data-act="lbstep" data-v="-1" aria-label="上一张"><span class="arrow">‹</span></button><button class="lb-hot right" data-act="lbstep" data-v="1" aria-label="下一张"><span class="arrow">›</span></button>`}
+function syncLBHot(){document.querySelectorAll('#overlay .lb-hot').forEach(b=>b.classList.toggle('disabled',(LB_NAV?.list?.length||0)<2))}
+function lbStep(n){if(!LB_NAV||LB_NAV.list.length<2)return;const L=LB_NAV.list.length;LB_NAV.i=(LB_NAV.i+n+L)%L;LB_NAV.render()}
+let RELATED_LB={list:[],i:0,name:''};
+function openRelatedLightbox(list,i,name){
+  RELATED_LB={list,i:i||0,name:name||''};
+  const first=RELATED_LB.list[RELATED_LB.i];
   openModal(`<div class="lightbox ri-lightbox" role="dialog" aria-modal="true" aria-label="${esc(name)} 相关图片">
+    ${lbHotHTML()}
     <button class="lb-close" data-act="closemodal" aria-label="关闭">×</button>
-    <div class="ri-stage">${imgTag(url,'',name,true)}</div>
-    <div class="lb-bar"><div class="lb-meta"><b>${esc(name)}</b></div></div>
+    <div class="ri-stage">${imgTag(first?.url,'ri-lb-img',name,true)}</div>
+    <div class="lb-bar"><div class="lb-meta"><b>${esc(name)}</b><span class="ri-lb-count"></span></div></div>
   </div>`);
   $('#overlay').classList.add('lb-overlay');
+  LB_NAV={list:RELATED_LB.list,i:RELATED_LB.i,name:RELATED_LB.name,render:()=>renderRelatedLightbox()};
+  syncLBHot();
+  renderRelatedLightbox(true);
+}
+function renderRelatedLightbox(first){
+  const {list,name}=RELATED_LB;if(!list.length)return;
+  const i=Math.max(0,Math.min(list.length-1,LB_NAV?LB_NAV.i:RELATED_LB.i));
+  RELATED_LB.i=i;
+  const box=$('#layer .ri-lightbox');if(!box)return;
+  const img=box.querySelector('.ri-lb-img'),cnt=box.querySelector('.ri-lb-count');
+  if(cnt)cnt.textContent=list.length>1?(i+1)+' / '+list.length:'';
+  const src=asset(list[i].url);
+  if(!img||img.dataset.src===src)return;
+  const show=()=>{
+    if(!box.isConnected)return;
+    img.src=src;img.dataset.src=src;img.alt=name+' 相关图片';
+    requestAnimationFrame(()=>img.classList.remove('fade'));
+  };
+  /* 切换前预加载下一张，淡出后再淡入，避免白屏闪烁 */
+  img.classList.add('fade');
+  const pre=new Image();pre.onload=show;pre.onerror=show;pre.src=src;
+  if(pre.complete)setTimeout(show,30);
 }
 /* 图标高清大图灯箱：优先展示 1024px 高清原图（hdUrl），没有则退回缩略图。
    复用相关图片的灯箱样式；标注当前是高清还是缩略图，避免误导。 */
@@ -4471,8 +4521,9 @@ document.addEventListener('click',e=>{
     case 'iconstyles':case 'iconstyle':openStylePicker(el.dataset.slug,el.dataset.icon);break;
     case 'savestylepicker':saveStylePicker(el.dataset.slug,el.dataset.icon);break;
     case 'rimove':moveRelatedImage(el.dataset.slug,el.dataset.id,+el.dataset.v);break;
-    case 'riview':{const ap=appBySlug(el.dataset.slug),im=relatedImagesOf(ap).find(x=>x.id===el.dataset.id);
-      if(im)openRelatedLightbox(im.url,ap.app.name);break}
+    case 'riview':{const ap=appBySlug(el.dataset.slug),list=relatedImagesOf(ap),i=list.findIndex(x=>x.id===el.dataset.id);
+      if(i>=0)openRelatedLightbox(list,i,ap.app.name);break}
+    case 'lbstep':lbStep(+el.dataset.v);break;
     /* 应用市场宣传图 */
     case 'pmadd':addPromoImages(el.dataset.slug);break;
     case 'pmremove':removePromoImage(el.dataset.slug,el.dataset.id);break;
@@ -4877,6 +4928,9 @@ document.addEventListener('keydown',e=>{
       ||(e.ctrlKey&&!e.shiftKey&&['u','s'].includes(k))
       ||(e.metaKey&&e.altKey&&['i','j','c'].includes(k));
     if(blocked){e.preventDefault();toast('该操作已被站点安全策略禁用');return}
+  }
+  if((e.key==='ArrowLeft'||e.key==='ArrowRight')&&LB_NAV&&$('#overlay')?.classList.contains('lb-overlay')){
+    e.preventDefault();lbStep(e.key==='ArrowLeft'?-1:1);
   }
   if(e.key==='Escape'){closeModal();document.querySelectorAll('.admin-shell.nav-open').forEach(s=>s.classList.remove('nav-open'))}
   if(e.key==='Enter'&&e.target&&e.target.id==='import-q'){e.preventDefault();doImportSearch()}

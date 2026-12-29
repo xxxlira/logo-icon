@@ -389,11 +389,11 @@ test('clicking a related image opens the public lightbox', () => {
   assert.ok(start > 0);
   const end = pub.indexOf('document.addEventListener(\'keydown\'', start);
   const click = pub.slice(start, end);
-  assert.match(click, /case 'riview':\{const ap=appBySlug\(el\.dataset\.slug\),im=relatedImagesOf\(ap\)\.find\(x=>x\.id===el\.dataset\.id\);\s*if\(im\)openRelatedLightbox\(im\.url,ap\.app\.name\);break\}/);
+  assert.match(click, /case 'riview':\{const ap=appBySlug\(el\.dataset\.slug\),list=relatedImagesOf\(ap\),i=list\.findIndex\(x=>x\.id===el\.dataset\.id\);\s*if\(i>=0\)openRelatedLightbox\(list,i,ap\.app\.name\);break\}/);
   assert.match(pub, /data-act="riview"/);
-  assert.match(pub, /function openRelatedLightbox\(url,name\)/);
+  assert.match(pub, /function openRelatedLightbox\(list,i,name\)/);
   assert.match(admin, /case 'riview':/);
-  assert.match(admin, /openRelatedLightbox\(im\.url,ap\.app\.name\)/);
+  assert.match(admin, /openRelatedLightbox\(list,i,ap\.app\.name\)/);
 });
 
 const FILTER_FNS = [

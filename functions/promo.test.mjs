@@ -62,7 +62,7 @@ test('前台：宣传图用 imgTag 复用点阵加载动画', () => {
 test('前台：进度条不 hover 变色，灯箱切换不闪白', () => {
   assert.ok(!index.includes('.promo-sbar:hover .promo-thumb'), '进度条无 hover 变色');
   assert.ok(index.includes('function renderPromoLightbox(first)'), '灯箱分为首次/切换');
-  assert.ok(index.includes("if($('#layer .promo-lightbox')){renderPromoLightbox();return}"), '切换不重建DOM');
+  assert.ok(index.includes("if($('#layer .promo-lightbox')){LB_NAV={list,i,name:PROMO_LB.name,render:()=>renderPromoLightbox()};renderPromoLightbox();return}"), '切换不重建DOM');
   assert.ok(index.includes('class="promo-lb-img"'), '独立图片元素');
   assert.ok(index.includes("img.style.opacity='0'") && index.includes("img.style.opacity='1'"), '淡入淡出过渡');
   assert.ok(index.includes('.promo-lb-img{') && index.includes('transition:opacity'), 'CSS过渡');
@@ -126,4 +126,16 @@ test('后端：App Store 宣传图抓取 API 需鉴权', () => {
   assert.ok(cms.includes("src.replace(/\\/\\d+x\\d+[^/]*$/, '')"), '按base去重');
   const seg = cms.slice(cms.indexOf("action === 'promofetch'"), cms.indexOf("action === 'promofetch'") + 500);
   assert.ok(seg.includes('authed(request, env)'), '需登录');
+});
+
+test('大图灯箱：相关图片与宣传图支持左右热区点击与方向键切换', () => {
+  for (const [name, html] of [['前台', index], ['后台', admin]]) {
+    assert.ok(html.includes('class="lb-hot left" data-act="lbstep"'), name + '左侧点击热区');
+    assert.ok(html.includes('class="lb-hot right" data-act="lbstep"'), name + '右侧点击热区');
+    assert.ok(html.includes("case 'lbstep':case 'promolb':lbStep(+el.dataset.v);break;") || html.includes("case 'lbstep':lbStep(+el.dataset.v);break;"), name + '热区切换事件');
+    assert.ok(html.includes("e.key==='ArrowLeft'||e.key==='ArrowRight'"), name + '键盘方向键切换');
+    assert.ok(html.includes('function lbStep(n)') && html.includes('LB_NAV.i=(LB_NAV.i+n+'), name + '循环切换');
+    assert.ok(html.includes('const pre=new Image();pre.onload=show;'), name + '预加载避免闪烁');
+  }
+  assert.ok(index.includes('LB_NAV={list,i,name:PROMO_LB.name'), '前台宣传图也接入通用切换');
 });
