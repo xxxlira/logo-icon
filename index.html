@@ -3051,7 +3051,7 @@ function openRelatedLightbox(url,name){
   openModal(`<div class="lightbox ri-lightbox" role="dialog" aria-modal="true" aria-label="${esc(name)} 相关图片">
     <button class="lb-close" data-act="closemodal" aria-label="关闭">×</button>
     <div class="ri-stage">${imgTag(url,'',name,true)}</div>
-    <div class="lb-bar"><div class="lb-meta"><b>${esc(name)}</b><span>相关图片 · 点击空白处或按 Esc 关闭</span></div></div>
+    <div class="lb-bar"><div class="lb-meta"><b>${esc(name)}</b></div></div>
   </div>`);
   $('#overlay').classList.add('lb-overlay');
 }
