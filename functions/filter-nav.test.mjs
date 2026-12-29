@@ -88,14 +88,23 @@ test('APP/Web 合并为 APP，平台显示全部平台', () => {
 
 test('品牌设计独立筛选项 + 纯图片瀑布流 + 后台两套排序', () => {
   assert.ok(html.includes('function brandFilterNav(p){'), '品牌设计独立筛选栏');
-  assert.ok(html.includes('function brandWaterfallHTML(list){') && html.includes('class="wf-card"'), '纯图片瀑布流');
+  assert.ok(html.includes('function brandWaterfallHTML(list){') && html.includes('class="pin-card"') && html.includes('function layoutPinGrid('), 'Pinterest 最短列纯图片瀑布流');
   assert.ok(html.includes('function brandHeroHTML(){') && html.includes('<h1>brand logo</h1>') && html.includes('data-act="explorebrand"'), '品牌页顶部与 APP 一致');
   assert.ok(!html.includes('brand-cap') && !html.includes('brand-stage'), '卡片不展示文字');
   assert.ok(html.includes('DEFAULT_BRAND_TAB_ORDER') && html.includes('DEFAULT_APP_TAB_ORDER'), '两套独立顺序配置');
   assert.ok(html.includes('cleanTabOrder(DB.settings.filterTabOrder,DEFAULT_APP_TAB_ORDER)'), '前台按配置顺序渲染 APP 筛选项');
   const admin = fs.readFileSync(new URL('../admin.html', import.meta.url), 'utf8');
   assert.ok(admin.includes('function initTabOrder(){') && admin.includes('id="to-list-app"') && admin.includes('id="to-list-brand"'), '后台两套排序面板');
-  assert.ok(admin.includes("case 'uploadbrand':") && admin.includes("'/admin/brand'"), '后台品牌设计上传入口');
+  assert.ok(admin.includes('function viewAdminBrandEdit(id){') && admin.includes('id="admin-pin-grid"'), '后台瀑布流与详情编辑页');
+  assert.ok(admin.includes('brand-detail-card') && admin.includes('class="back"'), '独立详情工作台布局');
+  assert.ok(admin.includes('function paletteSwatchesHTML(') && admin.includes('paletteFromUrl(thumbUrl)'), '相关配色从图片自动识别');
+  assert.ok(admin.includes('id="bd-palette"') && admin.includes('class="swatch"') && admin.includes("case 'copyhex'"), '与APP一致的色卡组件与点击复制');
+  assert.ok(!admin.includes("id=\"bd-palette\" value=") && !admin.includes('相关配色</span><input'), '不再手工输入相关配色');
+  assert.ok(html.includes("BRAND_TAB_LABELS={all:'全部图标',industry:'分类',brandstyle:'风格',brandcolor:'配色',brandsort:'排序'}"), '品牌筛选文案按要求修改');
+  assert.ok(html.includes('const tabLabels=') && admin.includes('sort-label') && admin.includes('brandTabLabels'), '后台可编辑文案与排序');
+  assert.ok(admin.includes('id="bd-name"') && admin.includes('id="bd-style"') && admin.includes('id="bd-industry"') && admin.includes('id="bd-source"') && admin.includes('id="bd-palette"'), '品牌设计五项字段');
+  assert.ok(admin.includes('data-act="brandnew"') && !admin.includes('case \'uploadbrand\':'), '删除快捷上传，按钮跳详情页');
+  assert.ok(admin.includes('case \'branddeletedetail\':'), '详情页可删除');
   assert.ok(admin.includes('brandDesigns'), '品牌设计数据随发布写入');
 });
 

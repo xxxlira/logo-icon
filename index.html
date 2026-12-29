@@ -255,14 +255,13 @@ header.nav{position:relative;background:#fff;border:0}
 @media(prefers-reduced-motion:reduce){.explore-btn.tap,.explore-btn:active{animation:none}}
 .hero-sub b{color:var(--fg);font-variant-numeric:tabular-nums}
 
-/* 品牌设计：纯图片瀑布流（花瓣网风格，无文字卡片，自适应列数） */
-.waterfall{max-width:1440px;margin:0 auto;padding:20px 20px 60px;columns:6 190px;column-gap:8px}
-.wf-card{break-inside:avoid;margin:0 0 8px;border-radius:10px;overflow:hidden;background:var(--secondary);cursor:pointer;transition:transform .18s ease,box-shadow .18s ease}
-.wf-card:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(0,0,0,.10)}
-.wf-card img{width:100%;height:auto;display:block;object-fit:contain}
-@media(max-width:1100px){.waterfall{columns:5 170px}}
-@media(max-width:760px){.waterfall{columns:3 130px}}
-@media(max-width:480px){.waterfall{columns:2 120px}}
+/* 品牌设计：Pinterest 风格自适应瀑布流（最短列分配、纯图片、紧密间距） */
+.pin-grid{display:flex;align-items:flex-start;gap:10px;max-width:1600px;margin:0 auto;padding:16px 20px 60px}
+.pin-col{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px}
+.pin-card{display:block;width:100%;border:0;padding:0;border-radius:12px;overflow:hidden;background:var(--secondary);cursor:pointer;transition:transform .18s ease,box-shadow .18s ease}
+.pin-card:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(0,0,0,.12)}
+.pin-card img{width:100%;height:auto;display:block;object-fit:contain}
+@media(max-width:760px){.pin-grid{gap:8px;padding:10px 10px 40px}.pin-col{gap:8px}}
 /* ---------- filter bar ---------- */
 
 /* ---------- icon wall grid ---------- */
@@ -1565,9 +1564,10 @@ const DEFAULT_SEARCH_TRY=['冥想类产品图标','可爱动物吉祥物 IP','�
 const searchExamples=()=>{const a=DB&&DB.settings&&DB.settings.searchExamples;return Array.isArray(a)&&a.length?a:DEFAULT_SEARCH_EXAMPLES};
 const searchTry=()=>{const a=DB&&DB.settings&&DB.settings.searchTry;return Array.isArray(a)&&a.length?a:DEFAULT_SEARCH_TRY};
 const DEFAULT_APP_TAB_ORDER=['all','indie','category','color','style','type','designer','sort'];
-const DEFAULT_BRAND_TAB_ORDER=['all','industry','brandstyle','brandcolor','brandsort'];
+const DEFAULT_BRAND_TAB_ORDER=['all','industry','brandcolor','brandstyle','brandsort'];
 const APP_TAB_LABELS={all:'全部图标',indie:'独立开发者',category:'分类',color:'配色',style:'风格',type:'平台',designer:'设计师',sort:'排序'};
-const BRAND_TAB_LABELS={all:'全部品牌',industry:'行业',brandstyle:'品牌风格',brandcolor:'配色',brandsort:'排序'};
+const BRAND_TAB_LABELS={all:'全部图标',industry:'分类',brandstyle:'风格',brandcolor:'配色',brandsort:'排序'};
+const tabLabels=(saved,def)=>{const out=Object.assign({},def);if(saved&&typeof saved==='object')for(const k of Object.keys(def))if(typeof saved[k]==='string'&&saved[k].trim())out[k]=saved[k].trim().slice(0,20);return out};
 const cleanTabOrder=(arr,def)=>{
   const src=Array.isArray(arr)?arr:[],seen=new Set(),out=[];
   for(const k of src)if(def.includes(k)&&!seen.has(k)){seen.add(k);out.push(k)}
@@ -1595,6 +1595,8 @@ function freshDB(){
     if(b.settings.homeCategoryCount===undefined)b.settings.homeCategoryCount=8;
     b.settings.filterTabOrder=cleanTabOrder(b.settings.filterTabOrder,DEFAULT_APP_TAB_ORDER);
     b.settings.brandFilterOrder=cleanTabOrder(b.settings.brandFilterOrder,DEFAULT_BRAND_TAB_ORDER);
+    b.settings.appTabLabels=tabLabels(b.settings.appTabLabels,APP_TAB_LABELS);
+    b.settings.brandTabLabels=tabLabels(b.settings.brandTabLabels,BRAND_TAB_LABELS);
     if(!Array.isArray(b.brandDesigns))b.brandDesigns=[];
     b.version=5;return b;
   }
@@ -1603,7 +1605,7 @@ function freshDB(){
     suggestions:[],about:clone(ABOUT_DEFAULT),
     activity:[{at:nowISO(),text:'已创建空白图标库，等待添加内容'}],
     security:publicSecurity(),
-    settings:{lang:'zh',platform:'ios',brandLogo:META_BRAND_LOGO||DEFAULT_BRAND_LOGO,homeCategoryCount:8,searchExamples:clone(DEFAULT_SEARCH_EXAMPLES),searchTry:clone(DEFAULT_SEARCH_TRY),filterTabOrder:clone(DEFAULT_APP_TAB_ORDER),brandFilterOrder:clone(DEFAULT_BRAND_TAB_ORDER)},brandDesigns:[],version:5
+    settings:{lang:'zh',platform:'ios',brandLogo:META_BRAND_LOGO||DEFAULT_BRAND_LOGO,homeCategoryCount:8,searchExamples:clone(DEFAULT_SEARCH_EXAMPLES),searchTry:clone(DEFAULT_SEARCH_TRY),filterTabOrder:clone(DEFAULT_APP_TAB_ORDER),brandFilterOrder:clone(DEFAULT_BRAND_TAB_ORDER),appTabLabels:clone(APP_TAB_LABELS),brandTabLabels:clone(BRAND_TAB_LABELS)},brandDesigns:[],version:5
   };
 }
 
@@ -1670,7 +1672,9 @@ async function loadExternalSiteDB(){
     ensureCategories();ensureStyles();ensureTypes();normalizeDBCategories();
     if(DB.settings.homeCategoryCount===undefined)DB.settings.homeCategoryCount=8;
 DB.settings.filterTabOrder=cleanTabOrder(DB.settings.filterTabOrder,DEFAULT_APP_TAB_ORDER);
-DB.settings.brandFilterOrder=cleanTabOrder(DB.settings.brandFilterOrder,DEFAULT_BRAND_TAB_ORDER);
+DB.settings.brandFilterOrder=cleanTabOrder(JSON.stringify(DB.settings.brandFilterOrder)===JSON.stringify(['all','industry','brandstyle','brandcolor','brandsort'])?DEFAULT_BRAND_TAB_ORDER:DB.settings.brandFilterOrder,DEFAULT_BRAND_TAB_ORDER);
+DB.settings.appTabLabels=tabLabels(DB.settings.appTabLabels,APP_TAB_LABELS);
+DB.settings.brandTabLabels=tabLabels(DB.settings.brandTabLabels,BRAND_TAB_LABELS);
 if(!Array.isArray(DB.brandDesigns))DB.brandDesigns=[];
     /* 覆盖成功后写回 localStorage：否则访客（尤其手机）每次打开都从旧的残缺快照
        重新起步，一旦 fetch 又被缓存卡住就永远停在旧数据量。写回后一次更新即持久生效。 */
@@ -1689,7 +1693,9 @@ if(!DB.security)DB.security=clone(SECURITY_DEFAULT);
 ensureCategories();ensureStyles();ensureTypes();normalizeDBCategories();
 if(DB.settings.homeCategoryCount===undefined)DB.settings.homeCategoryCount=8;
 DB.settings.filterTabOrder=cleanTabOrder(DB.settings.filterTabOrder,DEFAULT_APP_TAB_ORDER);
-DB.settings.brandFilterOrder=cleanTabOrder(DB.settings.brandFilterOrder,DEFAULT_BRAND_TAB_ORDER);
+DB.settings.brandFilterOrder=cleanTabOrder(JSON.stringify(DB.settings.brandFilterOrder)===JSON.stringify(['all','industry','brandstyle','brandcolor','brandsort'])?DEFAULT_BRAND_TAB_ORDER:DB.settings.brandFilterOrder,DEFAULT_BRAND_TAB_ORDER);
+DB.settings.appTabLabels=tabLabels(DB.settings.appTabLabels,APP_TAB_LABELS);
+DB.settings.brandTabLabels=tabLabels(DB.settings.brandTabLabels,BRAND_TAB_LABELS);
 if(!Array.isArray(DB.brandDesigns))DB.brandDesigns=[];
 const LOCAL_QUOTA=5*1024*1024; /* 实测 Chrome/Safari 本地存储上限约 5 MiB 字符 */
 
@@ -2576,8 +2582,13 @@ function brandFilterOptions(list){
     const m=new Map();for(const b of list){const v=String(b[key]||'').trim();if(v)m.set(v,(m.get(v)||0)+1)}
     return Array.from(m.entries()).map(([v,n])=>({v,n})).sort((a,b)=>b.n-a.n);
   };
+  const colorCount=()=>{
+    const m=new Map();
+    for(const b of list)for(const c of String(b.palette||'').split(/[,，、\s]+/).filter(Boolean))m.set(c,(m.get(c)||0)+1);
+    return Array.from(m.entries()).map(([v,n])=>({v,n})).sort((a,b)=>b.n-a.n);
+  };
   return {
-    industry:count('industry'),brandstyle:count('style'),brandcolor:count('color'),
+    industry:count('industry'),brandstyle:count('style'),brandcolor:colorCount(),
     brandsort:[{v:'new',label:'最新上传'},{v:'name',label:'名称 A-Z'}]
   };
 }
@@ -2585,7 +2596,7 @@ function filteredBrandDesigns(p){
   let list=(DB.brandDesigns||[]).slice();
   if(p.get('industry'))list=list.filter(b=>b.industry===p.get('industry'));
   if(p.get('brandstyle'))list=list.filter(b=>b.style===p.get('brandstyle'));
-  if(p.get('brandcolor'))list=list.filter(b=>b.color===p.get('brandcolor'));
+  if(p.get('brandcolor'))list=list.filter(b=>String(b.palette||'').split(/[,，、\s]+/).includes(p.get('brandcolor')));
   if(p.get('brandsort')==='name')list.sort((a,b)=>String(a.name).localeCompare(String(b.name),'zh'));
   else list.sort((a,b)=>(b.ts||0)-(a.ts||0));
   if(BRAND_EXPLORE.on&&!p.get('brandsort'))list=seededShuffle(list,BRAND_EXPLORE.seed);
@@ -2593,11 +2604,38 @@ function filteredBrandDesigns(p){
 }
 function brandWaterfallHTML(list){
   if(!list.length)return '<div class="empty"><div class="icons">'+Array.from({length:5},()=>'<span class="empty-tile"></span>').join('')+'</div><div style="font-size:17px;font-weight:600">还没有品牌设计</div><p class="muted small" style="margin-top:4px">在后台「品牌设计」中上传，发布后会出现在这里。</p></div>';
-  return '<div class="waterfall">'+list.map(b=>`<div class="wf-card"><img src="${esc(asset(b.url||b.thumbUrl))}" alt="${esc(b.name||'品牌设计')}" loading="lazy"></div>`).join('')+'</div>';
+  return '<div class="pin-grid" id="brand-pin-grid">'+list.map(b=>`<button type="button" class="pin-card" title="${esc(b.name||'品牌设计')}"><img src="${esc(asset(b.url||b.thumbUrl))}" alt="${esc(b.name||'品牌设计')}" loading="lazy"></button>`).join('')+'</div>';
+}
+/* Pinterest 式排布：按当前宽度定列数，每张卡片放进当前最短的列，保持左到右的阅读顺序 */
+function layoutPinGrid(el,minColW,finalPass){
+  if(!el||!el.isConnected)return;
+  const old=el.querySelectorAll('.pin-col');
+  const cards=Array.from(el.querySelectorAll('.pin-card'));
+  old.forEach(c=>c.remove());
+  const gap=innerWidth<=760?8:10;
+  const w=el.clientWidth||innerWidth-40;
+  const cols=Math.max(2,Math.min(8,Math.floor((w+gap)/(minColW+gap))));
+  const colEls=Array.from({length:cols},()=>{const d=document.createElement('div');d.className='pin-col';el.appendChild(d);return d});
+  const colW=(w-gap*(cols-1))/cols,heights=new Array(cols).fill(0);
+  cards.forEach(card=>{
+    let k=0;for(let i=1;i<cols;i++)if(heights[i]<heights[k])k=i;
+    colEls[k].appendChild(card);
+    const im=card.querySelector('img'),r=(im&&im.naturalWidth&&im.naturalHeight)?(im.naturalHeight/im.naturalWidth):1.25;
+    heights[k]+=colW*r+gap;
+  });
+  /* 图片解码完成后按真实宽高比再排一次，保证列高均衡 */
+  if(finalPass)return; /* 仅在首次布局等待图片解码后按真实宽高比重排一次 */
+  let pending=cards.length;
+  cards.forEach(card=>{
+    const im=card.querySelector('img');if(!im)return;
+    const done=()=>{if(--pending===0)layoutPinGrid(el,minColW,true)};
+    if(im.complete&&im.naturalWidth)done();
+    else{im.addEventListener('load',done,{once:true});im.addEventListener('error',done,{once:true})}
+  });
 }
 function brandFilterNav(p){
-  const tab=p.get('tab')||'all',order=cleanTabOrder(DB.settings.brandFilterOrder,DEFAULT_BRAND_TAB_ORDER);
-  const row1=order.map(k=>`<button class="f-pill ${tab===k?'on':''}" data-act="ftab" data-v="${k}">${BRAND_TAB_LABELS[k]}</button>`).join('');
+  const tab=p.get('tab')||'all',order=cleanTabOrder(DB.settings.brandFilterOrder,DEFAULT_BRAND_TAB_ORDER),labels=tabLabels(DB.settings.brandTabLabels,BRAND_TAB_LABELS);
+  const row1=order.map(k=>`<button class="f-pill ${tab===k?'on':''}" data-act="ftab" data-v="${k}">${esc(labels[k])}</button>`).join('');
   let row2='';
   if(tab!=='all'){
     const opts=brandFilterOptions(DB.brandDesigns||[]),key=tab,cur=p.get(key);
@@ -2609,8 +2647,8 @@ function brandFilterNav(p){
 }
 function filterNav(p){
   const tab=homeTab(p),more=p.get('more')==='1';
-  const order=cleanTabOrder(DB.settings.filterTabOrder,DEFAULT_APP_TAB_ORDER);
-  const tabs=order.map(k=>[k,APP_TAB_LABELS[k]]);
+  const order=cleanTabOrder(DB.settings.filterTabOrder,DEFAULT_APP_TAB_ORDER),labels=tabLabels(DB.settings.appTabLabels,APP_TAB_LABELS);
+  const tabs=order.map(k=>[k,labels[k]]);
   const row1=tabs.map(([k,label])=>`<button class="f-pill ${tab===k?'on':''}" data-act="ftab" data-v="${k}">${label}</button>`).join('');
   let row2='';
   if(tab!=='all'&&tab!=='indie'&&!isBrandView(p)){
@@ -2735,6 +2773,7 @@ function viewHome(){
   const p=route().p;
   if(isBrandView(p)){
     $('#view').innerHTML=brandHeroHTML()+brandFilterNav(p)+`<div id="grid">${brandWaterfallHTML(filteredBrandDesigns(p))}</div>`;
+    layoutPinGrid($('#brand-pin-grid'),190);
     return;
   }
   const icons=orderedIcons(p);
@@ -3812,6 +3851,8 @@ window.addEventListener('resize',()=>{
         if(!(SITE_DB_LOADING&&!DB.apps.length)&&icons.length>HOME_BATCH.limit)wireHomeSentinel();
         window.scrollTo(0,y);
       }
+    }else if(isBrandView(route().p)){
+      layoutPinGrid($('#brand-pin-grid'),190,true);
     }
   },180);
 });

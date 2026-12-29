@@ -510,6 +510,39 @@ html[data-theme="dark"] .mot-stage .mot-demo{background:#1e1e1c}
 .mot-demo.play-toast{animation:motDemoToast calc(var(--toast-dur)/var(--mot-speed)) var(--ease-out) both}
 .mot-demo.play-fade{animation:motDemoFade 160ms ease both}
 @media(prefers-reduced-motion:reduce){.mot-demo.play-menu,.mot-demo.play-panel,.mot-demo.play-filter,.mot-demo.play-toast{animation:motDemoFade 160ms ease both}}
+/* 品牌设计管理：与前台一致的 Pinterest 最短列瀑布流 */
+.pin-grid{display:flex;align-items:flex-start;gap:10px;max-width:1600px;margin:0 auto;padding:14px 16px 40px}
+.pin-col{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px}
+.pin-card{display:block;width:100%;border:0;padding:0;border-radius:12px;overflow:hidden;background:var(--secondary);cursor:pointer;transition:transform .18s ease,box-shadow .18s ease}
+.pin-card:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(0,0,0,.12)}
+.pin-card img{width:100%;height:auto;display:block;object-fit:contain}
+.brand-form{max-width:720px}
+.brand-preview{width:180px;height:180px;border-radius:20px;background:var(--secondary);display:flex;align-items:center;justify-content:center;overflow:hidden;padding:12px}
+.brand-preview img{max-width:100%;max-height:100%;object-fit:contain}
+/* 品牌设计上传/编辑详情页：名称为唯一必填，其余字段均可选
+   独立详情工作台布局（左侧大图预览 + 右侧表单 + 底部操作栏），区别于列表瀑布流 */
+.brand-detail-wrap{max-width:1040px;margin:0 auto}
+.brand-crumb{display:flex;align-items:center;gap:8px;font-size:12.5px;color:#8a8a8a;margin-bottom:14px}
+.brand-crumb a{color:#555;text-decoration:none;cursor:pointer}.brand-crumb a:hover{text-decoration:underline}
+.brand-detail-card{display:grid;grid-template-columns:320px 1fr;gap:28px;background:#fff;border:1px solid var(--border);border-radius:18px;padding:28px;box-shadow:0 6px 24px rgba(0,0,0,.04)}
+.brand-detail-left{display:flex;flex-direction:column;gap:12px}
+.brand-detail-preview{width:100%;aspect-ratio:1/1;border-radius:18px;background:var(--secondary);display:flex;align-items:center;justify-content:center;overflow:hidden;padding:18px;border:1px solid var(--border)}
+.brand-detail-preview img{max-width:100%;max-height:100%;object-fit:contain;display:block}
+.brand-detail-right{min-width:0}
+.brand-detail-right h2{font-size:17px;margin:0 0 4px;font-weight:700}
+.brand-detail-right .desc{font-size:12.5px;color:#888;margin:0 0 18px}
+.brand-field-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}
+.brand-detail-actions{display:flex;align-items:center;gap:10px;margin-top:22px;padding-top:18px;border-top:1px solid var(--border)}
+@media(max-width:760px){.brand-detail-card{grid-template-columns:1fr;padding:18px}.brand-field-grid{grid-template-columns:1fr}}
+/* 品牌设计详情页组件规范与 APP 详情页一致 */
+.back{background:none;border:0;padding:0;cursor:pointer;line-height:inherit;font-family:inherit;font-size:14px;color:var(--muted)}
+.back:hover{color:var(--fg)}
+.detail-title{font-size:24px;font-weight:700;letter-spacing:-.03em;margin:2px 0 3px;line-height:1.2}
+.icon-palette{display:flex;flex-direction:row;flex-wrap:wrap;align-items:flex-start;gap:10px;overflow:visible;padding:2px 0 8px}
+.swatch{flex:0 0 auto;min-width:86px;border:1px solid var(--border);background:#fff;border-radius:11px;padding:7px;display:flex;flex-direction:column;gap:7px;transition:border-color .2s,transform .2s;cursor:pointer}
+.swatch i{display:block;width:100%;height:46px;border-radius:7px;border:1px solid rgba(0,0,0,.06)}
+.swatch span{font-size:11px;color:var(--muted);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;text-align:center;letter-spacing:.01em}
+.swatch:hover{border-color:var(--accent);transform:translateY(-2px)}
 </style>
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="logo icon">
@@ -912,9 +945,10 @@ function readBakedDB(){
 const DEFAULT_SEARCH_EXAMPLES=['蓝色玻璃质感的记账类app','日记 App，叶子或月亮','大眼睛的可爱猫咪吉祥物，俏皮一点','极简黑白线条的阅读器'];
 const DEFAULT_SEARCH_TRY=['冥想类产品图标','可爱动物吉祥物 IP','枯白啃设计的图标'];
 const DEFAULT_APP_TAB_ORDER=['all','indie','category','color','style','type','designer','sort'];
-const DEFAULT_BRAND_TAB_ORDER=['all','industry','brandstyle','brandcolor','brandsort'];
+const DEFAULT_BRAND_TAB_ORDER=['all','industry','brandcolor','brandstyle','brandsort'];
 const APP_TAB_LABELS={all:'全部图标',indie:'独立开发者',category:'分类',color:'配色',style:'风格',type:'平台',designer:'设计师',sort:'排序'};
-const BRAND_TAB_LABELS={all:'全部品牌',industry:'行业',brandstyle:'品牌风格',brandcolor:'配色',brandsort:'排序'};
+const BRAND_TAB_LABELS={all:'全部图标',industry:'分类',brandstyle:'风格',brandcolor:'配色',brandsort:'排序'};
+const tabLabels=(saved,def)=>{const out=Object.assign({},def);if(saved&&typeof saved==='object')for(const k of Object.keys(def))if(typeof saved[k]==='string'&&saved[k].trim())out[k]=saved[k].trim().slice(0,20);return out};
 const cleanTabOrder=(arr,defOrder)=>{
   const src=Array.isArray(arr)?arr:[],seen=new Set(),out=[];
   for(const k of src)if(defOrder.includes(k)&&!seen.has(k)){seen.add(k);out.push(k)}
@@ -934,6 +968,8 @@ function freshDB(){
     if(b.settings.homeCategoryCount===undefined)b.settings.homeCategoryCount=8;
     b.settings.filterTabOrder=cleanTabOrder(b.settings.filterTabOrder,DEFAULT_APP_TAB_ORDER);
     b.settings.brandFilterOrder=cleanTabOrder(b.settings.brandFilterOrder,DEFAULT_BRAND_TAB_ORDER);
+    b.settings.appTabLabels=tabLabels(b.settings.appTabLabels,APP_TAB_LABELS);
+    b.settings.brandTabLabels=tabLabels(b.settings.brandTabLabels,BRAND_TAB_LABELS);
     if(!Array.isArray(b.brandDesigns))b.brandDesigns=[];
     if(!Array.isArray(b.settings.searchExamples)||!b.settings.searchExamples.length)b.settings.searchExamples=clone(DEFAULT_SEARCH_EXAMPLES);
     if(!Array.isArray(b.settings.searchTry)||!b.settings.searchTry.length)b.settings.searchTry=clone(DEFAULT_SEARCH_TRY);
@@ -944,7 +980,7 @@ function freshDB(){
     suggestions:[],about:clone(ABOUT_DEFAULT),
     activity:[{at:nowISO(),text:'已创建空白图标库，等待添加内容'}],
     security:publicSecurity(),
-    settings:{lang:'zh',platform:'ios',brandLogo:META_BRAND_LOGO||DEFAULT_BRAND_LOGO,homeCategoryCount:8,searchExamples:clone(DEFAULT_SEARCH_EXAMPLES),searchTry:clone(DEFAULT_SEARCH_TRY),filterTabOrder:clone(DEFAULT_APP_TAB_ORDER),brandFilterOrder:clone(DEFAULT_BRAND_TAB_ORDER)},brandDesigns:[],version:5
+    settings:{lang:'zh',platform:'ios',brandLogo:META_BRAND_LOGO||DEFAULT_BRAND_LOGO,homeCategoryCount:8,searchExamples:clone(DEFAULT_SEARCH_EXAMPLES),searchTry:clone(DEFAULT_SEARCH_TRY),filterTabOrder:clone(DEFAULT_APP_TAB_ORDER),brandFilterOrder:clone(DEFAULT_BRAND_TAB_ORDER),appTabLabels:clone(APP_TAB_LABELS),brandTabLabels:clone(BRAND_TAB_LABELS)},brandDesigns:[],version:5
   };
 }
 
@@ -1032,7 +1068,9 @@ if(!DB.security)DB.security=clone(SECURITY_DEFAULT);
 ensureCategories();ensureStyles();ensureTypes();normalizeDBCategories();
 if(DB.settings.homeCategoryCount===undefined)DB.settings.homeCategoryCount=8;
 DB.settings.filterTabOrder=cleanTabOrder(DB.settings.filterTabOrder,DEFAULT_APP_TAB_ORDER);
-DB.settings.brandFilterOrder=cleanTabOrder(DB.settings.brandFilterOrder,DEFAULT_BRAND_TAB_ORDER);
+DB.settings.brandFilterOrder=cleanTabOrder(JSON.stringify(DB.settings.brandFilterOrder)===JSON.stringify(['all','industry','brandstyle','brandcolor','brandsort'])?DEFAULT_BRAND_TAB_ORDER:DB.settings.brandFilterOrder,DEFAULT_BRAND_TAB_ORDER);
+DB.settings.appTabLabels=tabLabels(DB.settings.appTabLabels,APP_TAB_LABELS);
+DB.settings.brandTabLabels=tabLabels(DB.settings.brandTabLabels,BRAND_TAB_LABELS);
 if(!Array.isArray(DB.brandDesigns))DB.brandDesigns=[];
 if(!Array.isArray(DB.settings.searchExamples)||!DB.settings.searchExamples.length)DB.settings.searchExamples=clone(DEFAULT_SEARCH_EXAMPLES);
 if(!Array.isArray(DB.settings.searchTry)||!DB.settings.searchTry.length)DB.settings.searchTry=clone(DEFAULT_SEARCH_TRY);
@@ -3868,34 +3906,48 @@ function offlineMasterHTML(){
   return body;
 }
 /* 两套筛选项自由排序：拖拽 + 上下移，数据存 DB.settings.filterTabOrder / brandFilterOrder */
+/* 两套筛选项自由排序 + 文案编辑：拖拽 / 上下移 / 行内改名，实时预览前台胶囊 */
 function initTabOrder(){
-  const panels=[['app','APP',DEFAULT_APP_TAB_ORDER,APP_TAB_LABELS],['brand','品牌设计',DEFAULT_BRAND_TAB_ORDER,BRAND_TAB_LABELS]];
-  for(const [kind,title,defOrder,labels] of panels){
+  const panels=[['app','APP',DEFAULT_APP_TAB_ORDER,APP_TAB_LABELS,'appTabLabels'],['brand','品牌设计',DEFAULT_BRAND_TAB_ORDER,BRAND_TAB_LABELS,'brandTabLabels']];
+  for(const [kind,title,defOrder,defLabels,labelKey] of panels){
     const key=kind==='app'?'filterTabOrder':'brandFilterOrder';
     const listEl=document.getElementById('to-list-'+kind),prevEl=document.getElementById('to-prev-'+kind);
     if(!listEl)continue;
+    const collectLabels=()=>{
+      const saved=Object.assign({},defLabels);
+      listEl.querySelectorAll('.sort-item').forEach(it=>{
+        const v=it.querySelector('.sort-label')?.value.trim();
+        if(v)saved[it.dataset.k]=v.slice(0,20);
+      });
+      DB.settings[labelKey]=saved;return saved;
+    };
     const draw=()=>{
-      const order=cleanTabOrder(DB.settings[key],defOrder);
+      const order=cleanTabOrder(DB.settings[key],defOrder),labels=tabLabels(DB.settings[labelKey],defLabels);
       listEl.innerHTML=order.map((k,i)=>`<div class="sort-item" draggable="true" data-k="${k}">
-        <span class="grip">⋮⋮</span><b>${esc(labels[k])}</b><span class="key">${k}</span>
-        <span class="mv"><button data-m="up" data-i="${i}" ${i===0?'disabled':''}>↑</button><button data-m="down" data-i="${i}" ${i===order.length-1?'disabled':''}>↓</button></span></div>`).join('');
-      if(prevEl)prevEl.innerHTML=order.map(k=>`<span class="f-pill">${esc(labels[k])}</span>`).join('');
+        <span class="grip">⋮⋮</span>
+        <input class="input sort-label" data-k="${k}" value="${esc(labels[k])}" style="width:110px;padding:5px 8px;font-size:12.5px;flex:0 0 auto" maxlength="20" aria-label="筛选项文案">
+        <span class="key">${k}</span>
+        <span class="mv" style="margin-left:auto"><button data-m="up" data-i="${i}" ${i===0?'disabled':''}>↑</button><button data-m="down" data-i="${i}" ${i===order.length-1?'disabled':''}>↓</button></span></div>`).join('');
+      const preview=()=>{if(prevEl)prevEl.innerHTML=order.map(k=>`<span class="f-pill">${esc(tabLabels(collectLabels(),defLabels)[k])}</span>`).join('')};
+      preview();
+      listEl.querySelectorAll('.sort-label').forEach(inp=>inp.addEventListener('input',preview));
       let dragKey=null;
       listEl.querySelectorAll('.sort-item').forEach(item=>{
         item.addEventListener('dragstart',()=>{dragKey=item.dataset.k;item.classList.add('drag')});
         item.addEventListener('dragend',()=>item.classList.remove('drag'));
         item.addEventListener('dragover',e=>{e.preventDefault();item.classList.add('over')});
         item.addEventListener('dragleave',()=>item.classList.remove('over'));
-        item.addEventListener('drop',e=>{e.preventDefault();item.classList.remove('over');
+        item.addEventListener('drop',e=>{e.preventDefault();item.classList.remove('over');collectLabels();
           const arr=cleanTabOrder(DB.settings[key],defOrder),f=arr.indexOf(dragKey),t=arr.indexOf(item.dataset.k);
           if(f<0||t<0||f===t)return;arr.splice(f,1);arr.splice(t,0,dragKey);DB.settings[key]=arr;draw()});
       });
       listEl.querySelectorAll('.mv button').forEach(b=>b.onclick=()=>{
-        const arr=cleanTabOrder(DB.settings[key],defOrder),i=+b.dataset.i,j=b.dataset.m==='up'?i-1:i+1;
+        collectLabels();const arr=cleanTabOrder(DB.settings[key],defOrder),i=+b.dataset.i,j=b.dataset.m==='up'?i-1:i+1;
         if(j<0||j>=arr.length)return;[arr[i],arr[j]]=[arr[j],arr[i]];DB.settings[key]=arr;draw();
       });
     };
     draw();
+    listEl.addEventListener('input',()=>collectLabels());
   }
 }
 function viewAdminSettings(){
@@ -4102,35 +4154,108 @@ function viewAdminDesigners(){
 }
 /* ---------- 后台：品牌设计上传与管理 ---------- */
 async function readBrandImage(file){
+  let url,thumbUrl,w=262,h=262;
   if(file.type==='image/svg+xml'||/\.svg$/i.test(file.name)){
-    const data=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=rej;fr.readAsDataURL(file)});
-    return {url:data,thumbUrl:data};
+    url=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=rej;fr.readAsDataURL(file)});
+    thumbUrl=url;
+    const d=await new Promise(res=>{const im=new Image();im.onload=()=>res({w:im.naturalWidth||300,h:im.naturalHeight||300});im.onerror=()=>res({w:300,h:300});im.src=url});
+    w=d.w;h=d.h;
+  }else{
+    const r=await readImage(file);
+    url=r.hdUrl||r.dataUrl;thumbUrl=r.dataUrl;
+    const d=await new Promise(res=>{const im=new Image();im.onload=()=>res({w:im.naturalWidth||262,h:im.naturalHeight||262});im.onerror=()=>res({w:262,h:262});im.src=url});
+    w=d.w;h=d.h;
   }
-  const r=await readImage(file);
-  return {url:r.hdUrl||r.dataUrl,thumbUrl:r.dataUrl};
+  let palette=[];try{palette=await paletteFromUrl(thumbUrl)}catch(e){palette=['#f0f0f0','#303030']}
+  return {url,thumbUrl,w,h,palette};
+}
+function paletteSwatchesHTML(pal){
+  const arr=Array.isArray(pal)?pal:String(pal||'').split(/[,，\s]+/).filter(Boolean);
+  return arr.length?arr.map(c=>`<button type="button" class="swatch" data-act="copyhex" data-c="${esc(c)}" title="点击复制 ${esc(c)}"><i style="background:${esc(c)}"></i><span>${esc(String(c).toUpperCase())}</span></button>`).join('')
+    :'<span class="small muted">上传图片后自动识别配色</span>';
+}
+function layoutAdminPinGrid(el,minColW,finalPass){
+  if(!el||!el.isConnected)return;
+  const old=el.querySelectorAll('.pin-col');
+  const cards=Array.from(el.querySelectorAll('.pin-card'));
+  old.forEach(c=>c.remove());
+  const gap=10,w=el.clientWidth||innerWidth-32;
+  const cols=Math.max(2,Math.min(8,Math.floor((w+gap)/(minColW+gap))));
+  const colEls=Array.from({length:cols},()=>{const d=document.createElement('div');d.className='pin-col';el.appendChild(d);return d});
+  const colW=(w-gap*(cols-1))/cols,heights=new Array(cols).fill(0);
+  cards.forEach(card=>{
+    let k=0;for(let i=1;i<cols;i++)if(heights[i]<heights[k])k=i;
+    colEls[k].appendChild(card);
+    const im=card.querySelector('img'),r=(im&&im.naturalWidth&&im.naturalHeight)?(im.naturalHeight/im.naturalWidth):1.25;
+    heights[k]+=colW*r+gap;
+  });
+  if(finalPass)return;
+  let pending=cards.length;
+  cards.forEach(card=>{
+    const im=card.querySelector('img');if(!im)return;
+    const done=()=>{if(--pending===0)layoutAdminPinGrid(el,minColW,true)};
+    if(im.complete&&im.naturalWidth)done();
+    else{im.addEventListener('load',done,{once:true});im.addEventListener('error',done,{once:true})}
+  });
 }
 function viewAdminBrand(){
   const list=DB.brandDesigns||[];
-  adminShell('/admin/brand',`${adminHead('品牌设计','上传并管理品牌标志。前台「品牌设计」分类以花瓣网式纯图片瀑布流展示，品牌名称仅后台检索用，不显示在卡片上。','<button class="btn primary" data-act="uploadbrand">上传并添加</button>')}
-    <div class="panel"><h2>上传品牌设计</h2>
-      <p class="small">支持 SVG / PNG / WebP，建议透明背景；SVG 保留矢量清晰度，位图自动生成 1024px 原图与缩略图。上传后先入本机草稿，发布后访客可见。</p>
-      <div class="two-col">
-        <label class="field"><span>品牌名称（仅后台检索用）</span><input class="input" id="br-name" placeholder="如：Aura Studio"></label>
-        <label class="field"><span>行业</span><select class="input" id="br-industry"><option>科技</option><option>运动</option><option>餐饮</option><option>金融</option><option>汽车</option><option>设计</option><option>娱乐</option><option>其他</option></select></label>
-        <label class="field"><span>品牌风格</span><select class="input" id="br-style"><option>极简</option><option>字标</option><option>图形</option><option>线性</option><option>插画</option><option>渐变</option></select></label>
-        <label class="field"><span>主色</span><select class="input" id="br-color"><option>黑白</option><option>红</option><option>蓝</option><option>绿</option><option>橙</option><option>紫</option></select></label>
-      </div>
-      <label class="field"><span>Logo 文件</span><input class="input" id="br-file" type="file" accept="image/svg+xml,image/png,image/webp,image/jpeg"></label>
-      <div class="row wrap" style="gap:10px"><button class="btn primary" data-act="uploadbrand">上传并添加</button></div>
-    </div>
-    <div class="panel"><h2>已上传品牌设计 <span class="tiny">${list.length} 个</span></h2>
-      ${list.length?`<div class="row wrap" style="gap:12px">${list.map((b,i)=>`<div class="brand-admin-item" style="width:150px;border:1px solid var(--border);border-radius:10px;padding:10px;background:var(--bg)">
-        <div style="height:100px;display:flex;align-items:center;justify-content:center;background:var(--secondary);border-radius:8px;padding:8px"><img src="${esc(asset(b.url||b.thumbUrl))}" alt="${esc(b.name)}" style="max-width:100%;max-height:100%;object-fit:contain"></div>
-        <div style="font-size:12.5px;font-weight:600;margin-top:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(b.name||'未命名')}</div>
-        <div class="tiny muted">${esc(b.industry||'')} · ${esc(b.style||'')}</div>
-        <div class="row" style="gap:6px;margin-top:8px"><button class="btn sm" data-act="editbrand" data-v="${i}">编辑</button><button class="btn sm danger" data-act="delbrand" data-v="${i}">删除</button></div>
-      </div>`).join('')}</div>`:'<p class="small muted">还没有品牌设计，用上方表单上传第一枚。</p>'}
+  adminShell('/admin/brand',`${adminHead('品牌设计','点击任意图片进入详情页编辑或删除；前台以 Pinterest 式自适应瀑布流展示，仅显示图片。','<button class="btn primary" data-act="brandnew">上传</button>')}
+    <div class="panel">
+      <p class="small muted" style="margin:0 0 12px">共 ${list.length} 个品牌设计 · 点击图片进入编辑详情页</p>
+      ${list.length?`<div class="pin-grid" id="admin-pin-grid">${list.map(b=>`<button type="button" class="pin-card" data-act="branddetail" data-v="${esc(b.id)}" title="${esc(b.name||'未命名')}"><img src="${esc(asset(b.url||b.thumbUrl))}" alt="${esc(b.name||'品牌设计')}" loading="lazy"></button>`).join('')}</div>`
+        :'<p class="small muted">还没有品牌设计，点右上角「上传」添加第一枚。</p>'}
     </div>`);
+  if(list.length)layoutAdminPinGrid($('#admin-pin-grid'),190);
+}
+function viewAdminBrandEdit(id){
+  const isNew=id==='new';
+  const item=isNew?null:(DB.brandDesigns||[]).find(b=>b.id===id);
+  if(!isNew&&!item){viewAdminBrand();return}
+  window.__brandPendingPalette=null;
+  const v=item||{},action=isNew?'上传品牌设计':'编辑品牌设计';
+  adminShell('/admin/brand',`<div class="brand-detail-wrap">
+    <button type="button" class="back" data-act="brandback">← 返回品牌设计</button>
+    <h1 class="detail-title" style="margin-top:14px">${action}</h1>
+    <p class="small muted" style="margin:0 0 18px">除「品牌名称」外，其他字段全部为非必填；相关配色从图片自动识别，点击色块可复制色值。保存后先入本机草稿，点发布后访客可见。</p>
+    <div class="brand-detail-card">
+      <div class="brand-detail-left">
+        <div class="brand-detail-preview" id="bd-preview">${(v.url||v.thumbUrl)?`<img src="${esc(asset(v.url||v.thumbUrl))}" alt="预览">`:'<span class="tiny muted">图片预览</span>'}</div>
+        <label class="field" style="margin:0"><span>${isNew?'选择图片 *':'替换图片（不选则保留原图）'}</span>
+          <input class="input" id="bd-file" type="file" accept="image/svg+xml,image/png,image/webp,image/jpeg"></label>
+        <p class="tiny muted" style="margin:0">支持 SVG / PNG / WebP；SVG 保留矢量清晰度，位图自动生成 1024px 原图与缩略图。</p>
+        <div style="margin-top:10px"><div class="tiny" style="font-weight:600;margin-bottom:6px">相关配色（自动识别）</div>
+          <div class="icon-palette" id="bd-palette" title="点击色块复制色值">${paletteSwatchesHTML(v.palette||[])}</div></div>
+      </div>
+      <div class="brand-detail-right">
+        <label class="field"><span>品牌名称 *</span><input class="input" id="bd-name" value="${esc(v.name||'')}" placeholder="必填，如：Aura Studio"></label>
+        <div class="brand-field-grid">
+          <label class="field"><span>设计风格</span><input class="input" id="bd-style" value="${esc(v.style||'')}" placeholder="选填，如：极简 / 字标"></label>
+          <label class="field"><span>所属行业</span><input class="input" id="bd-industry" value="${esc(v.industry||'')}" placeholder="选填，如：科技 / 运动"></label>
+        </div>
+        <label class="field"><span>来源说明</span><textarea class="input" id="bd-source" rows="4" placeholder="选填，记录来源链接、版权或备注">${esc(v.source||'')}</textarea></label>
+        <div class="brand-detail-actions">
+          <button class="btn primary" data-act="brandsavedetail" data-v="${esc(isNew?'new':id)}">保存</button>
+          <button class="btn" data-act="brandback">返回列表</button>
+          ${isNew?'':'<button class="btn danger" style="margin-left:auto" data-act="branddeletedetail" data-v="'+esc(id)+'">删除</button>'}
+        </div>
+      </div>
+    </div>
+  </div>`);
+  const fi=$('#bd-file');
+  if(fi)fi.addEventListener('change',()=>{
+    const f=fi.files[0];if(!f)return;
+    const fr=new FileReader();
+    fr.onload=()=>{
+      const p=$('#bd-preview');if(p)p.innerHTML='<img src="'+fr.result+'" alt="预览">';
+      /* 与 APP 详情页一致：从图片自动量化配色并渲染色卡 */
+      paletteFromUrl(fr.result).then(pal=>{
+        const box=$('#bd-palette');if(box)box.innerHTML=paletteSwatchesHTML(pal);
+        window.__brandPendingPalette=pal;
+      }).catch(()=>{});
+    };
+    fr.readAsDataURL(f);
+  });
 }
 function viewAdminGate(){
   const st=CLOUD.probe,pending=st==='pending',fail=st==='fail';
@@ -4188,6 +4313,7 @@ function viewAdmin(path){
   else if(path==='/admin/about')viewAdminAbout();
   else if(path==='/admin/security')viewAdminSecurity();
   else if(path==='/admin/brand')viewAdminBrand();
+  else if(path.startsWith('/admin/brand/edit/'))viewAdminBrandEdit(decodeURIComponent(path.slice('/admin/brand/edit/'.length)));
   else if(path==='/admin/settings')viewAdminSettings();
   else viewAdminDashboard();
 }
@@ -4518,33 +4644,43 @@ document.addEventListener('click',e=>{
       if(!ex.length||!tr.length){toast('两类示例各至少保留 1 条');break}
       DB.settings.searchExamples=ex;DB.settings.searchTry=tr;
       log('更新搜索示例文案');save();toast('搜索示例已保存，发布后生效');render();break}
-    case 'saveapptaborder':{DB.settings.filterTabOrder=cleanTabOrder(DB.settings.filterTabOrder,DEFAULT_APP_TAB_ORDER);log('调整APP筛选项顺序');save();toast('APP 筛选项顺序已保存，发布后生效');render();break}
-    case 'resetapptaborder':{DB.settings.filterTabOrder=clone(DEFAULT_APP_TAB_ORDER);log('恢复APP筛选项默认顺序');save();toast('已恢复默认');render();break}
-    case 'savebrandtaborder':{DB.settings.brandFilterOrder=cleanTabOrder(DB.settings.brandFilterOrder,DEFAULT_BRAND_TAB_ORDER);log('调整品牌设计筛选项顺序');save();toast('品牌设计筛选项顺序已保存，发布后生效');render();break}
-    case 'resetbrandtaborder':{DB.settings.brandFilterOrder=clone(DEFAULT_BRAND_TAB_ORDER);log('恢复品牌设计筛选项默认顺序');save();toast('已恢复默认');render();break}
-    case 'uploadbrand':{
-      const name=$('#br-name')?.value.trim(),file=$('#br-file')?.files[0];
+    case 'saveapptaborder':{DB.settings.filterTabOrder=cleanTabOrder(DB.settings.filterTabOrder,DEFAULT_APP_TAB_ORDER);DB.settings.appTabLabels=tabLabels(DB.settings.appTabLabels,APP_TAB_LABELS);log('调整APP筛选项顺序与文案');save();toast('APP 筛选项已保存，发布后生效');render();break}
+    case 'resetapptaborder':{DB.settings.filterTabOrder=clone(DEFAULT_APP_TAB_ORDER);DB.settings.appTabLabels=clone(APP_TAB_LABELS);log('恢复APP筛选项默认');save();toast('已恢复默认');render();break}
+    case 'savebrandtaborder':{DB.settings.brandFilterOrder=cleanTabOrder(JSON.stringify(DB.settings.brandFilterOrder)===JSON.stringify(['all','industry','brandstyle','brandcolor','brandsort'])?DEFAULT_BRAND_TAB_ORDER:DB.settings.brandFilterOrder,DEFAULT_BRAND_TAB_ORDER);
+DB.settings.appTabLabels=tabLabels(DB.settings.appTabLabels,APP_TAB_LABELS);
+DB.settings.brandTabLabels=tabLabels(DB.settings.brandTabLabels,BRAND_TAB_LABELS);DB.settings.brandTabLabels=tabLabels(DB.settings.brandTabLabels,BRAND_TAB_LABELS);log('调整品牌设计筛选项顺序与文案');save();toast('品牌设计筛选项已保存，发布后生效');render();break}
+    case 'resetbrandtaborder':{DB.settings.brandFilterOrder=clone(DEFAULT_BRAND_TAB_ORDER);DB.settings.brandTabLabels=clone(BRAND_TAB_LABELS);log('恢复品牌设计筛选项默认');save();toast('已恢复默认');render();break}
+    case 'copyhex':copy(el.dataset.c);break
+    case 'brandnew':{go('/admin/brand/edit/new');break}
+    case 'brandback':{go('/admin/brand');break}
+    case 'branddetail':{go('/admin/brand/edit/'+encodeURIComponent(v));break}
+    case 'brandsavedetail':{
+      const isNew=v==='new';
+      const item=isNew?null:(DB.brandDesigns||[]).find(b=>b.id===v);
+      if(!isNew&&!item)break;
+      const name=$('#bd-name')?.value.trim();
       if(!name){toast('请填写品牌名称');break}
-      if(!file){toast('请选择 Logo 文件');break}
-      readBrandImage(file).then(({url,thumbUrl})=>{
-        DB.brandDesigns=DB.brandDesigns||[];
-        DB.brandDesigns.unshift({id:uid(),name,industry:$('#br-industry')?.value||'其他',
-          style:$('#br-style')?.value||'极简',color:$('#br-color')?.value||'黑白',url,thumbUrl,ts:Date.now()});
-        log('上传品牌设计：'+name);save();toast('品牌设计已上传，发布后访客可见');render();
-      }).catch(()=>toast('图片读取失败，请换一张图片'));
+      const rec=item||{id:uid(),ts:Date.now()};
+      rec.name=name;
+      rec.style=$('#bd-style')?.value.trim()||'';
+      rec.industry=$('#bd-industry')?.value.trim()||'';
+      rec.source=$('#bd-source')?.value.trim()||'';
+      const file=$('#bd-file')?.files[0];
+      if(!isNew&&!file&&window.__brandPendingPalette){rec.palette=window.__brandPendingPalette;window.__brandPendingPalette=null}
+      const finish=()=>{
+        if(isNew)DB.brandDesigns.unshift(rec);
+        log((isNew?'上传':'编辑')+'品牌设计：'+rec.name);save();toast('已保存，发布后访客可见');go('/admin/brand');
+      };
+      if(file)readBrandImage(file).then(({url,thumbUrl,w,h,palette})=>{rec.url=url;rec.thumbUrl=thumbUrl;rec.w=w;rec.h=h;rec.palette=palette;window.__brandPendingPalette=null;finish()})
+        .catch(()=>toast('图片读取失败，请换一张图片'));
+      else if(isNew)toast('请上传图片');
+      else finish();
       break}
-    case 'delbrand':{
-      const i=+v,item=(DB.brandDesigns||[])[i];if(!item)break;
+    case 'branddeletedetail':{
+      const i=(DB.brandDesigns||[]).findIndex(b=>b.id===v);if(i<0)break;
+      const item=DB.brandDesigns[i];
       if(!confirm('确定删除品牌设计「'+item.name+'」吗？'))break;
-      DB.brandDesigns.splice(i,1);log('删除品牌设计：'+item.name);save();toast('已删除');render();break}
-    case 'editbrand':{
-      const i=+v,item=(DB.brandDesigns||[])[i];if(!item)break;
-      const name=prompt('品牌名称',item.name);if(name===null)break;
-      item.name=name.trim()||item.name;
-      const ind=prompt('行业（科技/运动/餐饮/金融/汽车/设计/娱乐/其他）',item.industry||'其他');if(ind!==null)item.industry=ind.trim()||item.industry;
-      const st=prompt('品牌风格（极简/字标/图形/线性/插画/渐变）',item.style||'极简');if(st!==null)item.style=st.trim()||item.style;
-      const co=prompt('主色（黑白/红/蓝/绿/橙/紫）',item.color||'黑白');if(co!==null)item.color=co.trim()||item.color;
-      log('编辑品牌设计：'+item.name);save();toast('已更新');render();break}
+      DB.brandDesigns.splice(i,1);log('删除品牌设计：'+item.name);save();toast('已删除');go('/admin/brand');break}
     case 'resetsearchexamples':{
       DB.settings.searchExamples=clone(DEFAULT_SEARCH_EXAMPLES);DB.settings.searchTry=clone(DEFAULT_SEARCH_TRY);
       log('恢复默认搜索示例文案');save();toast('已恢复默认示例');render();break}
