@@ -126,3 +126,18 @@ test('节日版 Logo：变体级标注、空节日自动隐藏、同款网格与
   assert.ok(admin.includes('id="iu-festival"') && admin.includes('i.festival=$(\'#iu-festival\')?.value||null;'), '后台变体编辑可标注节日');
   assert.ok(admin.includes('function initFestivalAdmin(){') && admin.includes('id="fest-order-list"') && admin.includes('id="sort-order-list"'), '后台节日与排序选项管理');
 });
+
+test('图标更新日期独立字段，收录日期保留不共用', () => {
+  assert.ok(html.includes("date:{en:'Updated Date',zh:'更新日期'}"), '前台图标日期文案改为更新日期');
+  assert.ok(html.includes("updatedDate:ic.updatedDate||''"), '图标行带独立 updatedDate');
+  assert.ok(html.includes('function iconUpdateStamp(row){return Date.parse(row&&row.updatedDate||\'\')||editTime(row)}'), '按更新日期排序');
+  const cms = fs.readFileSync(new URL('./api/cms.js', import.meta.url), 'utf8');
+  assert.ok(cms.includes("updatedDate: ic.updatedDate || ''"), 'icons.json 输出 updatedDate');
+  const admin = fs.readFileSync(new URL('../admin.html', import.meta.url), 'utf8');
+  assert.ok(admin.includes('id="iu-date" value="${(i.updatedDate||\'\').slice(0,10)}"'), '编辑图标弹窗改更新日期');
+  assert.ok(admin.includes("i.updatedDate=$('#iu-date').value||'';"), '保存独立更新日期');
+  assert.ok(admin.includes("i.updatedDate=v||'';markIconUpdated(a,i);"), 'setIconDate 写更新日期');
+  assert.ok(admin.includes("i.updatedDate=updToday();i.updatedAt=nowISO();"), '换图推进更新日期');
+  assert.ok(admin.includes('date:collectedDateOf(a),updatedDate:'), '新增图标保留收录日期并另写更新日期');
+  assert.ok(admin.includes('function applyCollectionDate(a,d){'), '收录日期逻辑保留');
+});

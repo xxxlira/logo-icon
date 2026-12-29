@@ -647,7 +647,7 @@ const I = {
   appStore:{en:'App Store',zh:'App Store'},website:{en:'官网',zh:'官网'},
   developer:{en:'开发者',zh:'开发者'},designer:{en:'设计师',zh:'设计师'},
   category:{en:'分类',zh:'分类'},platform:{en:'类型',zh:'类型'},type:{en:'版本',zh:'版本'},
-  date:{en:'日期',zh:'日期'},palette:{en:'配色',zh:'配色'},variant:{en:'变体',zh:'变体'},
+  date:{en:'Updated Date',zh:'更新日期'},palette:{en:'配色',zh:'配色'},variant:{en:'变体',zh:'变体'},
   allVariants:{en:'全部变体',zh:'全部变体'},related:{en:'同类热门',zh:'同类热门'},
   knowDesigner:{en:'认识这位设计师？',zh:'认识这位设计师？'},
   suggestDesigner:{en:'推荐设计师',zh:'推荐设计师'},
@@ -2041,11 +2041,10 @@ function defaultIcon(a){return a.icons.find(i=>i.type==='default'&&!i.archivedAt
    两者取较大者；都没有时间记 0，排序时沉到最后。 */
 function iconTime(i){
   if(!i)return 0;
-  const dRaw=Date.parse(i.date||''),uRaw=Date.parse(i.updatedAt||'');
+  const dRaw=Date.parse(i.updatedDate||i.date||''),uRaw=Date.parse(i.updatedAt||'');
   const d=isNaN(dRaw)?0:dRaw,u=isNaN(uRaw)?0:uRaw;
-  /* 以卡片展示的日期 date 为主键：用户看到的「最新」就是这个日期。
-     updatedAt 只在 date 相同或缺失时细分，避免一次后台发布刷新了
-     updatedAt，就把日期更早的旧变体误判成最新。 */
+  /* 以图标更新日期 updatedDate 为主键：用户看到的「更新」就是这个日期。
+     updatedAt 只在日期相同或缺失时细分，收录日期不参与图标更新判断。 */
   if(!d)return u;
   const frac=(u>=d&&u<d+86400000)?(u-d)/86400000:0;
   return d+frac;
@@ -2112,12 +2111,12 @@ function browseIcons(){
     const ic=latestIcon(a);
     if(!ic||ic.archivedAt)continue;
     out.push({id:ic.id,url:ic.url,platform:ic.platform||'ios',type:ic.type||'default',
-      variantName:ic.variantName,date:ic.date,palette:ic.palette||[],
+      variantName:ic.variantName,date:ic.date,updatedDate:ic.updatedDate||'',palette:ic.palette||[],
       app:{slug:a.app.slug,name:a.app.name},
       categorySlugs:(a.app.categories||[]).map(c=>c.slug),
       designerSlug:ic.designer?.slug||null,developerSlug:a.app.developer?.slug||null,indie:!!a.app.indie,
       styleSlugs:iconStyles(ic),styleSlug:iconStyles(ic)[0]||null,isHistorical:!!ic.isHistorical,
-      uploadedAt:ic.date||a.date||'',          /* 上传/收录时间：首页默认排序 */
+      uploadedAt:ic.date||a.date||'',updatedDate:ic.updatedDate||'',          /* 上传/收录时间：首页默认排序 */
       updatedAt:ic.updatedAt||a.updatedAt||''}); /* 最近编辑时间：更新列表排序 */
   }
   return out;
@@ -2166,7 +2165,7 @@ function filterableIcons(){
   const out=[];
   for(const a of DB.apps)for(const ic of a.icons){
     if(ic.archivedAt)continue;
-    out.push({id:ic.id,url:ic.url,platform:ic.platform,type:ic.type,variantName:ic.variantName,date:ic.date,
+    out.push({id:ic.id,url:ic.url,platform:ic.platform,type:ic.type,variantName:ic.variantName,date:ic.date,updatedDate:ic.updatedDate||'',
       palette:ic.palette||[],app:{slug:a.app.slug,name:a.app.name},
       categorySlugs:(a.app.categories||[]).map(c=>c.slug),
       designerSlug:ic.designer?.slug||null,developerSlug:a.app.developer?.slug||null,indie:!!a.app.indie,
@@ -2559,7 +2558,7 @@ function pendingUpdateReviews(){
     const checked=a.updateCheckedAt||'';
     if(checked&&vd<=checked)continue;              // 已核查过该版本
     const ic=(a.icons||[])[0]||{};
-    const iconDate=ic.date||'';
+    const iconDate=ic.updatedDate||ic.date||'';
     if(iconDate&&vd<=iconDate)continue;            // 图标不早于版本，无需提醒
     out.push({slug:app.slug,name:app.name,vd,iconDate,version:a.latestVersion||'',
       storeUrl:app.storeUrl||'',artwork:a.latestArtworkUrl||''});
@@ -2910,7 +2909,7 @@ async function doImport(i){
       developer:{id:uid(),slug:safeSlug(r.developer,'developer'),name:r.developer},
       categories:[importCategory(r.genre)]},
       icons:[{id:uid(),url:enc.url,hdUrl:enc.hdUrl,platform:r.source==='gplay'?gplayTypeSlug():importPlatformSlug(r.entity),type:'default',
-        variantName:null,palette:enc.palette,date,isHistorical:false,styles:[],style:null,designer:null,
+        variantName:null,palette:enc.palette,date,updatedDate:date,isHistorical:false,styles:[],style:null,designer:null,
         updatedAt:now,enteredAt:now}],
       defaultIconUrl:enc.url,collectedAt:today,updatedAt:nowISO(),enteredAt:nowISO(),
       globalReleaseDate:r.globalDate||'',lastVersionReleaseDate:r.versionDate||'',latestVersion:r.version||''});
@@ -3596,7 +3595,7 @@ function iconEditHTML(a,i){
         ${i.festival?`<span class="tag" title="节日变体">${esc(i.festival)}</span>`:''}
         ${i.archivedAt?'<span class="status archived">已归档</span>':''}
       </div>
-      <div class="icon-edit-meta">${esc(i.designer?.name||'未署名设计师')} · ${esc(styleLabel(i))} · ${esc((i.date||'').slice(0,10)||'未填日期')}</div>
+      <div class="icon-edit-meta">${esc(i.designer?.name||'未署名设计师')} · ${esc(styleLabel(i))} · ${esc((i.updatedDate||'').slice(0,10))||'未填更新日期'}</div>
       <div class="icon-edit-pal">${(i.palette||[]).slice(0,6).map(c=>`<i class="icon-swatch" title="${esc(c)}" style="background:${esc(c)}"></i>`).join('')}</div>
       <div class="icon-edit-actions">
         <button class="btn sm" data-act="updateicon" data-slug="${esc(a.app.slug)}" data-icon="${esc(i.id)}">换图</button>
@@ -3633,8 +3632,8 @@ function setIconType(slug,id,v){
 }
 function setIconDate(slug,id,v){
   const a=appBySlug(slug),i=a?.icons.find(x=>x.id===id);if(!i)return;
-  i.date=v||'';markIconUpdated(a,i);
-  log('修改 '+a.app.name+' 的图标日期');save();toast('日期已保存');
+  i.updatedDate=v||'';markIconUpdated(a,i);
+  log('修改 '+a.app.name+' 的图标更新日期');save();toast('更新日期已保存');
 }
 /* 收录日期的权威值是 app.collectedAt（首次收录日），主图标的 date 只是它的同步副本。
    录入时间是 enteredAt，编辑时间是带时分秒的 updatedAt。上线日不参与这两项排序。
@@ -3694,7 +3693,7 @@ function addIconModal(slug){
     <p class="small muted">上传图片后会自动提取配色。</p>
     ${dropzoneHTML({id:'ai-file',label:'图标文件',hint:'选中后先预览，添加时才会压缩并提取配色'})}
     <div class="form-row"><label class="field"><span>变体名称 <span class="hint">例如：节日限定</span></span><input class="input" id="ai-variant" placeholder="留空表示默认图标"></label>
-    <label class="field"><span>日期</span><input class="input" type="date" id="ai-date" value="${updToday()}"></label></div>
+    <label class="field"><span>更新日期</span><input class="input" type="date" id="ai-date" value="${updToday()}"></label></div>
     <div class="form-row"><label class="field"><span>类型</span><select class="input" id="ai-platform">${typeOptions(defaultTypeSlug())}</select></label>
     <label class="field"><span>设计师</span><select class="input" id="ai-designer"><option value="">无</option>${selectOptions(DB.designers,'','name','slug')}</select></label></div>
     <label class="field"><span>图标风格 <span class="hint">可多选</span></span></label>${styleCheckboxes([],'ai-styles')}
@@ -3709,7 +3708,7 @@ async function saveAddIcon(slug){
   preserveEntryTime(a);
   const now=nowISO();
   const newIcon={id:uid(),url:r.dataUrl,hdUrl:r.hdUrl,platform:$('#ai-platform').value,type:variant?'variant':'default',variantName:variant||null,
-    palette:r.palette,date:$('#ai-date').value||'',isHistorical:false,...styleFields(checkedValues('ai-styles')),
+    palette:r.palette,date:collectedDateOf(a),updatedDate:$('#ai-date').value||updToday(),isHistorical:false,...styleFields(checkedValues('ai-styles')),
     designer:d?{id:d.id,slug:d.slug,name:d.name,avatarUrl:d.avatarUrl,twitter:d.twitter,website:d.website}:null,
     enteredAt:now};
   a.icons.push(newIcon);markIconUpdated(a,newIcon);log('为 '+a.app.name+' 添加图标');save(newIcon);closeModal();toast('图标已添加');viewAdminAppEdit(slug);
@@ -3735,7 +3734,7 @@ async function saveUpdateIcon(slug,iconId){
   /* 第 63 轮：只改这一枚变体，绝不把新图写进其它变体；并单独记该图标的更新时间 */
   const dup=(a.icons||[]).some(x=>x!==i&&(String(x.url||'')===r.dataUrl||String(x.hdUrl||'')===r.hdUrl));
   preserveEntryTime(a);
-  i.url=r.dataUrl;i.hdUrl=r.hdUrl;i.palette=r.palette;i.updatedAt=nowISO();
+  i.url=r.dataUrl;i.hdUrl=r.hdUrl;i.palette=r.palette;i.updatedDate=updToday();i.updatedAt=nowISO();
   if(wasDefault||!a.defaultIconUrl)a.defaultIconUrl=r.dataUrl;
   a.updatedAt=i.updatedAt;
   log('更新 '+a.app.name+' 的图标图片'+(dup?'（与另一枚变体图片相同）':''));
@@ -3747,7 +3746,7 @@ function iconUpdate(slug,iconId){
     <div class="row" style="gap:14px;margin-bottom:14px">${imgTag(i.url,'',a.app.name).replace('<img','<img style="width:72px;height:72px;border-radius:22.37%;object-fit:cover"')}
       <div><div class="small muted">${esc(a.app.name)}</div><div class="tiny muted">${esc(i.id)}</div></div></div>
     <label class="field"><span>变体名称</span><input class="input" id="iu-variant" value="${esc(i.variantName||'')}" placeholder="例如：节日限定"></label>
-    <div class="form-row"><label class="field"><span>日期</span><input class="input" type="date" id="iu-date" value="${(i.date||'').slice(0,10)}"></label>
+    <div class="form-row"><label class="field"><span>更新日期</span><input class="input" type="date" id="iu-date" value="${(i.updatedDate||'').slice(0,10)}" placeholder="图标更新日期，与收录日期独立"></label>
     <label class="field"><span>版本</span><select class="input" id="iu-type"><option value="default" ${i.type==='default'?'selected':''}>默认</option><option value="variant" ${i.type==='variant'?'selected':''}>变体</option><option value="historical" ${i.type==='historical'?'selected':''}>历史版本</option></select></label></div>
     <label class="field"><span>类型</span><select class="input" id="iu-platform">${typeOptions(i.platform||defaultTypeSlug())}</select></label>
     <label class="field"><span>节日标注（仅本变体，选填）</span><select class="input" id="iu-festival"><option value="">无（不参与节日筛选）</option>${(DB.settings.festivals||DEFAULT_FESTIVALS).map(f=>`<option value="${esc(f)}" ${i.festival===f?'selected':''}>${esc(f)}</option>`).join('')}</select></label>
@@ -3759,7 +3758,7 @@ function saveIconUpdate(slug,id){
   const a=appBySlug(slug),i=a?.icons.find(x=>x.id===id);if(!i)return;
   const v=$('#iu-variant').value.trim(),type=$('#iu-type').value;
   if(type==='variant'&&!v){toast('请填写变体名称');return}
-  i.variantName=v||null;i.type=type;i.date=$('#iu-date').value||'';i.platform=$('#iu-platform').value;
+  i.variantName=v||null;i.type=type;i.updatedDate=$('#iu-date').value||'';i.platform=$('#iu-platform').value;
   i.festival=$('#iu-festival')?.value||null;
   const dslug=$('#iu-designer')?.value||'';
   const dsg=DB.designers.find(x=>x.slug===dslug);
