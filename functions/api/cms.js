@@ -50,7 +50,10 @@ const MAX_BODY = 20 * 1024 * 1024;
    commit、tree、patch 以及最后一批额外写 site-db.json，30 张图会贴近上限并触发
    "Too many subrequests"。降到 20 后每批约 30 次子请求，留出安全余量。
    图片更多时拆成多次调用，中间批次用 [CI Skip] 跳过 Pages 构建，最后一批写清单。 */
-const BATCH_SIZE = 30;  /* 并发创建 blob 后每批约 35 次子请求，仍在免费版 50 次上限内 */
+const BATCH_SIZE = 20;  /* 并发创建 blob，每批约 26 次子请求，给 GET 重试留余量 */
+/* 最终提交除图片外还要写 manifest/site-db/shell/icons/llms/route/sitemap 等 ~13 个文件，
+   因此最后一批最多带 14 张图：28 个 blob + 6 次元数据请求 ≈ 34 次子请求，远低于免费版 50 上限。 */
+const FINAL_IMAGE_CAP = 14;
 /* 一次「发布到线上」生成唯一 pubId，随每个批次一起提交。
    跨境链路下响应可能在回程丢失，前端重试同一个 pubId：
    - 清单已是本次发布的结果 → 直接返回成功，绝不重复写入、不重复触发构建；
@@ -1229,9 +1232,9 @@ async function handlePost(ctx) {
     /* 进度条用的总数：增量模式下要加上前面批次已上传的数量 */
     const totalForUI = incremental ? Math.max(remaining + offset, Number(body.total) || 0) : remaining;
 
-    /* 图片超出单次调用预算时，只写这一批图片；前端会带着 next 再发一次请求。
-       每个批次是一次独立的 Worker 调用，20 张图时子请求数约 30 次。 */
-    const needChunk = remaining > BATCH_SIZE && (incremental || offset < remaining);
+    /* 图片超出批次预算，或最后一批会与生成文件叠加触碰 50 子请求上限时，
+       先单独以 [CI Skip] 批次写图片；前端带着 next 继续发下一批。 */
+    const needChunk = (remaining > BATCH_SIZE || remaining > FINAL_IMAGE_CAP) && (incremental || offset < remaining);
     if (needChunk) {
       const slice = incremental ? images.slice(0, BATCH_SIZE) : images.slice(offset, offset + BATCH_SIZE);
       const next = incremental ? offset + slice.length : Math.min(offset + BATCH_SIZE, remaining);
@@ -1274,7 +1277,7 @@ async function handlePost(ctx) {
     for (const [path, text] of Object.entries(buildSitemapFiles(norm))) {
       published.push({ path, base64: utf8ToB64(text) });
     }
-    const items = (remaining > BATCH_SIZE ? [] : images).concat(removals)
+    const items = (needChunk ? [] : images).concat(removals)
       .concat(homeIcon ? [homeIcon] : []).concat(published);
     /* 第 57 轮 R02：纯文字保存不再加 [CI Skip]。
        Cloudflare Pages 会 omit that deployment，导致线上 HTML 落后仓库一次编辑；
@@ -1289,7 +1292,7 @@ async function handlePost(ctx) {
       skippedBuild, total: totalForUI, deduped, protectedIcons: merge.kept || 0,
       deletedSlugs: merge.deletedSlugs || [], deleted: merge.deleted || {},
       refs: images.map(f => f.ref).filter(Boolean), mapped, dupes,
-      chunks: remaining > BATCH_SIZE ? Math.ceil(remaining / BATCH_SIZE) : 0,
+      chunks: needChunk ? Math.ceil(remaining / BATCH_SIZE) : 0,
       serverMs: Date.now() - saveT0 });
   }
   return json({ error: '未知操作' }, 400);
@@ -1303,7 +1306,7 @@ function friendlyError(e) {
   if (/GitHub 404/.test(s)) return 'GitHub 仓库或文件读取失败（404）：请确认令牌已授权 xxxlira/logo-icon，且 main 分支存在。';
   if (/GitHub 409|GitHub 422/.test(s)) return 'GitHub 提交冲突（409/422）：可能有另一个发布正在写入，请等 10 秒后点「重试发布」，系统会自动核对，不会重复提交。';
   if (/GitHub 5\d\d/.test(s)) return 'GitHub 服务暂时不可用（5xx）：请稍后点「重试发布」。';
-  if (/too many subrequests/i.test(s)) return 'Cloudflare Worker 单次调用子请求超限：已把每批图片降到 20 张，请重新部署后端后点「重试发布」；草稿不会丢失。';
+  if (/too many subrequests/i.test(s)) return 'Cloudflare Worker 单次调用子请求超限：已把每批图片降到 20 张、最终提交最多带 14 张图；请点「重试发布」，系统会自动核对线上状态，草稿不会丢失。';
   if (/fetch failed|failed to fetch|networkerror|network error|load failed|ENOTFOUND|EAI_AGAIN/i.test(s)) return '连接 GitHub 失败（跨境链路抖动）：请直接点「重试发布」，系统会自动核对线上是否其实已写入成功。草稿仍保留在本机。';
   if (/abort|timed out|timeout|连接超时/i.test(s)) return '连接 GitHub 超时：跨境链路抖动，请直接点「重试发布」，系统会自动核对线上是否其实已写入成功。';
   return s;
