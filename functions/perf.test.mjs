@@ -58,7 +58,7 @@ test('发布提速：前置等待缩短 + 并发写 blob + 目录树缓存', () 
   assert.ok(admin.includes('CMS_GET_TIMEOUT=15000;') && admin.includes('PRE_VERIFY_TIMEOUT=12000'), 'GET 超时缩短');
   assert.ok(!admin.includes("cmsGet('session',PRE_SESSION_TIMEOUT).catch(e=>{preErr=e;return null}),\n      verifyPublish(pubId),\n      alreadySynced()"), '前置核对不再下载 1.1MB 清单');
   assert.ok(admin.includes('if(!(o.refs&&o.refs.length))await alignPublishedImages();'), '发布成功后不再重复拉清单');
-  assert.ok(cms.includes('const BATCH_SIZE = 20;') && cms.includes('const CONC = 5;'), '并发写 blob 且单批 20 张');
+  assert.ok(cms.includes('const BATCH_SIZE = 16;') && cms.includes('const CONC = 5;'), '并发写 blob 且单批 16 张');
   assert.ok(cms.includes('async function repoTree(env)'), '目录树缓存');
 });
 
@@ -72,8 +72,8 @@ test('详情页变体丝滑切换（无缩放）+ 变体名称', () => {
 
 test('发布批次控制最终提交子请求不超 Cloudflare 50 上限', () => {
   const cms = fs.readFileSync(new URL('./api/cms.js', import.meta.url), 'utf8');
-  assert.ok(cms.includes('const BATCH_SIZE = 20;'), '每批图片降到 20 张');
-  assert.ok(cms.includes('const FINAL_IMAGE_CAP = 14;'), '最终提交最多带 14 张图');
+  assert.ok(cms.includes('const BATCH_SIZE = 16;'), '每批图片降到 16 张');
+  assert.ok(cms.includes('const FINAL_IMAGE_CAP = 10;'), '最终提交最多带 10 张图');
   assert.ok(cms.includes('remaining > BATCH_SIZE || remaining > FINAL_IMAGE_CAP'), '超限先走 [CI Skip] 图片批');
   assert.ok(cms.includes('const items = (needChunk ? [] : images)'), '最终批只写剩余图片');
 });
