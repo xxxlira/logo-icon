@@ -83,3 +83,8 @@ test('前后台变体均按图标更新日期从大到小排列', () => {
   const admin = fs.readFileSync(new URL('../admin.html', import.meta.url), 'utf8');
   assert.ok(admin.includes("a.icons.slice().sort((x,y)=>iconTime(y)-iconTime(x)).map(i=>iconEditHTML(a,i))"), '后台变体按更新日期降序');
 });
+
+test('变体切换不被规范URL的序号覆盖（?icon=id 精确定位）', () => {
+  assert.ok(!html.includes("idx>1?'/'+idx:''"), '规范URL不再追加1基序号路径段');
+  assert.ok(html.includes('旧版 /apps/name/N 链接仍由 route() 兼容解析'), '保留旧数字链接兼容');
+});

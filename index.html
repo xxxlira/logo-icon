@@ -3695,13 +3695,6 @@ function appFromRouteName(name){
 }
 function canonicalizeAppUrl(a){
   if(!a||FILE_MODE)return;
-  const {p}=route();
-  const all=(a.icons||[]).filter(i=>!i.archivedAt);
-  let idx=0;
-  const iconParam=p.get('icon');
-  if(iconParam&&/^\d+$/.test(String(iconParam)))idx=+iconParam;
-  else if(iconParam)idx=all.findIndex(i=>i.id===iconParam)+1;
-  if(!(idx>1))idx=0;
   const parts=(location.pathname||'/').split('/').filter(Boolean);
   let lang='';
   if(parts[0]&&parts[0]!=='apps'){
@@ -3709,7 +3702,10 @@ function canonicalizeAppUrl(a){
     if(I18N.list().some(L=>L[0]===code))lang=parts[0];
   }
   const fx=parts.indexOf('fxdev')>=0;
-  let path=(lang?'/'+lang:'')+'/apps/'+encodeURIComponent(a.app.slug)+(idx>1?'/'+idx:'');
+  /* 变体一律用 ?icon=<id> 精确定位，不再追加 1 基序号路径段：
+     变体按更新日期排序后，序号会随排序变化，追加 /N 会覆盖 ?icon=<id> 导致切错图标。
+     旧版 /apps/name/N 链接仍由 route() 兼容解析。 */
+  let path=(lang?'/'+lang:'')+'/apps/'+encodeURIComponent(a.app.slug);
   if(fx)path+='/fxdev';
   let cur=location.pathname||'/';
   if(cur.length>1)cur=cur.replace(/\/+$/,'');
