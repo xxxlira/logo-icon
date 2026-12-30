@@ -2869,18 +2869,27 @@ function viewSearchResults(q){
   const query=String(q||'').trim();
   /* 消费本次搜索由 /api/ai/chat 解析出的结构化条件（模型或本地兜底）；直接打开链接时只走本地解析 */
   const pending=AI_RESULT;AI_RESULT=null;
-  const aiHint=(pending&&pending.q===query)?pending:null;
-  const aiQ=aiHint&&aiHint.query||null;
-  /* 直接打开 / 刷新结果页时没有内存里的解析结果：补发一次同样的接口请求，回来后就地重渲染 */
-  if(!aiHint&&!SEARCH_ASYNC[query]){
-    SEARCH_ASYNC[query]=1;
-    fetch('/api/ai/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:query})})
-      .then(r=>r.ok?r.json():null).then(d=>{
-        if(!d||!d.query)return;
-        AI_RESULT={q:query,query:d.query,engine:d.engine||(d.ai?'ai':'local'),model:d.model||'',items:Array.isArray(d.items)?d.items:[]};
-        try{if(route().p.get('q')===query)viewSearchResults(query)}catch(e){}
-      }).catch(()=>{});
+  let aiHint=(pending&&pending.q===query)?pending:null;
+  /* 本次搜索的结果按搜索词缓存在内存里：从详情页返回、切换语言、重新渲染时直接复用，
+     不会再退回到旧的本地兜底列表（那正是「返回后变成全部 logo 页」的原因）。 */
+  if(aiHint&&Array.isArray(aiHint.items))SEARCH_CACHE[query]={query:aiHint.query||null,engine:aiHint.engine||'local',model:aiHint.model||'',items:aiHint.items};
+  if(!aiHint&&SEARCH_CACHE[query])aiHint=Object.assign({q:query},SEARCH_CACHE[query]);
+  /* 直接打开 / 刷新 / 从详情返回且缓存缺失时，先展示加载态再补请求一次，避免旧兜底列表闪现 */
+  if(!aiHint&&!SEARCH_FAIL[query]){
+    if(!SEARCH_ASYNC[query]){
+      SEARCH_ASYNC[query]=1;
+      fetch('/api/ai/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:query})})
+        .then(r=>r.ok?r.json():null).then(d=>{
+          if(!d||!d.query)throw new Error('bad');
+          const r={query:d.query,engine:d.engine||(d.ai?'ai':'local'),model:d.model||'',items:Array.isArray(d.items)?d.items:[]};
+          SEARCH_CACHE[query]=r;AI_RESULT=Object.assign({q:query},r);
+          try{if(route().p.get('q')===query)viewSearchResults(query)}catch(e){}
+        }).catch(()=>{SEARCH_ASYNC[query]=0;SEARCH_FAIL[query]=1;try{if(route().p.get('q')===query)viewSearchResults(query)}catch(e){}});
+    }
+    $('#view').innerHTML=`<div class="page wide sr-page"><div class="sr-top"><div class="sr-kicker"><span class="sr-ai">AI</span> 搜索结果</div><h1 class="sr-title">${esc(query)}</h1><div class="sr-meta">正在理解你的描述…</div></div></div>`;
+    return;
   }
+  const aiQ=aiHint&&aiHint.query||null;
   const rawTerms=query.split(/[\s,，。、]+/).filter(Boolean);
   const icons=browseIcons();
   const rowStyles=i=>i.styleSlugs||i.styles||[];
@@ -3425,7 +3434,7 @@ const localPushRecent=q=>{
     localStorage.setItem(HIST_KEY,JSON.stringify(arr.slice(0,30)));
   }catch(e){}
 };
-let SERVER_RECENT=[],AI_RESULT=null;const SEARCH_ASYNC={};
+let SERVER_RECENT=[],AI_RESULT=null;const SEARCH_ASYNC={},SEARCH_CACHE={},SEARCH_FAIL={};
 const fetchRecent=async()=>{
   const r=await fetch('/api/recent',{cache:'no-store'});
   if(!r.ok)throw new Error('recent '+r.status);
@@ -3510,6 +3519,7 @@ function appSearchModal(){
       if(!ct.includes('application/json'))throw new Error('服务暂不可用');
       const d=await r.json();
       AI_RESULT={q:v,query:d&&d.query||null,engine:d&&d.engine||(d&&d.ai?'ai':'local'),model:d&&d.model||'',items:d&&Array.isArray(d.items)?d.items:[]};
+      SEARCH_CACHE[v]={query:AI_RESULT.query,engine:AI_RESULT.engine,model:AI_RESULT.model,items:AI_RESULT.items};
       if(my!==seq)return;
       /* 精确应用名直达详情页；Otherwise 显示搜索结果页 */
       const exact=findExactApp(v);

@@ -61,6 +61,14 @@ test('最近搜索按访客IP读取，无固定兜底词', () => {
   assert.ok(api.includes('private, no-store'), '禁止共享缓存串号');
 });
 
+test('搜索结果缓存：从详情返回直接复用结果，不退回旧兜底列表', () => {
+  assert.ok(index.includes('SEARCH_CACHE[query]={query:aiHint.query'), '按搜索词缓存接口结果');
+  assert.ok(index.includes('if(!aiHint&&SEARCH_CACHE[query])aiHint=Object.assign({q:query},SEARCH_CACHE[query])'), '返回/重渲染时从缓存恢复');
+  assert.ok(index.includes('SEARCH_CACHE[v]={query:AI_RESULT.query'), '弹窗搜索成功即写入缓存');
+  assert.ok(index.includes("$('#view').innerHTML=`<div class=\"page wide sr-page\"><div class=\"sr-top\"><div class=\"sr-kicker\"><span class=\"sr-ai\">AI</span> 搜索结果</div>") || index.includes('正在理解你的描述…</div></div></div>`;'), '缓存缺失时先显示加载态');
+  assert.ok(index.includes('SEARCH_FAIL[query]=1'), '接口失败后允许回退旧本地解析，不无限重试');
+});
+
 test('结果页与AI检索：风格字段口径修复+颜色识别+逐级放宽，保证有结果', () => {
   assert.ok(index.includes('const rowStyles=i=>i.styleSlugs||i.styles||[]'), 'browseIcons 行用 styleSlugs 匹配风格');
   assert.ok(index.includes('const QUERY_COLORS='), '识别中文/英文颜色词');
@@ -79,6 +87,6 @@ test('Workers AI 接入：模型解析结果驱动前台结果页', () => {
   assert.ok(ai.includes("response_format: { type: 'json_object' }"), 'JSON 模式');
   assert.ok(ai.includes("engine = 'workers-ai'"), '标记模型引擎');
   assert.ok(index.includes('AI_RESULT={q:v,query:d&&d.query||null'), '前台保存模型解析条件');
-  assert.ok(index.includes('const aiHint=(pending&&pending.q===query)?pending:null'), '结果页消费模型条件');
+  assert.ok(index.includes('let aiHint=(pending&&pending.q===query)?pending:null'), '结果页消费模型条件');
   assert.ok(index.includes("engine==='workers-ai'?'Workers AI · '"), '展示引擎来源');
 });
