@@ -77,3 +77,9 @@ test('发布批次控制最终提交子请求不超 Cloudflare 50 上限', () =>
   assert.ok(cms.includes('remaining > BATCH_SIZE || remaining > FINAL_IMAGE_CAP'), '超限先走 [CI Skip] 图片批');
   assert.ok(cms.includes('const items = (needChunk ? [] : images)'), '最终批只写剩余图片');
 });
+
+test('前后台变体均按图标更新日期从大到小排列', () => {
+  assert.ok(html.includes("all=a.icons.filter(i=>!i.archivedAt).sort((x,y)=>iconTime(y)-iconTime(x))"), '前台全部变体按更新日期降序');
+  const admin = fs.readFileSync(new URL('../admin.html', import.meta.url), 'utf8');
+  assert.ok(admin.includes("a.icons.slice().sort((x,y)=>iconTime(y)-iconTime(x)).map(i=>iconEditHTML(a,i))"), '后台变体按更新日期降序');
+});

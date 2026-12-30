@@ -3173,7 +3173,7 @@ function smoothDetailSwap(prevSrc){
 function viewApp(slug){
   const prevMain=$('#detail-main img'),prevSrc=prevMain?(prevMain.currentSrc||prevMain.src||''):'';
   const a=appBySlug(slug);if(!a){view404();return}
-  const p=route().p,all=a.icons.filter(i=>!i.archivedAt);
+  const p=route().p,all=a.icons.filter(i=>!i.archivedAt).sort((x,y)=>iconTime(y)-iconTime(x)); /* 全部变体按更新日期从大到小 */
   /* appPath 生成的是 1 基序号（/apps/name/2），老链接也可能直接带图标 id；
      两种都要认，否则更新页/首页点变体只会换地址，大图仍是第一枚。 */
   const iconParam=p.get('icon');
