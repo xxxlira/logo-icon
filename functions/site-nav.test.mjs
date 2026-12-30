@@ -62,3 +62,11 @@ test('固定 Logo 悬停投影限制在圆形内', () => {
   assert.ok(html.includes('bl-glow'), '保留晶体微光层');
   assert.ok(html.includes('.brand:hover .bl-glow{opacity:.42;transform:scale(1.12)}'), '悬停光晕调淡且不外扩');
 });
+
+test('顶部搜索框背景与悬停色与导航按钮一致', () => {
+  assert.ok(html.includes('border-radius:22px;background:rgba(0,0,0,.05);color:#8a8a8a;font-size:14px;text-align:left;transition:background .15s,color .15s}'), '搜索框底色同 .nav-link');
+  assert.ok(html.includes('.nav-search-btn:hover{background:rgba(0,0,0,.08);color:#262626}'), '浅色悬停同 .nav-link:hover');
+  assert.ok(html.includes('html[data-theme="dark"] .nav-search-btn,\nhtml[data-theme="dark"] .nav.menu-open .nav-search-btn{background:rgba(255,255,255,.06);color:#bdbdb6}'), '深色底色同 .nav-link');
+  assert.ok(html.includes('html[data-theme="dark"] .nav-search-btn:hover{background:rgba(255,255,255,.12);color:#f4f4f2}'), '深色悬停同 .nav-link:hover');
+  assert.ok(!html.includes('.nav-search-btn:hover{background:#fff'), '浅色悬停不再用纯白');
+});
