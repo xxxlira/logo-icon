@@ -2871,6 +2871,16 @@ function viewSearchResults(q){
   const pending=AI_RESULT;AI_RESULT=null;
   const aiHint=(pending&&pending.q===query)?pending:null;
   const aiQ=aiHint&&aiHint.query||null;
+  /* 直接打开 / 刷新结果页时没有内存里的解析结果：补发一次同样的接口请求，回来后就地重渲染 */
+  if(!aiHint&&!SEARCH_ASYNC[query]){
+    SEARCH_ASYNC[query]=1;
+    fetch('/api/ai/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:query})})
+      .then(r=>r.ok?r.json():null).then(d=>{
+        if(!d||!d.query)return;
+        AI_RESULT={q:query,query:d.query,engine:d.engine||(d.ai?'ai':'local'),model:d.model||'',items:Array.isArray(d.items)?d.items:[]};
+        try{if(route().p.get('q')===query)viewSearchResults(query)}catch(e){}
+      }).catch(()=>{});
+  }
   const rawTerms=query.split(/[\s,，。、]+/).filter(Boolean);
   const icons=browseIcons();
   const rowStyles=i=>i.styleSlugs||i.styles||[];
@@ -2925,7 +2935,8 @@ function viewSearchResults(q){
   const appNames=new Set(icons.map(i=>String(i.app&&i.app.name||'').toLowerCase()));
   const explained=rawTerms.filter(t=>!(hitAliases.some(a=>t.includes(a))&&queryColorWords.some(w=>t.includes(w))));
   const aiWords=aiQ&&Array.isArray(aiQ.keywords)?aiQ.keywords:[];
-  for(const t of hitAliases.concat(queryColorWords,aiWords,explained)){
+  const termSource=(aiQ&&Array.isArray(aiQ.labels)&&aiQ.labels.length)?aiQ.labels:hitAliases.concat(queryColorWords,aiWords,explained);
+  for(const t of termSource){
     const k=t.toLowerCase();
     if(k&&!seen.has(k)&&!appNames.has(k)){seen.add(k);terms.push(t)}
   }
@@ -2951,6 +2962,12 @@ function viewSearchResults(q){
   for(const level of levels){
     const hit=level.reduce((arr,key)=>arr.filter(P[key]),icons);
     if(hit.length){list=hit.length>1?hit.slice().sort((a,b)=>score(b)-score(a)):hit;break}
+  }
+  /* 接口按相关度打分排序后的结果优先：直接按 slug 映射回前台的图标行 */
+  if(aiHint&&Array.isArray(aiHint.items)&&aiHint.items.length){
+    const bySlug=new Map(icons.map(r=>[r.app&&r.app.slug,r]));
+    const aiList=aiHint.items.map(it=>bySlug.get(it&&it.slug)).filter(Boolean);
+    if(aiList.length)list=aiList;
   }
   if(list.length>120)list=list.slice(0,120); /* 兜底全量时只渲染前 120 枚，保持结果页流畅 */
   const engineTitle=aiHint?(aiHint.engine==='workers-ai'?'Workers AI · '+(aiHint.model||'')
@@ -3408,7 +3425,7 @@ const localPushRecent=q=>{
     localStorage.setItem(HIST_KEY,JSON.stringify(arr.slice(0,30)));
   }catch(e){}
 };
-let SERVER_RECENT=[],AI_RESULT=null;
+let SERVER_RECENT=[],AI_RESULT=null;const SEARCH_ASYNC={};
 const fetchRecent=async()=>{
   const r=await fetch('/api/recent',{cache:'no-store'});
   if(!r.ok)throw new Error('recent '+r.status);
@@ -3492,7 +3509,7 @@ function appSearchModal(){
       const ct=r.headers.get('content-type')||'';
       if(!ct.includes('application/json'))throw new Error('服务暂不可用');
       const d=await r.json();
-      AI_RESULT={q:v,query:d&&d.query||null,engine:d&&d.engine||(d&&d.ai?'ai':'local'),model:d&&d.model||''};
+      AI_RESULT={q:v,query:d&&d.query||null,engine:d&&d.engine||(d&&d.ai?'ai':'local'),model:d&&d.model||'',items:d&&Array.isArray(d.items)?d.items:[]};
       if(my!==seq)return;
       /* 精确应用名直达详情页；Otherwise 显示搜索结果页 */
       const exact=findExactApp(v);

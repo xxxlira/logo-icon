@@ -68,7 +68,9 @@ test('结果页与AI检索：风格字段口径修复+颜色识别+逐级放宽�
   assert.ok(index.includes("const levels=["), '逐级放宽约束');
   assert.ok(index.includes('if(list.length>120)list=list.slice(0,120)'), '兜底展示上限');
   assert.ok(index.includes('(icon.styleSlugs||icon.styleLabels||icon.styles||[])'), '文本匹配覆盖风格字段');
-  assert.ok(ai.includes("['style', 'color'], ['color', 'text'], ['style'], ['color'], ['text'], [],"), 'AI API 逐级放宽兜底');
+  assert.ok(ai.includes('function scoreIcon('), 'AI API 打分排序');
+  assert.ok(ai.includes('const bestBySlug = new Map()'), 'AI API 同应用去重后再收紧候选');
+  assert.ok(ai.includes('const COLOR_WORDS = ['), 'AI API 颜色词表');
 });
 
 test('Workers AI 接入：模型解析结果驱动前台结果页', () => {
