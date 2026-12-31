@@ -3247,7 +3247,7 @@ function viewApp(slug){
     </div>
     <div class="divider"></div>
     <h2>${bi('allVariants')}</h2>
-    <div class="variant-row">${all.map(i=>{const vt=i.updatedAt||i.date||a.updatedAt;return `<a class="variant-card ${i.id===ic?.id?'active':''}" href="#${appPath(slug,i.id)}" title="${esc(i.variantName||'默认')} · 更新 ${esc(fmtUpd(vt))}" data-updated="${esc(fmtUpd(i.updatedAt||a.updatedAt))}"><span class="variant-thumb">${imgTag(i.url,'',a.app.name,true)}</span><span class="variant-name">${esc(i.variantName||'默认')}</span><span class="variant-time">${esc(fmtVariantTime(vt))}</span></a>`}).join('')}</div>
+    <div class="variant-row">${all.map(i=>{const vt=i.updatedDate||i.date||i.updatedAt||a.updatedAt;return `<a class="variant-card ${i.id===ic?.id?'active':''}" href="#${appPath(slug,i.id)}" title="${esc(i.variantName||'默认')} · 更新 ${esc(fmtVariantTime(vt))}" data-updated="${esc(fmtVariantTime(vt))}"><span class="variant-thumb">${imgTag(i.url,'',a.app.name,true)}</span><span class="variant-name">${esc(i.variantName||'默认')}</span><span class="variant-time">${esc(fmtVariantTime(vt))}</span></a>`}).join('')}</div>
     ${promoImagesSection(a)}
     ${relatedImagesSection(a)}
     <div class="meta-grid">
