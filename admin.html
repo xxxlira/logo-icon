@@ -3355,12 +3355,26 @@ function viewAdminApps(){
     </div>
     ${table}`);
   const qEl=$('#app-q');
-  if(qEl)qEl.addEventListener('input',e=>{
-    const keep=captureAppsAside();
-    ADMIN.appQuery=e.target.value;ADMIN.appPage=1;ADMIN.selectedApps.clear();
-    const pos=e.target.selectionStart;viewAdminApps();restoreAppsAside(keep);
-    const n=$('#app-q');if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(err){}}
-  });
+  if(qEl){
+    /* 中文/五笔等输入法组合输入（composition）期间绝不能重建 DOM，否则候选会把拼音/编码直接上屏或丢字；
+       组合结束后再筛选，普通输入也做 120ms 防抖，避免每个按键整页重绘。 */
+    let composing=false,qTimer=0;
+    const applyQ=()=>{
+      const cur=$('#app-q'),val=cur?cur.value:(qEl.value||'');
+      const pos=cur&&cur.selectionStart!=null?cur.selectionStart:val.length;
+      const keep=captureAppsAside();
+      ADMIN.appQuery=val;ADMIN.appPage=1;ADMIN.selectedApps.clear();
+      viewAdminApps();restoreAppsAside(keep);
+      const n=$('#app-q');if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(err){}}
+    };
+    qEl.addEventListener('compositionstart',()=>{composing=true;clearTimeout(qTimer)});
+    qEl.addEventListener('compositionend',()=>{composing=false;clearTimeout(qTimer);applyQ()});
+    qEl.addEventListener('input',e=>{
+      if(composing||e.isComposing)return;
+      ADMIN.appQuery=e.target.value;
+      clearTimeout(qTimer);qTimer=setTimeout(applyQ,120);
+    });
+  }
   const indie=$('#app-indie');
   if(indie)indie.addEventListener('change',e=>{
     const keep=captureAppsAside();
