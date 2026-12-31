@@ -3504,7 +3504,7 @@ function viewAdminAppEdit(slug){
         </div>
       </div>
       <div class="panel"><h2>图标 <span class="tiny">${a.icons.filter(i=>!i.archivedAt).length} 个已启用</span></h2>
-        <div style="max-height:720px;overflow:auto;padding-right:4px">${a.icons.slice().sort((x,y)=>iconTime(y)-iconTime(x)).map(i=>iconEditHTML(a,i)).join('')||'<div class="blank-note">还没有图标。</div>'}</div>
+        <div style="padding-right:4px">${a.icons.slice().sort((x,y)=>iconTime(y)-iconTime(x)).map(i=>iconEditHTML(a,i)).join('')||'<div class="blank-note">还没有图标。</div>'}</div>
         <button class="btn sm" style="margin-top:10px" data-act="addicon" data-slug="${esc(slug)}">＋ 添加图标</button>
       </div>
     </div>
