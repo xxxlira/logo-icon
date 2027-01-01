@@ -330,6 +330,16 @@ html.admin-mode body{background:#f6f6f5}
 .admin-empty{padding:36px 18px;text-align:center}
 .admin-empty b{display:block;font-size:16px;margin-bottom:6px}
 .admin-empty p{margin:0 auto 14px;max-width:36em;color:var(--adm-muted)}
+/* 留言管理列表 */
+.fb-item{padding:14px 2px;border-top:1px solid var(--border)}
+.fb-item:first-child{border-top:0}
+.fb-text{font-size:14px;line-height:1.65;white-space:pre-wrap;word-break:break-word}
+.fb-meta{display:flex;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap}
+.fb-name{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--adm-muted)}
+.fb-name .ava{width:20px;height:20px;border-radius:50%;background:var(--fg,#333);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
+.fb-name.anon .ava{background:var(--border,#e5e5e3);color:var(--adm-muted,#777)}
+.fb-time{font-size:12px;color:var(--adm-muted);font-variant-numeric:tabular-nums}
+.fb-del{margin-left:auto}
 .ri-toolbar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin-top:12px}
 .ri-toolbar-add,.ri-toolbar-end{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .ri-toolbar-end{margin-left:auto}
@@ -2616,8 +2626,8 @@ function adminShell(active,body){
   document.querySelectorAll('#view .dropzone').forEach(z=>{
     (z._urls||[]).forEach(u=>{try{if(u!==ADMIN.iconPreviewURL)URL.revokeObjectURL(u)}catch(e){}});
   });
-  const links=[['/admin','数据总览','layout-dashboard'],['/admin/apps','应用管理','app-window'],['/admin/categories','分类管理','grid-3x3'],['/admin/styles','风格管理','palette'],['/admin/types','类型设置','layout-list'],['/admin/designers','设计师管理','users-round'],['/admin/about','关于页面','info'],['/admin/security','安全防护','shield-check'],['/admin/brand','品牌设计','palette'],['/admin/settings','系统设置','settings']];
-  const titles={'/admin':'数据总览','/admin/apps':'应用管理','/admin/categories':'分类管理','/admin/styles':'风格管理','/admin/types':'类型设置','/admin/designers':'设计师管理','/admin/about':'关于页面','/admin/security':'安全防护','/admin/brand':'品牌设计','/admin/settings':'系统设置'};
+  const links=[['/admin','数据总览','layout-dashboard'],['/admin/apps','应用管理','app-window'],['/admin/categories','分类管理','grid-3x3'],['/admin/styles','风格管理','palette'],['/admin/types','类型设置','layout-list'],['/admin/designers','设计师管理','users-round'],['/admin/feedbacks','留言管理','pencil'],['/admin/about','关于页面','info'],['/admin/security','安全防护','shield-check'],['/admin/brand','品牌设计','palette'],['/admin/settings','系统设置','settings']];
+  const titles={'/admin':'数据总览','/admin/apps':'应用管理','/admin/categories':'分类管理','/admin/styles':'风格管理','/admin/types':'类型设置','/admin/designers':'设计师管理','/admin/feedbacks':'留言管理','/admin/about':'关于页面','/admin/security':'安全防护','/admin/brand':'品牌设计','/admin/settings':'系统设置'};
   const pending=(DB.suggestions||[]).filter(s=>s.status==='pending').length;
   const title=titles[active]||'后台';
   $('#view').innerHTML=`<div class="admin-shell">
@@ -3836,6 +3846,55 @@ function suggestionsSectionHTML(){
           ${s.status==='pending'?`<button class="btn sm primary" data-act="acceptsuggest" data-id="${esc(s.id)}">通过</button><button class="btn sm" data-act="dismisssuggest" data-id="${esc(s.id)}">忽略</button>`:''}</div></td></tr>`).join('')}
       </tbody></table></div>`:`<div class="admin-empty"><b>${ADMIN.suggTab==='open'?'暂无待审核的推荐':'暂无设计师推荐'}</b><p>前台详情页提交的设计师推荐会出现在这里。</p></div>`}</div>`;
 }
+/* ---------- 后台：留言管理（数据来自 /api/feedback，Cloudflare KV） ---------- */
+let FB_LIST=null,FB_ERR='',FB_LOADING=false;
+async function loadAdminFeedbacks(){
+  if(FB_LOADING)return;
+  FB_LOADING=true;FB_ERR='';
+  try{
+    const r=await fetch('api/feedback',{cache:'no-store',credentials:'same-origin'});
+    const ct=r.headers.get('content-type')||'';
+    let j=null;if(/json/i.test(ct)){try{j=await r.json()}catch(e){}}
+    if(!r.ok||!j||!Array.isArray(j.items))throw new Error((j&&j.error)||('HTTP '+r.status));
+    FB_LIST=j.items;
+  }catch(e){FB_ERR=String((e&&e.message)||e||'加载失败');FB_LIST=[];}
+  FB_LOADING=false;
+  if(isAdminPath()&&route().path==='/admin/feedbacks')viewAdminFeedbacks();
+}
+function fbTime(ts){
+  const n=Number(ts)||0;if(!n)return '—';
+  const b=new Date(n+8*3600*1000),p=x=>String(x).padStart(2,'0');
+  if(isNaN(b))return '—';
+  return `${b.getUTCFullYear()}-${p(b.getUTCMonth()+1)}-${p(b.getUTCDate())} ${p(b.getUTCHours())}:${p(b.getUTCMinutes())}`;
+}
+function viewAdminFeedbacks(){
+  const head=adminHead('留言管理','访客在前台「更多 → 留言 / 提意见」提交的内容会出现在这里。','<button class="btn sm" data-act="fbrefresh">刷新</button>');
+  if(FB_LIST===null){
+    adminShell('/admin/feedbacks',`${head}<div class="panel admin-empty"><b>正在读取留言…</b></div>`);
+    loadAdminFeedbacks();
+    return;
+  }
+  const list=FB_LIST;
+  const items=list.map(m=>{
+    const nm=String(m.name||'').trim();
+    const ava=nm?nm.slice(0,1).toUpperCase():'匿';
+    return `<div class="fb-item">
+      <div class="fb-text">${esc(m.content)}</div>
+      <div class="fb-meta">
+        <span class="fb-name ${nm?'':'anon'}"><span class="ava">${esc(ava)}</span>${nm?esc(nm):'匿名访客'}</span>
+        <span class="fb-time">${esc(fbTime(m.ts))}</span>
+        <button class="btn sm danger fb-del" type="button" data-act="fbdel" data-id="${esc(m.id)}">删除</button>
+      </div>
+    </div>`;
+  }).join('');
+  adminShell('/admin/feedbacks',`${head}
+    <div class="panel">
+      <h2>收到的留言 <span class="tiny">共 ${list.length} 条 · 最新在前</span></h2>
+      ${FB_ERR?`<div class="alert">读取失败：${esc(FB_ERR)}${CLOUD.available?'':'（留言存储在线上 Cloudflare KV，需要在联网的线上后台查看）'}</div>`:''}
+      ${list.length?`<div class="fb-list">${items}</div>`:(FB_ERR?'':'<div class="admin-empty"><b>还没有收到留言</b><p>访客在前台提交后会出现在这里。</p></div>')}
+      <p class="small muted" style="margin-top:12px">留言保存在 Cloudflare KV，删除后无法恢复。</p>
+    </div>`);
+}
 function viewAdminSuggestions(){viewAdminDesigners()}
 function acceptSuggestion(id){
   const s=DB.suggestions.find(x=>x.id===id);if(!s)return;
@@ -4419,6 +4478,7 @@ function viewAdmin(path){
   else if(path==='/admin/types')viewAdminTypes();
   else if(path==='/admin/designers')viewAdminDesigners();
   else if(path==='/admin/suggestions')viewAdminDesigners();
+  else if(path==='/admin/feedbacks')viewAdminFeedbacks();
   else if(path==='/admin/about')viewAdminAbout();
   else if(path==='/admin/security')viewAdminSecurity();
   else if(path==='/admin/brand')viewAdminBrand();
@@ -4482,6 +4542,17 @@ document.addEventListener('click',e=>{
     case 'jumpsugg':{
       const n=document.getElementById('designer-suggestions');
       if(n)n.scrollIntoView({behavior:'smooth',block:'start'});
+      break}
+    case 'fbrefresh':{FB_LIST=null;viewAdminFeedbacks();break}
+    case 'fbdel':{
+      const id=el.dataset.id;
+      if(!id||el.disabled)break;
+      if(typeof confirm==='function'&&!confirm('确定删除这条留言？删除后无法恢复。'))break;
+      el.disabled=true;
+      fetch('api/feedback?id='+encodeURIComponent(id),{method:'DELETE',credentials:'same-origin',cache:'no-store'})
+        .then(async r=>{let j=null;try{j=await r.json()}catch(e){};if(!r.ok||!j||!j.ok)throw new Error((j&&j.error)||('HTTP '+r.status));return j})
+        .then(()=>{toast('已删除');FB_LIST=(FB_LIST||[]).filter(x=>x.id!==id);viewAdminFeedbacks()})
+        .catch(err=>{el.disabled=false;toast('删除失败：'+((err&&err.message)||'未知错误'))});
       break}
     case 'login':{
       let g=guard();

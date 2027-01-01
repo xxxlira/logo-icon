@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 const index = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-const rowsDecl = index.match(/const I18N_ROWS = \[[\s\S]*?\];/)[0];
+const data = fs.readFileSync(new URL('../i18n-data.js', import.meta.url), 'utf8');
+const rowsDecl = data.match(/const I18N_ROWS = \[[\s\S]*?\];/)[0];
 const rowsBlock = rowsDecl.slice(rowsDecl.indexOf('[') + 1, rowsDecl.lastIndexOf(']'));
 const rows = [...rowsBlock.matchAll(/\[((?:"(?:[^"\\]|\\.)*",){14}"(?:[^"\\]|\\.)*")\]/g)]
   .map(m => [...m[1].matchAll(/"((?:[^"\\]|\\.)*)"/g)].map(x => x[1]));
@@ -59,4 +60,18 @@ test('变量模板覆盖动态文案', () => {
 test('语言列表与映射列数一致', () => {
   assert.equal(LANGS.length, 15);
   assert.ok(index.includes('const I18N_LANGS = ['));
+  assert.ok(index.includes('<script src="/i18n-data.js"></script>'), 'index.html 同步加载独立词表');
+});
+
+test('界面固定文案与模板已收录（留言、搜索、空态、筛选标题）', () => {
+  const required = [
+    'AI 搜索','打开菜单','平台','节日','Web网站','设计稿','全部节日',
+    '按{x}排序','{x}筛选','｜','、','{n} 个应用','{n} 枚图标','{n} 枚节日图标','{n} 个品牌','{n} 枚设计','· {n} 张',
+    '{n} / {n} · 应用市场宣传图','{x} · 更新 {x}','{x} · 历史版本','查看第 {n} 张宣传图','上一张','下一张',
+    '正在理解你的描述…','相关图标数量：{n}','理解为：','没找到匹配的图标','本地语义解析','搜索结果',
+    '还没有品牌设计','馆藏还是空的','页面加载遇到问题','重新加载',
+    '留言 / 提意见','提点意见？或者只是想留言','这里输入内容','留个名字（选填）','请填写此内容。','提交中…','已收到，谢谢你的留言','提交失败，请稍后再试',
+  ];
+  for (const k of required) assert.ok(keys.has(k), `${k} 应已收录`);
+  for (const r of rows) for (let i = 1; i < 15; i++) assert.ok(r[i] && r[i].trim(), `${r[0]} 第 ${i + 1} 列不能为空`);
 });

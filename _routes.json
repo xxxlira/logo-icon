@@ -15,6 +15,7 @@
     "/sitemap-*.xml",
     "/llms.txt",
     "/index.html",
+    "/i18n-data.js",
     "/admin.html",
     "/.well-known/*"
   ]

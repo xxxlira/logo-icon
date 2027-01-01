@@ -17,7 +17,9 @@ test('public html does not ship the admin implementation', () => {
   assert.equal(pub.includes('.admin-shell{'), false);
   assert.match(pub, /function viewHome/);
   assert.match(pub, /function renderNav/);
-  assert.match(pub, /const I18N_ROWS/);
+  assert.match(pub, /<script src="\/i18n-data\.js"><\/script>/);
+  const i18n = fs.readFileSync(new URL('../../i18n-data.js', import.meta.url), 'utf8');
+  assert.match(i18n, /const I18N_ROWS/);
   assert.match(pub, /loadExternalSiteDB\(/);
   assert.equal(pub.includes("href=\"#/admin"), false);
   assert.equal(pub.includes("'#/admin'"), false);

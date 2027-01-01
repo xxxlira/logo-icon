@@ -25,7 +25,8 @@ test('前台：宣传图空时不渲染 + 进度条 + 灯箱', () => {
 test('设计师官网按钮：首页同款外链图标+个人主页文案+多语言', () => {
   assert.ok(index.includes('${externalIconSVG()}${esc(t(\'personalHomepage\'))}'), '官网按钮带外链图标+个人主页文案');
   assert.ok(index.includes('personalHomepage:{en:'), 'i18n 字典定义 personalHomepage');
-  assert.ok(index.includes('["个人主页","個人主頁","Personal homepage"'), 'I18N_ROWS 有个人主页多语言行');
+  const i18nData = fs.readFileSync(new URL('../i18n-data.js', import.meta.url), 'utf8');
+  assert.ok(i18nData.includes('["个人主页","個人主頁","Personal homepage"'), 'I18N_ROWS 有个人主页多语言行');
 });
 
 test('设计师框：有/无设计师两状态都统一成 lifelog 样式(btn sm+14px)', () => {

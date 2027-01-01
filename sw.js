@@ -4,7 +4,7 @@
  * API / 视频 / 非 GET：不缓存，直接走网络
  * 每次激活清理旧缓存。 */
 const CACHE='logoicon-v1';
-const SHELL=['/','/index.html','/site-db.json','/manifest.json','/site.webmanifest','/apple-touch-icon.png','/pwa-192.png','/pwa-512.png'];
+const SHELL=['/','/index.html','/i18n-data.js','/site-db.json','/manifest.json','/site.webmanifest','/apple-touch-icon.png','/pwa-192.png','/pwa-512.png'];
 
 self.addEventListener('install',e=>{
   e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL).catch(()=>{})).then(()=>self.skipWaiting()));
