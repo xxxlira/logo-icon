@@ -3043,7 +3043,7 @@ function assignSummary(app,value){
 /* 录入时间、编辑时间都已经是本站时钟。没有则记 0，沉到最后，不用上线日期顶上。 */
 function entryTime(row){return isClock(row&&row.enteredAt)||0}
 function editTime(row){return isClock(row&&row.updatedAt)||0}
-function iconUpdateStamp(row){return Date.parse(row&&row.updatedDate||'')||editTime(row)}
+function iconUpdateStamp(row){const e=editTime(row);return e||Date.parse(row&&row.updatedDate||'')||0}
 function viewUpdated(){
   const all=browseIcons().map(x=>Object.assign({},x,{_edit:editTime(x)}))
     .filter(x=>x._edit>0)

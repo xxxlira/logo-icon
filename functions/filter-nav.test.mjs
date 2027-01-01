@@ -130,7 +130,7 @@ test('节日版 Logo：变体级标注、空节日自动隐藏、同款网格（
 test('图标更新日期独立字段，收录日期保留不共用', () => {
   assert.ok(html.includes("date:{en:'Updated Date',zh:'更新日期'}"), '前台图标日期文案改为更新日期');
   assert.ok(html.includes("updatedDate:ic.updatedDate||''"), '图标行带独立 updatedDate');
-  assert.ok(html.includes('function iconUpdateStamp(row){return Date.parse(row&&row.updatedDate||\'\')||editTime(row)}'), '按更新日期排序');
+  assert.ok(html.includes("function iconUpdateStamp(row){const e=editTime(row);return e||Date.parse(row&&row.updatedDate||'')||0}"), '更新时间排序优先真实编辑时钟，缺省回退更新日期');
   const cms = fs.readFileSync(new URL('./api/cms.js', import.meta.url), 'utf8');
   assert.ok(cms.includes("updatedDate: ic.updatedDate || ''"), 'icons.json 输出 updatedDate');
   const admin = fs.readFileSync(new URL('../admin.html', import.meta.url), 'utf8');
