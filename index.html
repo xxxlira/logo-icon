@@ -2366,7 +2366,7 @@ function orderedFestivals(p){
   if(p.get('color'))list=list.filter(i=>matchesColor(i,p.get('color')));
   if(p.get('designer'))list=list.filter(i=>i.designerSlug===p.get('designer'));
   const festOrder=DB.settings.festivals||DEFAULT_FESTIVALS;
-  return list.slice().sort((a,b)=>festOrder.indexOf(a.festival)-festOrder.indexOf(b.festival)||Date.parse(b.updatedDate||'')-Date.parse(a.updatedDate||'')||(b.iconUpdatedAt||0)-(a.iconUpdatedAt||0));
+  return list.slice().sort((a,b)=>festOrder.indexOf(a.festival)-festOrder.indexOf(b.festival)||iconUpdateStamp(b)-iconUpdateStamp(a));
 }
 function orderedIcons(p){
   if(p.get('tab')==='festival'||p.get('festival'))return orderedFestivals(p);

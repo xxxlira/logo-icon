@@ -122,6 +122,7 @@ test('节日版 Logo：变体级标注、空节日自动隐藏、同款网格（
   assert.ok(html.includes('iconBrowseRow') && html.includes('festival:ic.festival||null'), '节日标注挂在变体级');
   assert.ok(html.includes('filter(f=>byName.get(f)>0)'), '无内容的节日自动隐藏');
   assert.ok(!html.includes('data-act="festsort"') && html.includes('DEFAULT_SORT_OPTIONS'), '节日内不提供排序入口，一级排序保留');
+  assert.ok(html.includes('festOrder.indexOf(a.festival)-festOrder.indexOf(b.festival)||iconUpdateStamp(b)-iconUpdateStamp(a)'), '节日内默认顺序按真实编辑时间倒序，不再按设计日期');
   const admin = fs.readFileSync(new URL('../admin.html', import.meta.url), 'utf8');
   assert.ok(admin.includes('id="iu-festival"') && admin.includes('i.festival=$(\'#iu-festival\')?.value||null;'), '后台变体编辑可标注节日');
   assert.ok(admin.includes('function initFestivalAdmin(){') && admin.includes('id="fest-order-list"') && admin.includes('id="sort-order-list"'), '后台节日与排序选项管理');
