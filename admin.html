@@ -951,6 +951,21 @@ const DEFAULT_APP_TAB_ORDER=['all','indie','category','color','style','type','de
 const DEFAULT_FESTIVALS=['春节','圣诞节','促销','情人节','中秋节'];
 const DEFAULT_SORT_OPTIONS=[{v:'updated-desc',label:'更新时间 ↓'},{v:'updated-asc',label:'更新时间 ↑'},{v:'date-desc',label:'上线时间 ↓'},{v:'date-asc',label:'上线时间 ↑'}];
 const cleanFestivals=arr=>Array.isArray(arr)?Array.from(new Set(arr.map(x=>String(x||'').trim().slice(0,20)).filter(Boolean))).slice(0,40):clone(DEFAULT_FESTIVALS);
+/* 节日别名归一：旧数据/手填可能写成「圣诞节」「中秋节」，后台设置里是「圣诞」「中秋」。
+   只在精确名未命中时，按去掉或补上「节」能对上设置项才归并，避免误合并自定义节日。 */
+const canonFestival=(v,list)=>{
+  const s=String(v||'').trim();if(!s)return '';
+  const arr=Array.isArray(list)&&list.length?list:DEFAULT_FESTIVALS;
+  if(arr.includes(s))return s;
+  if(s.length>1&&s.endsWith('节')&&arr.includes(s.slice(0,-1)))return s.slice(0,-1);
+  if(arr.includes(s+'节'))return s+'节';
+  return s;
+};
+function normalizeFestivalTags(db){
+  const list=(db&&db.settings&&db.settings.festivals)||DEFAULT_FESTIVALS;
+  for(const a of (db&&db.apps||[]))for(const ic of (a.icons||[]))if(ic&&ic.festival)ic.festival=canonFestival(ic.festival,list)||null;
+  return db;
+}
 const cleanSortOptions=arr=>{
   const byV=new Map();
   for(const o of (Array.isArray(arr)?arr:[]))if(o&&DEFAULT_SORT_OPTIONS.some(d=>d.v===o.v)&&!byV.has(o.v))byV.set(o.v,{v:o.v,label:String(o.label||'').trim().slice(0,20)||DEFAULT_SORT_OPTIONS.find(d=>d.v===o.v).label});
@@ -1014,6 +1029,8 @@ function dbFromManifest(m){
   if(m.about)b.about=Object.assign({},b.about,m.about);
   if(m.settings)b.settings=Object.assign({},b.settings,m.settings);
   if(Array.isArray(m.brandDesigns))b.brandDesigns=m.brandDesigns;
+  b.settings.festivals=cleanFestivals(b.settings.festivals);
+  normalizeFestivalTags(b);
   b.activity=[{at:nowISO(),text:'已从站点清单载入 '+b.apps.length+' 个应用'}];
   return b;
 }
@@ -1086,6 +1103,7 @@ DB.settings.brandFilterOrder=cleanTabOrder(JSON.stringify(DB.settings.brandFilte
 DB.settings.appTabLabels=tabLabels(DB.settings.appTabLabels,APP_TAB_LABELS);
 DB.settings.brandTabLabels=tabLabels(DB.settings.brandTabLabels,BRAND_TAB_LABELS);
 DB.settings.festivals=cleanFestivals(DB.settings.festivals);
+normalizeFestivalTags(DB);
 DB.settings.sortOptions=cleanSortOptions(DB.settings.sortOptions);
 if(!Array.isArray(DB.brandDesigns))DB.brandDesigns=[];
 if(!Array.isArray(DB.settings.searchExamples)||!DB.settings.searchExamples.length)DB.settings.searchExamples=clone(DEFAULT_SEARCH_EXAMPLES);

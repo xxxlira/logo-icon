@@ -1599,6 +1599,21 @@ const cleanSortOptions=arr=>{
   return Array.from(byV.values());
 };
 const cleanFestivals=arr=>Array.isArray(arr)?Array.from(new Set(arr.map(x=>String(x||'').trim().slice(0,20)).filter(Boolean))).slice(0,40):clone(DEFAULT_FESTIVALS);
+/* 节日别名归一：旧数据/手填可能写成「圣诞节」「中秋节」，后台设置里是「圣诞」「中秋」。
+   只在精确名未命中时，按去掉或补上「节」能对上设置项才归并，避免误合并自定义节日。 */
+const canonFestival=(v,list)=>{
+  const s=String(v||'').trim();if(!s)return '';
+  const arr=Array.isArray(list)&&list.length?list:((DB&&DB.settings&&DB.settings.festivals)||DEFAULT_FESTIVALS);
+  if(arr.includes(s))return s;
+  if(s.length>1&&s.endsWith('节')&&arr.includes(s.slice(0,-1)))return s.slice(0,-1);
+  if(arr.includes(s+'节'))return s+'节';
+  return s;
+};
+function normalizeFestivalTags(db){
+  const list=(db&&db.settings&&db.settings.festivals)||DEFAULT_FESTIVALS;
+  for(const a of (db&&db.apps||[]))for(const ic of (a.icons||[]))if(ic&&ic.festival)ic.festival=canonFestival(ic.festival,list)||null;
+  return db;
+}
 const DEFAULT_BRAND_TAB_ORDER=['all','industry','brandcolor','brandstyle','brandsort'];
 const APP_TAB_LABELS={all:'全部图标',indie:'独立开发者',category:'分类',color:'配色',style:'风格',type:'平台',designer:'设计师',sort:'排序',festival:'节日'};
 const BRAND_TAB_LABELS={all:'全部图标',industry:'分类',brandstyle:'风格',brandcolor:'配色',brandsort:'排序'};
@@ -1713,6 +1728,7 @@ DB.settings.brandFilterOrder=cleanTabOrder(JSON.stringify(DB.settings.brandFilte
 DB.settings.appTabLabels=tabLabels(DB.settings.appTabLabels,APP_TAB_LABELS);
 DB.settings.brandTabLabels=tabLabels(DB.settings.brandTabLabels,BRAND_TAB_LABELS);
 DB.settings.festivals=cleanFestivals(DB.settings.festivals);
+normalizeFestivalTags(DB);
 DB.settings.sortOptions=cleanSortOptions(DB.settings.sortOptions);
 if(!Array.isArray(DB.brandDesigns))DB.brandDesigns=[];
     /* 覆盖成功后写回 localStorage：否则访客（尤其手机）每次打开都从旧的残缺快照
@@ -1736,10 +1752,10 @@ DB.settings.brandFilterOrder=cleanTabOrder(JSON.stringify(DB.settings.brandFilte
 DB.settings.appTabLabels=tabLabels(DB.settings.appTabLabels,APP_TAB_LABELS);
 DB.settings.brandTabLabels=tabLabels(DB.settings.brandTabLabels,BRAND_TAB_LABELS);
 DB.settings.festivals=cleanFestivals(DB.settings.festivals);
+normalizeFestivalTags(DB);
 DB.settings.sortOptions=cleanSortOptions(DB.settings.sortOptions);
 if(!Array.isArray(DB.brandDesigns))DB.brandDesigns=[];
 const LOCAL_QUOTA=5*1024*1024; /* 实测 Chrome/Safari 本地存储上限约 5 MiB 字符 */
-
 /* ---------- 在线 CMS ----------
  * 站点部署了 Pages Functions（/api/cms）并配置好环境变量时自动启用：
  * 登录后后台改动会同步写回 GitHub，访客刷新即可看到，无需等待 Pages 重建。
@@ -2360,7 +2376,7 @@ function festivalRows(){
   return allIconRows().filter(i=>i.festival);
 }
 function orderedFestivals(p){
-  const want=p.get('festival');
+  const want=canonFestival(p.get('festival'));
   let list=festivalRows().filter(i=>!want||i.festival===want);
   if(p.get('type'))list=list.filter(i=>i.platform===p.get('type'));
   if(p.get('color'))list=list.filter(i=>matchesColor(i,p.get('color')));
